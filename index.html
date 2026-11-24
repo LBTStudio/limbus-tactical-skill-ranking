@@ -91,6 +91,7 @@ tbody td{padding:7px}
 .pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 4px;font-size:12px;color:var(--muted)}.pager button:disabled{opacity:.35;cursor:default}
 
 .check-group-label{font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap;margin-left:4px}
+.conditional-state{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.conditional-state.pending{color:#e3a28c}
 /* Conditional modifier controls */
 .conditional-panel{display:grid;gap:6px;margin-top:8px;padding:7px 9px;border:1px solid #403826;border-radius:7px;background:#14120e}
 .conditional-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -125,8 +126,8 @@ tbody td{padding:7px}
    <div class="field"><label for="sort">並び順</label><select id="sort"><option value="selected">選択中の期待値</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="both">全補正込み（合計）</option><option value="single">単一ダイス</option></select></div>
   </div>
   <div class="checks">
-   <label class="check"><input type="checkbox" id="includePassive"> 固有/パッシブを加算</label>
-   <label class="check"><input type="checkbox" id="includeEffect"> スキル効果を加算</label>
+   <span class="check-group-label">加算元:</span><label class="check" title="無条件の固有/パッシブ補正を加算。条件補正ON時は条件付きも加算"><input type="checkbox" id="includePassive"> 固有/パッシブを加算</label>
+   <label class="check" title="無条件のスキル効果補正を加算。条件補正ON時は条件付きも加算"><input type="checkbox" id="includeEffect"> スキル効果を加算</label>
    <label class="check"><input type="checkbox" id="includeExtra" checked> 追加枠を表示</label>
    <span class="check-group-label">除外:</span>
    <label class="check"><input type="checkbox" id="excludeCounter"> マッチ可能反撃</label>
@@ -136,7 +137,7 @@ tbody td{padding:7px}
   </div>
   <div class="conditional-panel" id="conditionalPanel">
    <div class="conditional-head">
-    <label class="check"><input type="checkbox" id="includeConditional"> 条件補正を加算</label>
+    <label class="check" title="条件付き補正の成立を仮定。加算には加算元チェックも必要"><input type="checkbox" id="includeConditional"> 条件補正を加算</label><span id="conditionalState" class="conditional-state"></span>
        </div>
    <div class="conditional-filters">
     <div class="filter-group">
@@ -958,7 +959,7 @@ function render(){
  const individualMode=$("sort").value==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
  const pageCount=Math.max(1,Math.ceil(n/PAGE_SIZE));currentPage=Math.min(currentPage,pageCount);const pageRows=rows.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
- $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=individualMode?"最高単一ダイス期待値":"最高合計期待値";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");
+ $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=individualMode?"最高単一ダイス期待値":"最高合計期待値";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const cand=rows.reduce((a,r)=>a+conditionalBonus(r,"all"),0),applied=rows.reduce((a,r)=>a+conditionalBonus(r,"selected"),0),same=Math.abs(cand-applied)<0.05;el.textContent=same?"条件補正 "+cand.toFixed(1):"候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
  $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
  const valueForRow=r=>individualMode?(r.rankDie.base+($("includePassive").checked?r.rankDie.passive:0)+($("includeEffect").checked?r.rankDie.effect:0)+conditionalPerDie(r,r.rankDieIndex)):selectedValue(r);
  $("mMean").textContent=n?(rows.reduce((a,r)=>a+valueForRow(r),0)/n).toFixed(2):"—";
