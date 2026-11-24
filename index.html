@@ -743,7 +743,7 @@ function passiveBonus(persona,skill){
  for(const u of (persona.unique_buffs||persona.unique||[]))chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:uniqueEffectText(u),forceConditional:true});
  const count=(skill.dice||[]).length,perDie=Array(count).fill(0),reasons=[],candidates=[],text=chunks.map(c=>`${c.label}\n${c.text}`).join("\n");
  for(const c of chunks){
-  const m=kindMods(c.text,skill.type||"",skill.dice||[],persona,skill);
+  const m=kindMods(String(c.text||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,""),skill.type||"",skill.dice||[],persona,skill);
   for(const x0 of m.reasons){
    const x={...x0,conditional:x0.conditional||!!c.forceConditional&&x0.recipientScope!=="affiliation",origin:c.label};
    candidates.push(x);
@@ -755,14 +755,14 @@ function passiveBonus(persona,skill){
 }
 function skillBonus(skill,persona=null){
  const dice=skill.dice||[],perDie=Array(dice.length).fill(0),reasons=[],candidates=[];
- const whole=kindMods(skill.effect||"",skill.type||"",dice,persona,skill);
+ const whole=kindMods(String(skill.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,""),skill.type||"",dice,persona,skill);
  for(const x of whole.reasons){
   candidates.push(x);
   if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<perDie.length)perDie[i]+=x.value;
   reasons.push(formatModifierReason(x));
  }
  dice.forEach((d,i)=>{
-  const m=kindMods(d.effect||"",skill.type||"",dice,persona,skill);
+  const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,""),skill.type||"",dice,persona,skill);
   for(const x of m.reasons){
    const targets=x.scope==="all"?[i]:x.targets;
    const candidate={...x,targets};
