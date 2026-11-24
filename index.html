@@ -172,10 +172,10 @@ tbody td{padding:7px}
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
     <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算（武器など排他的な選択肢も合算した上限寄りの値）。クリティカル時はダメージ2倍＋クリティカルダメージ量。対象数で全体を乗じる">スキルダメージ期待値</button>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算（武器など排他的な選択肢も合算した上限寄りの値）。クリティカルはスキル開始時に1回判定し、成功時は全ダイスのダメージ+2とダイスに明記されたクリティカルダメージ量を加算（倍化しない）。対象数で全体を乗じる">スキルダメージ期待値</button>
    </div>
    <div class="damage-controls" id="damageControls" hidden>
-    <label>クリティカル率 <input type="number" id="critRate" min="0" max="100" step="5" value="0" title="クリティカル成立率。クリティカル時はダメージが2倍になりクリティカルダメージ量が加わる"> %</label>
+    <label>クリティカル率 <input type="number" id="critRate" min="0" max="100" step="5" value="0" title="クリティカル成立率。スキル開始時に1回判定し、成功時は全ダイスのダメージ+2とクリティカルダメージ量を加算"> %</label>
     <label>対象数 <input type="number" id="targetCount" min="1" max="7" step="1" value="1" title="広域スキルの対象数。1体あたりの期待ダメージに乗じる"> 体</label>
    </div>
   <div class="metrics">
@@ -922,16 +922,16 @@ function targetConditionalStats(rows){
 function critRateValue(){const v=parseFloat($("critRate")?.value);return Number.isFinite(v)?Math.max(0,Math.min(100,v))/100:0;}
 function targetCountValue(){const v=parseInt($("targetCount")?.value,10);return Number.isFinite(v)?Math.max(1,Math.min(7,v)):1;}
 function flatDamage(r){
-  const texts=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",...(r.persona?.unique_buffs||[]).map(b=>b.desc||"")];
-  let flat=0,crit=0;
-  for(const raw of texts){
-    const t=raw.replace(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"");
-    for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))flat+=Number(m[1]);
-    for(const m of raw.matchAll(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))crit+=Number(m[1]);
-  }
-  return {flat,crit};
+  const skillText=r.skill?.effect||"",dieTexts=(r.skill?.dice||[]).map(d=>d.effect||"");
+  const other=[r.persona?.passive_effect||"",...(r.persona?.unique_buffs||[]).map(b=>b.desc||"")];
+  let flat=0,critEach=0;const critDice=[];
+  const strip=t=>t.replace(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"");
+  for(const raw of [skillText,...dieTexts,...other])for(const m of strip(raw).matchAll(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))flat+=Number(m[1]);
+  for(const m of skillText.matchAll(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))critEach+=Number(m[1]);
+  dieTexts.forEach((raw,i)=>{let sum=0;for(const m of raw.matchAll(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))sum+=Number(m[1]);if(sum)critDice.push([i,sum]);});
+  return {flat,critEach,critDice};
 }
-function dieDamage(r,index){const m=dieMetric(r,index),{flat,crit}=flatDamage(r),rate=critRateValue();return m.selected*(1+rate)+rate*crit+flat;}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue();const critBonus=2+d.critEach+(d.critDice.find(([i])=>i===index)?.[1]||0);return m.selected+d.flat+rate*critBonus;}
 function damageValue(r){const count=targetCountValue();let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);return sum*count;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
 function selectedValue(r){
