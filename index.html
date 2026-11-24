@@ -172,7 +172,7 @@ tbody td{padding:7px}
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
     <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算（武器など排他的な選択肢も合算した上限寄りの値）。クリティカルはスキル開始時に1回判定し、成功時は全ダイスのダメージ+2とダイスに明記されたクリティカルダメージ量を加算（倍化しない）。対象数で全体を乗じる">スキルダメージ期待値</button>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので9種の平均値を適用し、固定指定ダイスのみ確定値。クリティカルはスキル開始時に1回判定し、成功時は全ダイスのダメージ+2とダイスに明記されたクリティカルダメージ量を加算（倍化しない）。対象数で全体を乗じる">スキルダメージ期待値</button>
    </div>
    <div class="damage-controls" id="damageControls" hidden>
     <label>クリティカル率 <input type="number" id="critRate" min="0" max="100" step="5" value="0" title="クリティカル成立率。スキル開始時に1回判定し、成功時は全ダイスのダメージ+2とクリティカルダメージ量を加算"> %</label>
@@ -923,15 +923,35 @@ function critRateValue(){const v=parseFloat($("critRate")?.value);return Number.
 function targetCountValue(){const v=parseInt($("targetCount")?.value,10);return Number.isFinite(v)?Math.max(1,Math.min(7,v)):1;}
 function flatDamage(r){
   const skillText=r.skill?.effect||"",dieTexts=(r.skill?.dice||[]).map(d=>d.effect||"");
-  const other=[r.persona?.passive_effect||"",...(r.persona?.unique_buffs||[]).map(b=>b.desc||"")];
-  let flat=0,critEach=0;const critDice=[];
-  const strip=t=>t.replace(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"");
-  for(const raw of [skillText,...dieTexts,...other])for(const m of strip(raw).matchAll(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))flat+=Number(m[1]);
-  for(const m of skillText.matchAll(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))critEach+=Number(m[1]);
-  dieTexts.forEach((raw,i)=>{let sum=0;for(const m of raw.matchAll(/クリティカルダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))sum+=Number(m[1]);if(sum)critDice.push([i,sum]);});
-  return {flat,critEach,critDice};
+  const buffs=r.persona?.unique_buffs||[];
+  const other=[r.persona?.passive_effect||"",...buffs.filter(b=>b.name!=="武器").map(b=>b.desc||"")];
+  const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};
+  let common=0,critCommon=0;
+  for(const raw of [skillText,...dieTexts,...other])for(const m of raw.replace(critRe,"").matchAll(dmgRe))common+=Number(m[1]);
+  for(const m of skillText.matchAll(critRe))critCommon+=Number(m[1]);
+  for(const m of (r.persona?.passive_effect||"").matchAll(/([^\s。、]{1,20})\/(\d+)だけダメージ量増加/g)){
+    const div=Number(m[2]),b=buffs.find(x=>x.name===m[1]&&Number.isFinite(x.max));
+    if(b&&div>0)common+=b.max/div;
+  }
+  const weapons=buffs.filter(b=>b.name==="武器").flatMap(b=>(b.desc||"").split(/(?=・)/).filter(x=>x.includes("└")));
+  let wAvg=0,wCritAvg=0;
+  if(weapons.length){
+    let sum=0,csum=0;
+    for(const e of weapons){sum+=one(dmgRe,e);csum+=one(critRe,e);}
+    wAvg=sum/weapons.length;wCritAvg=csum/weapons.length;common+=wAvg;critCommon+=wCritAvg;
+  }
+  const n=r.dieRows.length,flatDice=Array(n).fill(common),critDice=Array(n).fill(critCommon);
+  dieTexts.forEach((raw,i)=>{
+    for(const m of raw.matchAll(critRe))critDice[i]+=Number(m[1]);
+    const fixed=raw.match(/武器は([^。、]+?)に固定/);
+    if(fixed&&weapons.length)for(const e of weapons.filter(x=>x.includes(fixed[1]))){
+      flatDice[i]+=one(dmgRe,e)-wAvg;
+      critDice[i]+=one(critRe,e)-wCritAvg;
+    }
+  });
+  return {flat:common,flatDice,critDice};
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue();const critBonus=2+d.critEach+(d.critDice.find(([i])=>i===index)?.[1]||0);return m.selected+d.flat+rate*critBonus;}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue();return m.selected+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
 function damageValue(r){const count=targetCountValue();let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);return sum*count;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
 function selectedValue(r){
