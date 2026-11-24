@@ -922,18 +922,19 @@ function targetConditionalStats(rows){
 function critRateValue(){const v=parseFloat($("critRate")?.value);return Number.isFinite(v)?Math.max(0,Math.min(100,v))/100:0;}
 function targetCountValue(){const v=parseInt($("targetCount")?.value,10);return Number.isFinite(v)?Math.max(1,Math.min(7,v)):1;}
 function flatDamage(r){
-  const skillText=r.skill?.effect||"",dieTexts=(r.skill?.dice||[]).map(d=>d.effect||"");
+  const norm=t=>String(t||"").replace(/\n/g,"");
+  const skillText=norm(r.skill?.effect),dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
   const buffs=r.persona?.unique_buffs||[];
-  const other=[r.persona?.passive_effect||"",...buffs.filter(b=>b.name!=="武器").map(b=>b.desc||"")];
-  const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};
+  const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(b.desc))];
+  const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメージ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};
   let common=0,critCommon=0;
-  const passive=r.persona?.passive_effect||"";
-  const capped=(raw)=>{const t=raw.replace(critRe,"");let v=0;for(const m of t.matchAll(dmgRe))v+=Number(m[1]);for(const m of t.matchAll(new RegExp(dmgRe.source+"[^。]{0,12}最大(\\d+)","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));return v;};
+  const passive=norm(r.persona?.passive_effect);
+  const capped=(raw)=>{const t=raw.replace(critRe,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*を付与/g,"");let v=0;for(const m of t.matchAll(dmgRe))v+=Number(m[1]);for(const m of t.matchAll(new RegExp(dmgRe.source+"[^。]{0,12}最大(\\d+)","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(/を与える/.test(t.slice(m.index,m.index+m[0].length+30)))v+=Number(m[1]);for(const m of t.matchAll(new RegExp(fixedRe.source+"[^。]{0,24}最大(\\d+)","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));return v;};
   const critCapped=(raw)=>{let v=0;for(const m of raw.matchAll(critRe))v+=Number(m[1]);for(const m of raw.matchAll(new RegExp(critRe.source+"[^。]{0,12}最大(\\d+)","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));return v;};
-  for(const raw of [skillText,...dieTexts,...other])common+=capped(raw);
+  for(const raw of [skillText,...other])common+=capped(raw);
   const attrPair=passive.match(/同じ攻撃属性の武器はダメージ量\+(\d+)。それ以外の場合ダメージ量-(\d+)/);
   const attr=/斬撃/.test(r.skill?.type||"")?"斬撃":/貫通/.test(r.skill?.type||"")?"貫通":/打撃/.test(r.skill?.type||"")?"打撃":/銃撃/.test(r.skill?.type||"")?"銃撃":"";
-  const weaponList=buffs.filter(b=>b.name==="武器").flatMap(b=>(b.desc||"").split(/(?=・)/).filter(x=>x.includes("└")));
+  const weaponList=buffs.filter(b=>b.name==="武器").flatMap(b=>norm(b.desc).split(/(?=・)/).filter(x=>x.includes("└")));
   let attrAdj=0;
   if(attrPair&&weaponList.length){
     const plus=Number(attrPair[1]),minus=Number(attrPair[2]);
@@ -947,16 +948,15 @@ function flatDamage(r){
     if(b&&div>0)common+=b.max/div;
   }
   function commonAttr(plus,minus,matched,total){return (matched*plus-(total-matched)*minus)/total;}
-  const weapons=buffs.filter(b=>b.name==="武器").flatMap(b=>(b.desc||"").split(/(?=・)/).filter(x=>x.includes("└")));
+  const weapons=buffs.filter(b=>b.name==="武器").flatMap(b=>norm(b.desc).split(/(?=・)/).filter(x=>x.includes("└")));
   let wAvg=0,wCritAvg=0;
   if(weapons.length){
     let sum=0,csum=0;
     for(const e of weapons){sum+=one(dmgRe,e);csum+=one(critRe,e);}
     wAvg=sum/weapons.length;wCritAvg=csum/weapons.length;common+=wAvg;critCommon+=wCritAvg;
   }
-  const n=r.dieRows.length,flatDice=Array(n).fill(common),critDice=Array(n).fill(critCommon);
+  const n=r.dieRows.length,flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||""));
   dieTexts.forEach((raw,i)=>{
-    critDice[i]+=critCapped(raw);
     const fixed=raw.match(/武器は([^。、]+?)に固定/);
     if(fixed&&weapons.length)for(const e of weapons.filter(x=>x.includes(fixed[1]))){
       flatDice[i]+=one(dmgRe,e)-wAvg+(e.includes(attr)?attrAdj:0);
