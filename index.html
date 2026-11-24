@@ -172,7 +172,7 @@ tbody td{padding:7px}
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
     <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので9種の平均値を適用し、固定指定ダイスのみ確定値。クリティカルはスキル開始時に1回判定し、成功時は全ダイスのダメージ+2とダイスに明記されたクリティカルダメージ量を加算（倍化しない）。対象数で全体を乗じる">スキルダメージ期待値</button>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用：9種の武器本体(+0,+0,+1,+1,+1,+2,+2,+2,+3)=平均1.33 と 属性一致3/9で+2・不一致6/9で-2=平均-0.67 を合わせ +0.67/ダイス。武器固定ダイスのみその武器の確定値(鎌:+3,属性+2)。クリティカルはスキル開始時に1回判定し、成功時は全ダイスのダメージ+2とダイスに明記されたクリティカルダメージ量を加算（倍化しない）。対象数で全体を乗じる">スキルダメージ期待値</button>
    </div>
    <div class="damage-controls" id="damageControls" hidden>
     <label>クリティカル率 <input type="number" id="critRate" min="0" max="100" step="5" value="0" title="クリティカル成立率。スキル開始時に1回判定し、成功時は全ダイスのダメージ+2とクリティカルダメージ量を加算"> %</label>
