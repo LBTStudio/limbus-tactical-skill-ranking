@@ -126,8 +126,8 @@ tbody td{padding:7px}
    <div class="field"><label for="sort">並び順</label><select id="sort"><option value="selected">選択中の期待値</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="both">全補正込み（合計）</option><option value="single">単一ダイス</option></select></div>
   </div>
   <div class="checks">
-   <span class="check-group-label">加算元:</span><label class="check" title="無条件の固有/パッシブ補正を加算。条件補正ON時は条件付きも加算"><input type="checkbox" id="includePassive"> 固有/パッシブを加算</label>
-   <label class="check" title="無条件のスキル効果補正を加算。条件補正ON時は条件付きも加算"><input type="checkbox" id="includeEffect"> スキル効果を加算</label>
+   <span class="check-group-label">加算元:</span><label class="check" title="無条件分を加算。対象条件などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includePassive"> 固有/パッシブ</label>
+   <label class="check" title="無条件分を加算。対象の状態異常・数値などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeEffect"> スキル効果</label>
    <label class="check"><input type="checkbox" id="includeExtra" checked> 追加枠を表示</label>
    <span class="check-group-label">除外:</span>
    <label class="check"><input type="checkbox" id="excludeCounter"> マッチ可能反撃</label>
@@ -137,7 +137,7 @@ tbody td{padding:7px}
   </div>
   <div class="conditional-panel" id="conditionalPanel">
    <div class="conditional-head">
-    <label class="check" title="条件付き補正の成立を仮定。加算には加算元チェックも必要"><input type="checkbox" id="includeConditional"> 条件補正を加算</label><span id="conditionalState" class="conditional-state"></span>
+    <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional"> 条件付き補正も加算（対象条件含む）</label><span id="conditionalState" class="conditional-state"></span>
        </div>
    <div class="conditional-filters">
     <div class="filter-group">
@@ -150,7 +150,7 @@ tbody td{padding:7px}
      <label class="check"><input type="checkbox" id="condOther" checked> その他</label>
     </div>
     <div class="filter-group target-group">
-     <span class="filter-group-title">攻撃対象に関する条件</span>
+     <span class="filter-group-title" title="対象の状態・数値などに依存する補正は『条件付き補正も加算』・ここカテゴリ・加算元がすべてONのときだけ加算。複数カテゴリ該当時はすべてONが必要">攻撃対象に関する条件 <span id="targetConditionalState" class="conditional-state"></span></span>
      <label class="check"><input type="checkbox" id="condTargetStatus" checked> 対象の状態・付与物を参照する条件</label>
      <label class="check"><input type="checkbox" id="condTargetStats" checked> 対象の数値・耐性を参照する条件</label>
      <label class="check"><input type="checkbox" id="condTargetType" checked> 対象の種別・特性を参照する条件</label>
@@ -890,6 +890,20 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
 function conditionalBonus(r,mode="selected",source="both"){
  return r.dieRows.reduce((sum,_,i)=>sum+conditionalPerDie(r,i,mode,source),0);
 }
+function targetConditionalStats(rows){
+  let cand=0,applied=0;
+  for(const r of rows){
+    for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
+      for(const x of (r[field]||[])){
+        if(!x.conditional||!Number.isFinite(x.value)||!(x.conditionCategories||[]).some(k=>String(k).startsWith("target")))continue;
+        const hits=(x.targets||[]).length;
+        if(conditionModifierEnabled(x,false))cand+=x.value*hits;
+        if($(toggle).checked&&conditionModifierEnabled(x,true))applied+=x.value*hits;
+      }
+    }
+  }
+  return {cand,applied};
+}
 function selectedValue(r){
  const p=$("includePassive").checked,e=$("includeEffect").checked;
  return r.base+(p?r.passive:0)+(e?r.effect:0)+conditionalBonus(r,"selected","both");
@@ -959,8 +973,8 @@ function render(){
  const individualMode=$("sort").value==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
  const pageCount=Math.max(1,Math.ceil(n/PAGE_SIZE));currentPage=Math.min(currentPage,pageCount);const pageRows=rows.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
- $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=individualMode?"最高単一ダイス期待値":"最高合計期待値";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const cand=rows.reduce((a,r)=>a+conditionalBonus(r,"all"),0),applied=rows.reduce((a,r)=>a+conditionalBonus(r,"selected"),0),same=Math.abs(cand-applied)<0.05;el.textContent=same?"条件補正 "+cand.toFixed(1):"候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
- $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
+ $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=individualMode?"最高単一ダイス期待値":"最高合計期待値";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const cand=rows.reduce((a,r)=>a+conditionalBonus(r,"all"),0),applied=rows.reduce((a,r)=>a+conditionalBonus(r,"selected"),0),same=Math.abs(cand-applied)<0.05;el.textContent=same?"条件補正 "+cand.toFixed(1):"候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+cand.toFixed(1)+" 適用中":"対象条件 候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
+  $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
  const valueForRow=r=>individualMode?(r.rankDie.base+($("includePassive").checked?r.rankDie.passive:0)+($("includeEffect").checked?r.rankDie.effect:0)+conditionalPerDie(r,r.rankDieIndex)):selectedValue(r);
  $("mMean").textContent=n?(rows.reduce((a,r)=>a+valueForRow(r),0)/n).toFixed(2):"—";
  $("mMax").textContent=n?rows.reduce((max,r)=>Math.max(max,valueForRow(r)),Number.NEGATIVE_INFINITY).toFixed(2):"—";
@@ -990,7 +1004,7 @@ function exportCsv(){
  const csv="\ufeff"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther"].forEach(id=>$(id).addEventListener("input",()=>{currentPage=1;resultCache=null;if(id==="sort")customSortColumn="";render();}));
+["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther"].forEach(id=>$(id).addEventListener("input",()=>{currentPage=1;resultCache=null;if(id==="sort")customSortColumn="";render();}));
 document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>button.addEventListener("click",()=>{const key=button.closest("th").dataset.sort;if(customSortColumn===key)customSortDirection=customSortDirection==="desc"?"asc":"desc";else{customSortColumn=key;customSortDirection=key==="rank"?"asc":(["persona","tactic","skill","dice"].includes(key)?"asc":"desc");}currentPage=1;resultCache=null;render();}));
 $("prevPage").addEventListener("click",()=>{currentPage=Math.max(1,currentPage-1);render();});$("nextPage").addEventListener("click",()=>{currentPage++;render();});
 $("export").addEventListener("click",exportCsv);
