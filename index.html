@@ -29,6 +29,7 @@ tbody tr:nth-child(even){background:#ffffff06}tbody tr:hover{background:#d6b56d1
 .pill.derived-pill{border-color:#8065a6;color:#d8c5f3;background:#352a43}
 details{margin-top:5px}summary{cursor:pointer;color:#c5b58e;font-size:11px}details p{white-space:pre-wrap;color:#b9b1a1;font-size:11px;margin:5px 0;max-width:460px}
 .empty{padding:40px;text-align:center;color:var(--muted)}
+.diceconf,.diceev{white-space:nowrap;line-height:1.9;vertical-align:top}
 /* keep the persona column visible while scanning wide numeric tables */
 thead th:nth-child(2){left:0;z-index:3}tbody td:nth-child(2){position:sticky;left:0;z-index:1;background:#191712;box-shadow:1px 0 0 #302b22}tbody tr:nth-child(even) td:nth-child(2){background:#211e18}tbody tr:hover td:nth-child(2){background:#2a2418}td.selected{background:#d6b56d0d}thead th[data-sort="selected"]{box-shadow:inset 0 -2px 0 #d6b56d}
 .note{color:var(--muted);font-size:12px;line-height:1.7}.note strong{color:var(--gold2)}
@@ -172,11 +173,7 @@ tbody td{padding:7px}
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
     <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用：9種の武器本体(+0,+0,+1,+1,+1,+2,+2,+2,+3)=平均1.33 と 属性一致3/9で+2・不一致6/9で-2=平均-0.67 を合わせ +0.67/ダイス。武器固定ダイスのみその武器の確定値(鎌:+3,属性+2)。クリティカルはスキル開始時に1回判定し、成功時は全ダイスのダメージ+2とダイスに明記されたクリティカルダメージ量を加算（倍化しない）。対象数で全体を乗じる">スキルダメージ期待値</button>
-   </div>
-   <div class="damage-controls" id="damageControls" hidden>
-    <label>クリティカル率 <input type="number" id="critRate" min="0" max="100" step="5" value="0" title="クリティカル成立率。スキル開始時に1回判定し、成功時は全ダイスのダメージ+2とクリティカルダメージ量を加算"> %</label>
-    <label>対象数 <input type="number" id="targetCount" min="1" max="7" step="1" value="1" title="広域スキルの対象数。1体あたりの期待ダメージに乗じる"> 体</label>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカルは呼吸・クリティカル関連効果を持つ人格のみ100%固定で、成功時は全ダイス+2と明記分を加算（倍化なし）。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
    </div>
   <div class="metrics">
    <div class="metric"><b id="mSkills">—</b><span>表示スキル数</span></div>
@@ -719,14 +716,17 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
  return {reasons};
 }
 function formatModifierReason(x,origin=""){
- const amount=x.value===null||x.unresolved&&!x.recipientUnresolved?"数値未確定":(x.value>=0?"+":"")+x.value;
+ const cap=Number(String(x.source||"").match(/最大\s*(\d+)/)?.[1]||0);
+ const resolved=Number.isFinite(x.value)?x.value:(cap>0?cap:1);
+ const amount=(resolved>=0?"+":"")+resolved;
  const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":"対象ダイス";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
- const recipient=x.recipientUnresolved?"（受け手未確定："+(x.recipientAffiliation?x.recipientAffiliation+"所属の":"")+"味方の選出）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
- const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 未確定:"+x.resourceSupply.unknown.join("・"):"")+"）":"";
- const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?(x.value===null?"（数値・受け手未確定）":""):x.conditional?(x.unresolved?"（条件式・実効値未確定）":"（条件付き候補）"):"";
- return (origin?origin+": ":"")+x.label+" "+amount+" / "+scope+target+recipient+supply+status;
+ const recipient=x.recipientUnresolved?"（受け手未確定 +"+resolved+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
+ const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 +"+resolved:"")+"）":"";
+ const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（条件成立時 +"+resolved+"）":"（条件付き +"+resolved+"）"):"";
+ return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+target+recipient+supply+status;
 }
+function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));return out;}
 function uniqueEffectText(u){
  const name=String(u?.name||"");
  const desc=String(u?.desc||"").replace(/数値/g,name||"数値");
@@ -919,9 +919,11 @@ function targetConditionalStats(rows){
   }
   return {cand,applied};
 }
+function friendFoe(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.desc||""))].join(" ");return /敵味方識別不可/.test(all);}
 function aoeLabel(r){const t=String(r.skill?.effect||"").replace(/\n/g,"");const kind=/広域乱射/.test(t)?"広域乱射":/広域指定人数|広域：対象/.test(t)?"広域指定":/\[広域\]|広域に変化/.test(t)?"広域":r.skill?.aoe?"広域":"";const n=String(r.skill?.aoe||"").trim();return kind?(n&&!n.includes(kind)?kind+" "+n:kind):n;}
-function critRateValue(){const v=parseFloat($("critRate")?.value);return Number.isFinite(v)?Math.max(0,Math.min(100,v))/100:0;}
-function targetCountValue(){const v=parseInt($("targetCount")?.value,10);return Number.isFinite(v)?Math.max(1,Math.min(7,v)):1;}
+const critCache=new WeakMap();
+function critRateValue(r){const key=r.skill,hit=critCache.get(key);if(hit!==undefined)return hit;const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||""))].join(" ");const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(key,v);return v;}
+function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(cached)return cached;
   const norm=t=>String(t||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
@@ -931,7 +933,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメージ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};
   let common=0,critCommon=0;
   const passive=norm(r.persona?.passive_effect);
-  const capped=(raw)=>{const t=raw.replace(critRe,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,20}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*%/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe))v+=Number(m[1]);for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(/を(?:互いに)?与える/.test(t.slice(m.index,m.index+m[0].length+30)))v+=Number(m[1]);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}return v;};
+  const capped=(raw)=>{const t=raw.replace(critRe,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,20}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*%/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe))v+=Number(m[1]);for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(/を(?:互いに)?与える/.test(t.slice(m.index,m.index+m[0].length+30)))v+=Number(m[1]);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1])*3;}return v;};
   const critCapped=(raw)=>{let v=0;for(const m of raw.matchAll(critRe))v+=Number(m[1]);for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));return v;};
   for(const raw of [skillText,...other])common+=capped(raw);
   const attrPair=passive.match(/同じ攻撃属性の武器はダメージ量\+(\d+)。それ以外の場合ダメージ量-(\d+)/);
@@ -975,9 +977,9 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   });
   const out={flat:common,flatDice,critDice};flatCache.set(cacheKey,out);return out;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue();return m.selected+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
 let damageVersion=0;const damageCache=new WeakMap();
-function damageValue(r){const key=r.skill,hit=damageCache.get(key);if(hit&&hit.v===damageVersion)return hit.value;const count=targetCountValue();let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum*count;damageCache.set(key,{v:damageVersion,value});return value;}
+function damageValue(r){const key=r.skill,hit=damageCache.get(key);if(hit&&hit.v===damageVersion)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v:damageVersion,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
 function selectedValue(r){
  const p=$("includePassive").checked,e=$("includeEffect").checked;
@@ -1005,8 +1007,8 @@ function sortValue(row,key,individual){
   case "effect":return individual?d.base+d.effect:row.base+row.effect;
   case "conditional":return individual?conditionalPerDie(row,row.rankDieIndex,"all"):conditionalBonus(row,"all");
   case "all":return individual?d.base+d.passive+d.effect+conditionalPerDie(row,row.rankDieIndex,"all"):row.all+conditionalBonus(row,"all");
-  case "die":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex)*targetCountValue():damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):Math.max(0,...row.dieRows.map((x,i)=>x.base+($("includePassive").checked?x.passive:0)+($("includeEffect").checked?x.effect:0)+conditionalPerDie(row,i)));
-  case "selected":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex)*targetCountValue():damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):selectedValue(row);
+  case "die":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):Math.max(0,...row.dieRows.map((x,i)=>x.base+($("includePassive").checked?x.passive:0)+($("includeEffect").checked?x.effect:0)+conditionalPerDie(row,i)));
+  case "selected":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):selectedValue(row);
   default:return 0;
  }
 }
@@ -1016,7 +1018,6 @@ function updateSortHeaders(){
  document.querySelectorAll(".view-tab").forEach(btn=>btn.addEventListener("click",()=>{
   viewMode=btn.dataset.view||"match";
   document.querySelectorAll(".view-tab").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false");});
-  const dc=$("damageControls");if(dc)dc.hidden=viewMode!=="damage";
   currentPage=1;resultCache=null;render();
 }));
 document.querySelectorAll("thead th[data-sort]").forEach(th=>{
@@ -1063,13 +1064,13 @@ function render(){
  if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。</td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
  $("rows").innerHTML=pageRows.map((r,i)=>{
   const p=r.persona,s=r.skill,source=p.source==="別冊"?`別冊 p.${(s.dice||[]).map(d=>d.page).filter(Boolean)[0]||p.pages?.[0]||"?"}`:`${p.source==="基本"?"基本":"パック"} No.${p.raw?.no??"—"}`;
-  const notes=[...r.passReasons.map(x=>"固有/パッシブ: "+x),...r.effectReasons.map(x=>"スキル効果: "+x)];
+  const notes=[...r.passReasons.map(x=>"固有/パッシブ: "+x),...r.effectReasons.map(x=>"スキル効果: "+x),...damageBreakdown(r).map(x=>"ダメージEV: "+x)];
   const detail=notes.length?notes.join("\n"):"数値化できる明示的な威力補正なし";
   const slot=s.slot===null?"枠?":`戦術${s.slot}`;
   const derivedBadge=s.isDerived?'<span class="pill derived-pill">戦術'+esc(s.slot)+'-'+esc(s.derivedIndex??"?")+'</span>':s.isBaseForm?'<span class="pill derived-pill">戦術'+esc(s.slot)+'-1</span>':s.sameRankVariant?'<span class="pill derived-pill">同枠別'+esc(s.variantIndex)+'/'+esc(s.variantCount)+'</span>':"";
   const derivedNote=s.isDerived?'<span class="sub">基底：'+esc(String(s.derivedFrom||"未記録").replace("スキル","戦術"))+' / 条件：'+esc(s.derivedCondition||"未記録")+'</span>':s.isBaseForm?'<span class="sub">派生元の基底形態</span>':s.sameRankVariant?'<span class="sub">同一ランク内の別分岐</span>':"";
   const metric=individualMode?dieMetric(r,r.rankDieIndex):{base:r.base,passive:r.passive,effect:r.effect,conditional:conditionalBonus(r,"all"),candidate:conditionalBonus(r,"potential"),all:r.all+conditionalBonus(r,"all"),selected:selectedValue(r)};
-  return `<tr><td class="num">${(currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${esc(p.name)}</span><span class="sub">${esc(p.kind)} · ${esc(p.affiliation||"")}<br>${esc(source)}</span></td><td><span class="pill">${esc(slot)}</span>${derivedBadge}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td>${esc(s.name||s.rank||"名称不明")}${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数。対象数入力に反映してください">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${esc(detail)}</p></details>`:""}</td><td>${individualMode?`<strong>D${r.rankDieIndex+1}<br>${esc(r.rankDie.roll)}</strong>`:r.dieRows.map((d,j)=>`<span class="sub">D${j+1}</span> ${esc(d.roll)}`).join("<br>")}</td><td class="diceev">${individualMode?`<b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b>`:r.dieRows.map((d,j)=>`<b>${dieDisplayValue(r,j).toFixed(2)}</b>`).join("<br>")}</td><td class="num base">${metric.base.toFixed(2)}</td><td class="num pass">${(metric.base+metric.passive).toFixed(2)}<span class="sub">+${metric.passive.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effect).toFixed(2)}<span class="sub">+${metric.effect.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected">${valueForRow(r).toFixed(2)}</td></tr>`;
+  return `<tr><td class="num">${(currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${esc(p.name)}</span><span class="sub">${esc(p.kind)} · ${esc(p.affiliation||"")}<br>${esc(source)}</span></td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td>${esc(s.name||s.rank||"名称不明")}${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${esc(detail)}</p></details>`:""}</td><td class="diceconf">${individualMode?`<strong>D${r.rankDieIndex+1}<br>${esc(r.rankDie.roll)}</strong>`:r.dieRows.map((d,j)=>`<span class="sub">D${j+1}</span> ${esc(d.roll)}`).join("<br>")}</td><td class="diceev">${individualMode?`<b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b>`:r.dieRows.map((d,j)=>`<b>${dieDisplayValue(r,j).toFixed(2)}</b>`).join("<br>")}</td><td class="num base">${metric.base.toFixed(2)}</td><td class="num pass">${(metric.base+metric.passive).toFixed(2)}<span class="sub">+${metric.passive.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effect).toFixed(2)}<span class="sub">+${metric.effect.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected">${valueForRow(r).toFixed(2)}</td></tr>`;
  }).join("");
  $("pageInfo").textContent=`${currentPage} / ${pageCount} ページ · 全${n}件（1ページ${PAGE_SIZE}件）`;$("prevPage").disabled=currentPage<=1;$("nextPage").disabled=currentPage>=pageCount;
 }
@@ -1087,7 +1088,15 @@ function exportCsv(){
  const csv="\ufeff"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-["q","source","kind","slot","derived","type","sin","sort","critRate","targetCount","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther"].forEach(id=>$(id).addEventListener("input",()=>{currentPage=1;resultCache=null;if(id==="sort")customSortColumn="";if(id==="critRate"||id==="targetCount")damageVersion++;render();}));
+let inputTimer=null;
+["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther"].forEach(id=>$(id).addEventListener("input",()=>{
+  if(id==="q"||id==="targetConditionFilter"||id==="resourceSupportPassiveNames"){
+   if(typeof clearTimeout==="function")clearTimeout(inputTimer);
+   inputTimer=setTimeout(()=>{currentPage=1;resultCache=null;render();},120);
+   return;
+  }
+  currentPage=1;resultCache=null;if(id==="sort")customSortColumn="";render();
+ }));
 document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>button.addEventListener("click",()=>{const key=button.closest("th").dataset.sort;if(customSortColumn===key)customSortDirection=customSortDirection==="desc"?"asc":"desc";else{customSortColumn=key;customSortDirection=key==="rank"?"asc":(["persona","tactic","skill","dice"].includes(key)?"asc":"desc");}currentPage=1;resultCache=null;render();}));
 $("prevPage").addEventListener("click",()=>{currentPage=Math.max(1,currentPage-1);render();});$("nextPage").addEventListener("click",()=>{currentPage++;render();});
 $("export").addEventListener("click",exportCsv);
