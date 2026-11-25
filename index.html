@@ -704,9 +704,18 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
  }
  return {reasons};
 }
+function candidateValue(x){
+ if(Number.isFinite(x.value))return x.value;
+ const src=String(x.source||"");
+ const negative=src.match(/[-－−]\s*(\d+)/);
+ if(negative&&!/[+＋]\s*\d+/.test(src))return -Number(negative[1]);
+ const cap=Number(src.match(/最大\s*(\d+)/)?.[1]||0);
+ if(cap>0)return cap;
+ const stated=Number(src.match(/[+＋]\s*(\d+)/)?.[1]||0);
+ return stated>0?stated:0;
+}
 function formatModifierReason(x,origin=""){
- const cap=Number(String(x.source||"").match(/最大\s*(\d+)/)?.[1]||0);
- const resolved=Number.isFinite(x.value)?x.value:(cap>0?cap:1);
+ const resolved=candidateValue(x);
  const amount=(resolved>=0?"+":"")+resolved;
  const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":"対象ダイス";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
@@ -874,7 +883,7 @@ function targetConditionMatches(item,query){
 function conditionModifierEnabled(x,requireMaster=true){
  const targetFilter=String($("targetConditionFilter")?.value||"").trim().toLocaleLowerCase("ja");
  const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>targetConditionMatches(item,targetFilter));
- return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.excludedRecipient&&!x.unresolved&&Number.isFinite(x.value)&&targetMatches&&
+ return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
   (x.conditionCategories||["other"]).every(k=>$(CONDITION_FILTER_IDS[k]||"condOther")?.checked);
 }
 function conditionalPerDie(r,index,mode="selected",source="both"){
@@ -886,7 +895,7 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
   if(mode==="selected"&&!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
    if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential"))continue;
-   if((x.targets||[]).includes(index))total+=x.value;
+   if((x.targets||[]).includes(index))total+=candidateValue(x);
   }
  }
  return total;
@@ -899,7 +908,7 @@ function targetConditionalStats(rows){
   for(const r of rows){
     for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
       for(const x of (r[field]||[])){
-        if(!x.conditional||!Number.isFinite(x.value)||!(x.conditionCategories||[]).some(k=>String(k).startsWith("target")))continue;
+        if(!x.conditional||!candidateValue(x)||!(x.conditionCategories||[]).some(k=>String(k).startsWith("target")))continue;
         const hits=(x.targets||[]).length;
         if(conditionModifierEnabled(x,false))cand+=x.value*hits;
         if($(toggle).checked&&conditionModifierEnabled(x,true))applied+=x.value*hits;
