@@ -640,7 +640,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const resourceScaling=resourceScalingDetails(context);
    const resourceCondition=resourceConditionDetails(context);
    // Match power does not use resource conditions/scaling or resonance; those remain separate from skill-power modifiers.
-   if(p.matchPower){const mpStart=Math.max(clauseStart,...["使用時：","使用時:","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃前：","使用前："].map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));const mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd)))continue;}
+   if(p.matchPower){const mpMarkers=["使用時：","使用時:","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃前：","使用前："];const mpStart=Math.max(clauseStart,...mpMarkers.map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));let mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);for(const t of mpMarkers){const i=src.indexOf(t,end);if(i>=0&&i<mpEnd)mpEnd=i;}if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd)))continue;}
    const rangeValue=p.range?Number(m[3]||0):0;
    const explicitMax=p.range?Number(m[4]||0):Number(m[3]||0);
    const cap=p.kind==="signed"?(explicitMax||rangeValue):p.kind==="postfix"?Number(m[3]||0):p.kind==="cap"?Number(m[2]||0):p.kind==="dynamic"?Number(m[3]||0):0;
@@ -743,7 +743,7 @@ function passiveBonus(persona,skill){
  for(const u of (persona.unique_buffs||persona.unique||[]))chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:uniqueEffectText(u),forceConditional:true});
  const count=(skill.dice||[]).length,perDie=Array(count).fill(0),reasons=[],candidates=[],text=chunks.map(c=>`${c.label}\n${c.text}`).join("\n");
  for(const c of chunks){
-  const m=kindMods(String(c.text||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,""),skill.type||"",skill.dice||[],persona,skill);
+  const m=kindMods(String(c.text||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,""),skill.type||"",skill.dice||[],persona,skill);
   for(const x0 of m.reasons){
    const x={...x0,conditional:x0.conditional||!!c.forceConditional&&x0.recipientScope!=="affiliation",origin:c.label};
    candidates.push(x);
@@ -755,14 +755,14 @@ function passiveBonus(persona,skill){
 }
 function skillBonus(skill,persona=null){
  const dice=skill.dice||[],perDie=Array(dice.length).fill(0),reasons=[],candidates=[];
- const whole=kindMods(String(skill.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,""),skill.type||"",dice,persona,skill);
+ const whole=kindMods(String(skill.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,""),skill.type||"",dice,persona,skill);
  for(const x of whole.reasons){
   candidates.push(x);
   if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<perDie.length)perDie[i]+=x.value;
   reasons.push(formatModifierReason(x));
  }
  dice.forEach((d,i)=>{
-  const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,""),skill.type||"",dice,persona,skill);
+  const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,""),skill.type||"",dice,persona,skill);
   for(const x of m.reasons){
    const targets=x.scope==="all"?[i]:x.targets;
    const candidate={...x,targets};
@@ -912,8 +912,8 @@ function targetConditionalStats(rows){
       for(const x of (r[field]||[])){
         if(!x.conditional||!candidateValue(x)||!(x.conditionCategories||[]).some(k=>String(k).startsWith("target")))continue;
         const hits=(x.targets||[]).length;
-        if(conditionModifierEnabled(x,false))cand+=x.value*hits;
-        if($(toggle).checked&&conditionModifierEnabled(x,true))applied+=x.value*hits;
+        if(conditionModifierEnabled(x,false))cand+=candidateValue(x)*hits;
+        if($(toggle).checked&&conditionModifierEnabled(x,true))applied+=candidateValue(x)*hits;
       }
     }
   }
@@ -921,8 +921,8 @@ function targetConditionalStats(rows){
 }
 function friendFoe(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.desc||""))].join(" ");return /敵味方識別不可/.test(all);}
 function aoeLabel(r){const t=String(r.skill?.effect||"").replace(/\n/g,"");const kind=/広域乱射/.test(t)?"広域乱射":/広域指定人数|広域：対象/.test(t)?"広域指定":/\[広域\]|広域に変化/.test(t)?"広域":r.skill?.aoe?"広域":"";const n=String(r.skill?.aoe||"").trim();return kind?(n&&!n.includes(kind)?kind+" "+n:kind):n;}
-const critCache=new WeakMap();
-function critRateValue(r){const key=r.persona,hit=critCache.get(key);if(hit!==undefined)return hit;const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||""))].join(" ");const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(key,v);return v;}
+const critCache=new Map();
+function critRateValue(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||""))].join(" ");const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
 function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
