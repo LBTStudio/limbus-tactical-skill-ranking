@@ -939,7 +939,7 @@ function flatDamage(r){
   let attrAdj=0;
   if(attrPair&&weaponList.length){
     const plus=Number(attrPair[1]),minus=Number(attrPair[2]);
-    const matched=weaponList.filter(e=>e.includes(attr)).length;
+    const matched=attr?weaponList.filter(e=>e.includes(attr)).length:0;
     common-=plus;common+=(matched*plus+(weaponList.length-matched)*-minus)/weaponList.length;
     attrAdj=plus-commonAttr(plus,minus,matched,weaponList.length);
   }
@@ -968,7 +968,7 @@ function flatDamage(r){
     for(const m of raw.matchAll(lastRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[n-1]+=v;}
     const fixed=raw.match(/武器は([^。、]+?)に固定/);
     if(fixed&&weapons.length)for(const e of weapons.filter(x=>x.includes(fixed[1]))){
-      flatDice[i]+=one(dmgRe,e)-wAvg+(e.includes(attr)?attrAdj:0);
+      flatDice[i]+=one(dmgRe,e)-wAvg+(attr&&e.includes(attr)?attrAdj:0);
       critDice[i]+=one(critRe,e)-wCritAvg;
     }
   });
