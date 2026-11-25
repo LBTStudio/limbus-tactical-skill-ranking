@@ -683,6 +683,17 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const recipient=inheritedExcludedAllyGrant?{scope:"other",applies:false}:modifierRecipient(before,after,persona);
    const recipientUnresolved=!!recipient.unresolved;
    unresolved=unresolved||recipientUnresolved;
+   // A threshold on a buff attainable at its maximum (e.g. 指令の加護が9なら) is a valid maximum candidate.
+   if(unresolved&&value===null&&persona){
+    const amount=Number(String(m[0]).match(/[+＋]\s*(\d+)/)?.[1]||0);
+    if(amount>0)for(const b of [...(persona.unique_buffs||[]),...(persona.unique||[])]){
+     if(!b.name||!Number.isFinite(b.max)||b.max<=0)continue;
+     const escaped=String(b.name).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+     const threshold=before.match(new RegExp(escaped+"\\s*が\\s*(\\d+)\\s*(以上)?なら[^。\\n]{0,6}$"));
+     if(!threshold||Number(threshold[1])>b.max)continue;
+     value=amount;unresolved=false;break;
+    }
+   }
    const excludedRecipient=!recipient.applies;
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
