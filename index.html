@@ -903,6 +903,10 @@ const critCache=new WeakMap();
 function critRateValue(r){const key=r.persona,hit=critCache.get(key);if(hit!==undefined)return hit;const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||""))].join(" ");const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(key,v);return v;}
 function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
+function roundDie(x){return Math.round(x);}
+function weaponExpectedDamage(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/options.length):0;}
+function weaponExpectedCrit(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/options.length):0;}
+function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
 function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(cached)return cached;
   const norm=t=>String(t||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
   const skillText=norm(r.skill?.effect),dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
@@ -921,7 +925,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   if(attrPair&&weaponList.length){
     const plus=Number(attrPair[1]),minus=Number(attrPair[2]);
     const matched=attr?weaponList.filter(e=>e.includes(attr)).length:0;
-    common-=plus;common+=(matched*plus+(weaponList.length-matched)*-minus)/weaponList.length;
+    common-=plus;common+=attributeExpectedBonus(matched,weaponList.length);
     attrAdj=plus-commonAttr(plus,minus,matched,weaponList.length);
   }
   critCommon+=critCapped(skillText);for(const raw of other)critCommon+=critCapped(raw);
@@ -935,7 +939,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   if(weapons.length){
     let sum=0,csum=0;
     for(const e of weapons){sum+=one(dmgRe,e);csum+=one(critRe,e);}
-    wAvg=sum/weapons.length;wCritAvg=csum/weapons.length;common+=wAvg;critCommon+=wCritAvg;
+    wAvg=weaponExpectedDamage(weapons);wCritAvg=weaponExpectedCrit(weapons);common+=wAvg;critCommon+=wCritAvg;
   }
   const firstRe=/最初の(?:ダイス)?(?:の)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,lastRe=/(?:最後の|最終の)ダイス(?:の)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g;
   let firstBonus=0,lastBonus=0;
@@ -949,15 +953,15 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
     for(const m of raw.matchAll(lastRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[n-1]+=v;}
     const fixed=raw.match(/武器は([^。、]+?)に固定/);
     if(fixed&&weapons.length)for(const e of weapons.filter(x=>x.includes(fixed[1]))){
-      flatDice[i]+=one(dmgRe,e)-wAvg+(attr&&e.includes(attr)?attrAdj:0);
+      flatDice[i]+=one(dmgRe,e)-wAvg+(attr&&e.includes(attr)?Math.round(attrAdj):0);
       critDice[i]+=one(critRe,e)-wCritAvg;
     }
   });
-  const out={flat:common,flatDice,critDice};flatCache.set(cacheKey,out);return out;
+  const out={flat:roundDie(common),flatDice:flatDice.map(roundDie),critDice:critDice.map(roundDie)};flatCache.set(cacheKey,out);return out;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return roundDie(m.selected+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]));}
 let damageVersion=0;const damageCache=new WeakMap();
-function damageValue(r){const key=r.skill,hit=damageCache.get(key);if(hit&&hit.v===damageVersion)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v:damageVersion,value});return value;}
+function damageValue(r){const key=r.skill,hit=damageCache.get(key);if(hit&&hit.v===damageVersion)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=roundDie(sum);damageCache.set(key,{v:damageVersion,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
 function selectedValue(r){
  const p=$("includePassive").checked,e=$("includeEffect").checked;
