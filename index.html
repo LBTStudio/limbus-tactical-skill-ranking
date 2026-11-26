@@ -926,7 +926,8 @@ function critRateValue(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).
 function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
-function weaponExpectedDamage(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/options.length):0;}
+function weaponScore(option,plus=0,minus=0,attr=""){return Number(option.match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0)+(attr&&option.includes(attr)?plus:-minus);}
+function weaponExpectedDamage(options,plus=0,minus=0,attr=""){return options.length?Math.round(options.reduce((a,o)=>a+weaponScore(o,plus,minus,attr),0)/options.length):0;}
 function weaponExpectedCrit(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/options.length):0;}
 function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
 function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(cached)return cached;
@@ -943,13 +944,8 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const attrPair=passive.match(/同じ攻撃属性の武器はダメージ量\+(\d+)。それ以外の場合ダメージ量-(\d+)/);
   const attr=/斬撃/.test(r.skill?.type||"")?"斬撃":/貫通/.test(r.skill?.type||"")?"貫通":/打撃/.test(r.skill?.type||"")?"打撃":/銃撃/.test(r.skill?.type||"")?"銃撃":"";
   const weaponList=buffs.filter(b=>b.name==="武器").flatMap(b=>norm(b.desc).split(/(?=・)/).filter(x=>x.includes("└")));
-  let attrAdj=0;
-  if(attrPair&&weaponList.length){
-    const plus=Number(attrPair[1]),minus=Number(attrPair[2]);
-    const matched=attr?weaponList.filter(e=>e.includes(attr)).length:0;
-    common-=plus;common+=attributeExpectedBonus(matched,weaponList.length);
-    attrAdj=plus-commonAttr(plus,minus,matched,weaponList.length);
-  }
+  let wPlus=0,wMinus=0;
+  if(attrPair&&weaponList.length){wPlus=Number(attrPair[1]);wMinus=Number(attrPair[2]);common-=wPlus;}
   critCommon+=critCapped(skillText);for(const raw of other)critCommon+=critCapped(raw);
   for(const m of (r.persona?.passive_effect||"").matchAll(/([^\s。、]{1,20})\/(\d+)だけダメージ量増加/g)){
     const div=Number(m[2]),b=buffs.find(x=>x.name===m[1]&&Number.isFinite(x.max));
@@ -961,7 +957,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   if(weapons.length){
     let sum=0,csum=0;
     for(const e of weapons){sum+=one(dmgRe,e);csum+=one(critRe,e);}
-    wAvg=weaponExpectedDamage(weapons);wCritAvg=weaponExpectedCrit(weapons);common+=wAvg;critCommon+=wCritAvg;
+    wAvg=weaponExpectedDamage(weapons,wPlus,wMinus,attr);wCritAvg=weaponExpectedCrit(weapons);common+=wAvg;critCommon+=wCritAvg;
   }
   const firstRe=/最初の(?:ダイス)?(?:の)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,lastRe=/(?:最後の|最終の)ダイス(?:の)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g;
   let firstBonus=0,lastBonus=0;
@@ -975,7 +971,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
     for(const m of raw.matchAll(lastRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[n-1]+=v;}
     const fixed=raw.match(/武器は([^。、]+?)に固定/);
     if(fixed&&weapons.length)for(const e of weapons.filter(x=>x.includes(fixed[1]))){
-      flatDice[i]+=one(dmgRe,e)-wAvg+(attr&&e.includes(attr)?Math.round(attrAdj):0);
+      flatDice[i]+=weaponScore(e,wPlus,wMinus,attr)-wAvg;
       critDice[i]+=one(critRe,e)-wCritAvg;
     }
   });
