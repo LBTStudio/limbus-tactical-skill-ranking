@@ -639,7 +639,8 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const after=src.slice(end,afterEnd);
    if((/対象の(?:スキル|ダイス)?\s*$/.test(before)&&/(?:スキル|ダイス)?威力/.test(m[0]))||/対象の(?:スキル|ダイス)威力\s*$/.test(before)||(!p.matchPower&&/マッチ(?:の)?\s*$/.test(before)))continue;
    if(p.matchPower&&/(?:対象|相手|敵|味方)の$/.test(before))continue;
-   if(p.matchPower&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差)/.test(before))continue;
+   if(p.matchPower&&before.trim()&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差)/.test(before))continue;
+ if(p.matchPower&&!before.trim()&&src.indexOf("。")<0)continue;
    if(p.matchPower&&/対象が味方(?:なら|であれば)/.test(before))continue;
    if(p.matchPower&&/(?:味方|対象|敵|相手|前方|後方|両隣).{0,12}(?:付与|得る|与える)/.test(after))continue;
    const recipientMatch=p.matchPower?before.match(/(?:味方|対象|敵|キャラクター|前方|後方|両隣)[^。\n]{0,15}(?:に|へ)(?:次のR|次R)?に?$/):null;
