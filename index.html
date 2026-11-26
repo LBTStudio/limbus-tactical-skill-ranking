@@ -579,6 +579,14 @@ function targetsForModifier(scope,count,dice,targetType,skillType){
  }
  return Array.from({length:count},(_,i)=>i);
 }
+function diceIncreaseSupply(persona,skill){
+ const own=[persona?.passive_effect,persona?.passive_always,...(persona?.unique_buffs||[]).map(b=>b.desc||"")].join(" ");
+ const re=/(?:d値|d数)\s*(?:\+|＋|増加|上昇)\s*\d+/g;
+ const hits=[...own.matchAll(re)];
+ if(!hits.length)return false;
+ if(/戦術選択ダイスロールに含まれない/.test(String(skill?.effect||"")))return hits.some(m=>!/戦術選択/.test(own.slice(Math.max(0,m.index-30),m.index)));
+ return true;
+}
 function kindMods(text,skillType,dice=[],persona=null,skill=null){
  const src=String(text||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"")).join("\n");
  const reasons=[],occupied=[];
@@ -695,6 +703,10 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
      if(!threshold||Number(threshold[1])>b.max)continue;
      value=amount;unresolved=false;break;
     }
+   }
+   // A d値/d数 conversion needs an increase the persona can actually supply; without one the converted value is 0.
+   if(unresolved&&value===null&&perUnit&&/d(?:値|数)/.test(context)&&/変動しない|代わりに該当効果が増加/.test(context)&&!diceIncreaseSupply(persona,skill)){
+    value=0;unresolved=false;
    }
    const excludedRecipient=!recipient.applies;
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
