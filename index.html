@@ -614,7 +614,9 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?威力(?:が|を)?\s*(?:増加|上昇)\s*[（(][^）)]{0,30}最大\s*(\d+)[^）)]*[）)]/g,scope:"all",label:"威力増加上限",kind:"cap"},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?威力(?:が|を)?[^。\n]{1,24}?(増加|上昇)(?:\s*[（(][^）)]{0,25}最大\s*(\d+)[^）)]*[）)])?/g,scope:"all",label:"式による威力増加",kind:"dynamic"},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:(?:スキル|ダイス))?威力(?:が|を)?(?:減少|低下)/g,scope:"all",label:"数値未確定の威力減少",kind:"unresolved"},
-  {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?威力(?:が|を|に)?(?:増加|上昇|変更)/g,scope:"all",label:"数値未確定の威力変化",kind:"unresolved"}
+  {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?威力(?:が|を|に)?(?:増加|上昇|変更)/g,scope:"all",label:"数値未確定の威力変化",kind:"unresolved"},
+  {re:/((?:スキル|マッチ|速度|戦術))?d値\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"d値",kind:"signed",range:true,forceAll:true,diceValue:true},
+  {re:/((?:スキル|マッチ))?d数\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"d数",kind:"signed",range:true,forceAll:true,diceCount:true}
  ];
  for(const p of patterns){
   for(const m of src.matchAll(p.re)){
@@ -724,7 +726,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
    const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
-   reasons.push({label:p.label,value,scope:p.scope,targets,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
+   reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
    occupied.push([start,end]);
   }
  }
@@ -788,7 +790,8 @@ function skillBonus(skill,persona=null){
  dice.forEach((d,i)=>{
   const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,""),skill.type||"",dice,persona,skill);
   for(const x of m.reasons){
-   const targets=x.scope==="all"?[i]:x.targets;
+   const nextDie=x.diceCount&&/次のダイス/.test(String(x.context||""));
+   const targets=x.scope==="all"?(nextDie?[Math.min(i+1,dice.length-1)]:[i]):x.targets;
    const candidate={...x,targets};
    candidates.push(candidate);
    if(!candidate.excludedRecipient&&!candidate.conditional&&!candidate.unresolved&&Number.isFinite(candidate.value))for(const target of targets)if(target>=0&&target<perDie.length)perDie[target]+=candidate.value;
@@ -914,6 +917,7 @@ function conditionModifierEnabled(x,requireMaster=true){
 }
 function conditionalPerDie(r,index,mode="selected",source="both"){
  let total=0;
+ const avgDie=r.dieRows.length?r.dieRows.reduce((a,d)=>a+d.base,0)/r.dieRows.length:0;
  const sources=[];
  if(source==="both"||source==="passive")sources.push(["passCandidates","includePassive"]);
  if(source==="both"||source==="effect")sources.push(["effectCandidates","includeEffect"]);
@@ -921,7 +925,10 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
   if(mode==="selected"&&!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
    if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential"))continue;
-   if((x.targets||[]).includes(index))total+=candidateValue(x);
+   if((x.targets||[]).includes(index)){
+    if(x.diceCount){const share=(x.targets||[]).length===1?1:Math.max(1,r.dieRows.length);const dieEv=(x.targets||[]).length===1?(r.dieRows[index]?.base||avgDie):avgDie;total+=candidateValue(x)*dieEv/share;}
+    else total+=candidateValue(x);
+   }
   }
  }
  return total;
