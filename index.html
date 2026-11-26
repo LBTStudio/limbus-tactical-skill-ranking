@@ -708,6 +708,18 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    if(unresolved&&value===null&&perUnit&&/d(?:値|数)/.test(context)&&/変動しない|代わりに該当効果が増加/.test(context)&&!diceIncreaseSupply(persona,skill)){
     value=0;unresolved=false;
    }
+   if(unresolved&&value===null&&perUnit){
+    const amount=Number(String(m[0]).match(/[+＋]\s*(\d+)/)?.[1]||0);
+    const unit=context.match(/([\u4e00-\u9fff]+?)\s*(\d+)\s*ごとに/);
+    if(amount>0&&unit&&Number(unit[2])>0){
+     const near=src.slice(Math.max(0,start-140),end);
+     if(/まで消費/.test(near)){
+      const key=unit[1].slice(-2);
+      const cap=new RegExp(key+"[^。]{0,24}最大\\s*(\\d+)\\s*まで消費").exec(near);
+      if(cap){value=Math.floor(Number(cap[1])/Number(unit[2]))*amount;unresolved=false;}
+     }
+    }
+   }
    const excludedRecipient=!recipient.applies;
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
