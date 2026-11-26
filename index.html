@@ -983,7 +983,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
 }
 function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
 let damageVersion=0;const damageCache=new WeakMap();
-function damageValue(r){const key=r.skill,hit=damageCache.get(key);if(hit&&hit.v===damageVersion)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v:damageVersion,value});return value;}
+function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
 function selectedValue(r){
  const p=$("includePassive").checked,e=$("includeEffect").checked;
