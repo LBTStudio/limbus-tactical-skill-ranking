@@ -1053,7 +1053,13 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   common-=firstBonus+lastBonus+addFirst+addLast;
   const hp=Number(r.persona?.hp??r.persona?.raw?.hp??0);
   if(hp>0)for(const m of skillText.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g))common+=Math.floor(hp/Number(m[1]))*Number(m[2]);
+  const critFirstRe=/最初の(?:ダイス)?(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,critLastRe=/(?:最後の|最終の)ダイス(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g;
+  let critFirst=0,critLast=0;
+  for(const m of skillText.matchAll(critFirstRe))critFirst+=Number(m[1]);
+  for(const m of skillText.matchAll(critLastRe))critLast+=Number(m[1]);
+  critCommon-=critFirst+critLast;
   const n=r.dieRows.length,flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||""));
+  if(n){critDice[0]+=critFirst;critDice[n-1]+=critLast;}
   if(n){flatDice[0]+=firstBonus+addFirst;flatDice[n-1]+=lastBonus+addLast;}
   dieTexts.forEach((raw,i)=>{
     for(const m of raw.matchAll(firstRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[0]+=v;}
