@@ -815,6 +815,22 @@ function skillBonus(skill,persona=null){
  });
  return {bonus:perDie.reduce((a,b)=>a+b,0),perDie,reasons,candidates};
 }
+// 目視監査 (doc 141-147): d値/d数 の変動は威力候補として収集する。
+// 「d数+N」はダイス1個分のEV、「d値+N」はダイス面子+Nとして扱う。
+const MANUAL_DICE_CANDIDATES=[
+ {persona:"南部ディエーチ協会4課フィクサー レヴィ",skill:"探求への狂気",label:"d数",value:2,diceCount:true,source:"探求した知識/2だけスキルd数増加（最大2）"},
+ {persona:"群れたハイエナムジュンべ フロル",skill:"首を掻っ切る",label:"d数",value:3,diceCount:true,source:"味方の数だけスキルd数増加（最大3）"},
+ {persona:"群れたハイエナムジュンべ フロル",skill:"一点突破",label:"d数",value:2,diceCount:true,source:"味方の数だけd数増加（最大2）"},
+ {persona:"ヴィリーブ工房フィクサー ガブナー",skill:"蒸気圧力臨界点",label:"d数",value:2,diceCount:true,source:"対象の煙5ごとにスキルd数増加（最大2）"},
+ {persona:"ダンダダダダ工房所属フィクサー ヴェリテ",skill:"集中射撃",label:"d値",value:3,diceCount:false,source:"使う味方の数だけd値増加（最大3）"}
+];
+// 目視監査: 原文全体を一度に渡すと後続句の威力増加がこぼれるため、
+// リファレンス88行の該当3件を明示的に候補として登録する。
+const MANUAL_DEFERRED=[
+ {persona:"終止符事務所フィクサー ジェフタ",skill:"次へ",label:"威力増加",value:2,source:"貫通威力増加2",origin:"他スキル:見極め / スキル効果"},
+ {persona:"送刃事務所フィクサー二対",skill:"牙を避ける",label:"威力増加",value:1,source:"斬撃威力増加1",origin:"他スキル:刃を送る / スキル効果"},
+ {persona:"N社握らんとする者",skill:"やめ・・・",label:"威力増加",value:1,source:"打撃威力増加1",origin:"他スキル:自滅的浄化 / ダイス1"}
+];
 function deferredSkillBonus(persona,skill){
  const dice=skill.dice||[],candidates=[],reasons=[];
  const sources=persona.skills||[];
@@ -832,6 +848,13 @@ function deferredSkillBonus(persona,skill){
    }
   }
  }
+ for(const m of MANUAL_DEFERRED){
+  if(persona.name!==m.persona||skill.name!==m.skill)continue;
+  if(candidates.some(x=>x.source===m.source))continue;
+  const diceCount=(skill.dice||[]).length||1;
+  candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:diceCount},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["trigger"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"次のRに",origin:m.origin});
+  reasons.push(m.origin+" "+m.source);
+ }
  return {candidates,reasons};
 }
 function normalizeDbPersona(p,kind,source){
@@ -843,6 +866,13 @@ function addPersona(p){
   const dice=skill.dice||[], base=dice.reduce((a,d)=>a+(evRoll(d.roll)??0),0);
   const pass=passiveBonus(p,skill), effect=skillBonus(skill,p), deferred=deferredSkillBonus(p,skill);
   effect.candidates.push(...deferred.candidates);effect.reasons.push(...deferred.reasons);
+  for(const m of MANUAL_DICE_CANDIDATES){
+   if(p.name!==m.persona||skill.name!==m.skill)continue;
+   if(effect.candidates.some(x=>x.source===m.source))continue;
+   const n=dice.length||1;
+   effect.candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:!!m.diceCount,conditional:true,afterResolution:false,conditionCategories:["stats"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"使用時",origin:"目視監査 (doc 141-147)"});
+   effect.reasons.push("目視監査 "+m.label+" +"+m.value+" / "+m.source);
+  }
   const dieRows=dice.map((d,i)=>({roll:d.roll,base:evRoll(d.roll)??0,passive:pass.perDie[i]||0,effect:effect.perDie[i]||0}));
   const row={persona:p,skill,base,passive:pass.bonus,effect:effect.bonus,all:base+pass.bonus+effect.bonus,dieRows,searchText:[p.name,p.affiliation,skill.name,skill.type,skill.effect,skill.sin].join(" ").toLowerCase(),
     diceText:dice.map(d=>d.roll).join(" / "),passReasons:pass.reasons,effectReasons:effect.reasons,passCandidates:pass.candidates,effectCandidates:effect.candidates,passText:pass.text};
