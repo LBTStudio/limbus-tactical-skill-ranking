@@ -591,12 +591,14 @@ function diceIncreaseSupply(persona,skill){
 function exclusiveBranchModifierRanges(text){
  const source=String(text||"");
  const markers=[...source.matchAll(/代わりに|それ以外(?:なら|の場合)|そうでなければ|そうでない場合/g)];
- const modifiers=[...source.matchAll(/(?:クリティカルダメージ(?:量)?|固定(?:HP)?ダメージ|与ダメージ量|ダメージ量|(?:スキル|マッチ|斬撃|貫通|打撃|銃撃)?威力|(?:スキル|マッチ)?d(?:値|数))\s*(?:[+＋−-]\s*\d+|増加|減少|上昇|低下|\d+)/g)];
+ const modifierRe=/(?:クリティカルダメージ(?:量)?|固定(?:HP)?ダメージ|与ダメージ量|ダメージ量|(?:スキル|マッチ|斬撃|貫通|打撃|銃撃)?威力|(?:スキル|マッチ)?d(?:値|数)|スキル)\s*(?:[+＋−-]\s*\d+|増加|減少|上昇|低下|\d+)/g;
+ const category=term=>/クリティカルダメージ/.test(term)?"criticalDamage":/固定(?:HP)?ダメージ/.test(term)?"fixedDamage":/(?:与)?ダメージ量/.test(term)?"damageAmount":/d値/.test(term)?"dValue":/d数/.test(term)?"dCount":/(?:威力|^スキル\s*[+＋-])/.test(term)?"power":"";
+ const modifiers=[...source.matchAll(modifierRe)].map(item=>({start:item.index,end:item.index+item[0].length,distance:0,category:category(item[0]),term:item[0]})).filter(item=>item.category);
  const selected=[];
  for(const marker of markers){
-  const near=modifiers.map(item=>({start:item.index,end:item.index+item[0].length,distance:Math.abs(item.index-marker.index)}))
+  const near=modifiers.map(item=>({...item,distance:Math.abs(item.start-marker.index)}))
    .filter(item=>item.distance<=180).sort((a,b)=>a.distance-b.distance).slice(0,2);
-  if(near.length>=2)selected.push(...near);
+  if(near.length>=2&&near[0].category===near[1].category)selected.push(...near);
  }
  const seen=new Set();
  return selected.filter(item=>{const key=item.start+":"+item.end;if(seen.has(key))return false;seen.add(key);return true;});
@@ -752,6 +754,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
      }
     }
    }
+   if(branchAmbiguous){value=null;unresolved=true;}
    const excludedRecipient=!recipient.applies;
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
