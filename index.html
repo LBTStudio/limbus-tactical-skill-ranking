@@ -754,7 +754,20 @@ function formatModifierReason(x,origin=""){
  const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（条件成立時 +"+resolved+"）":"（条件付き +"+resolved+"）"):"";
  return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+target+recipient+supply+status;
 }
-function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));return out;}
+// 目視監査の結果、内訳だけでは理由が読めないケースに根拠を添える。
+const MANUAL_AUDIT_NOTES=[
+ {persona:"南部シ協会4課部長 アニス",skill:"決死の境界線",notes:[
+  "自分の速度だけダメージ量増加：速度の数値が原文に無いためダメージ量候補 +0",
+  "クリティカル失敗時：ダメージ量-44 は失敗時効果のため通常EVに加算しない",
+  "ダイス威力+45 は「ダイスの値が4なら」の条件付きのため通常EVに加算しない",
+  "内訳：1d4 の出目期待値 2.50 ＋ クリティカル共通 +2.00 ＝ 4.50"
+ ]}
+];
+function manualAuditNotes(r){
+ const hit=MANUAL_AUDIT_NOTES.find(x=>x.persona===r.persona.name&&x.skill===r.skill.name);
+ return hit?hit.notes:[];
+}
+function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
 function uniqueEffectText(u){
  const name=String(u?.name||"");
  const desc=String(u?.desc||"").replace(/数値/g,name||"数値");
@@ -834,6 +847,21 @@ function addPersona(p){
   const row={persona:p,skill,base,passive:pass.bonus,effect:effect.bonus,all:base+pass.bonus+effect.bonus,dieRows,searchText:[p.name,p.affiliation,skill.name,skill.type,skill.effect,skill.sin].join(" ").toLowerCase(),
     diceText:dice.map(d=>d.roll).join(" / "),passReasons:pass.reasons,effectReasons:effect.reasons,passCandidates:pass.candidates,effectCandidates:effect.candidates,passText:pass.text};
   records.push(row);
+ }
+ // 手作業による目視監査の結果。排他状態の両方を同時に計上しない。
+ // 根拠: この人格の平坦ダメージは貫く剣側（悲痛の宿る剣 固定HPダメージ7x2）を採用。
+ //       したがって守る剣側の候補（マッチ威力）は除外する。
+ const MANUAL_STATE_EXCLUSIONS=[
+  {persona:"ロボトミーE.G.O:涙で研ぎ澄まされた剣", state:/守る剣/, skills:/色褪せた信条|アルカナ・ピアース/}
+ ];
+ for(const rule of MANUAL_STATE_EXCLUSIONS){
+  for(const r of records){
+   if(r.persona.name!==rule.persona||!rule.skills.test(r.skill.name))continue;
+   for(const field of ["passCandidates","effectCandidates"]){
+    if(!Array.isArray(r[field]))continue;
+    r[field]=r[field].filter(x=>!rule.state.test(String(x.context||"")));
+   }
+  }
  }
  for(const r of records){
   if(r.persona!==p)continue;
