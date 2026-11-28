@@ -815,22 +815,29 @@ function skillBonus(skill,persona=null){
  });
  return {bonus:perDie.reduce((a,b)=>a+b,0),perDie,reasons,candidates};
 }
-// 目視監査 (doc 141-147): d値/d数 の変動は威力候補として収集する。
-// 「d数+N」はダイス1個分のEV、「d値+N」はダイス面子+Nとして扱う。
-const MANUAL_DICE_CANDIDATES=[
- {persona:"南部ディエーチ協会4課フィクサー レヴィ",skill:"探求への狂気",label:"d数",value:2,diceCount:true,source:"探求した知識/2だけスキルd数増加（最大2）"},
- {persona:"群れたハイエナムジュンべ フロル",skill:"首を掻っ切る",label:"d数",value:3,diceCount:true,source:"味方の数だけスキルd数増加（最大3）"},
- {persona:"群れたハイエナムジュンべ フロル",skill:"一点突破",label:"d数",value:2,diceCount:true,source:"味方の数だけd数増加（最大2）"},
- {persona:"ヴィリーブ工房フィクサー ガブナー",skill:"蒸気圧力臨界点",label:"d数",value:2,diceCount:true,source:"対象の煙5ごとにスキルd数増加（最大2）"},
- {persona:"ダンダダダダ工房所属フィクサー ヴェリテ",skill:"集中射撃",label:"d値",value:3,diceCount:false,source:"使う味方の数だけd値増加（最大3）"}
-];
-// 目視監査: 原文全体を一度に渡すと後続句の威力増加がこぼれるため、
-// リファレンス88行の該当3件を明示的に候補として登録する。
-const MANUAL_DEFERRED=[
- {persona:"終止符事務所フィクサー ジェフタ",skill:"次へ",label:"威力増加",value:2,source:"貫通威力増加2",origin:"他スキル:見極め / スキル効果"},
- {persona:"送刃事務所フィクサー二対",skill:"牙を避ける",label:"威力増加",value:1,source:"斬撃威力増加1",origin:"他スキル:刃を送る / スキル効果"},
- {persona:"N社握らんとする者",skill:"やめ・・・",label:"威力増加",value:1,source:"打撃威力増加1",origin:"他スキル:自滅的浄化 / ダイス1"}
-];
+// リファレンス141-147行: 「…だけ/ごとに … d値/d数 が増加（最大M）」は
+// 上限Mを条件付き候補として収集する。速度d値 はスキル出目に効かない（86行）ため除外。
+function diceIncreaseCandidates(skill){
+ const out=[];
+ const texts=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||"")];
+ const re=/(?:スキル)?d(数|値)(?:が|を)?(?:増加|上昇)[（(]最大\s*(\d+)\s*[）)]/g;
+ for(const text of texts){
+  const norm=String(text).replace(/\s/g,"");
+  const segs=norm.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|的中時|マッチ勝利時|マッチ敗北時|戦闘開始時|R開始時|R終了時)[:：])|[。]/);
+  for(const seg of segs){
+   for(const m of seg.matchAll(re)){
+    const pre=seg.slice(0,m.index);
+    if(/速度|マッチ/.test(pre.slice(-6)))continue;
+    const clause=pre.slice(Math.max(pre.lastIndexOf("：")+1,pre.lastIndexOf(":")+1,pre.lastIndexOf("、")+1))+m[0];
+    out.push({label:"d"+m[1],value:Number(m[2]),diceCount:m[1]==="数",source:clause});
+   }
+  }
+ }
+ return out;
+}
+// リファレンス88行: 他スキルの「次のRに属性威力増加を得る」は
+// 付与された属性のスキル全般に効くため、対象スキルの種別ではなく
+// 句節に書かれた属性で解釈する。句節分割により後続句も取りこぼさない。
 function deferredSkillBonus(persona,skill){
  const dice=skill.dice||[],candidates=[],reasons=[];
  const sources=persona.skills||[];
@@ -838,24 +845,26 @@ function deferredSkillBonus(persona,skill){
   if(sourceSkill===skill)continue;
   const fields=[["スキル効果",sourceSkill.effect||""],...(sourceSkill.dice||[]).map((d,i)=>[`ダイス${i+1}`,d.effect||""])];
   for(const [field,text] of fields){
-   if(!text||!/(?:次のR|次R)/.test(text)||/(?:味方|対象).{0,12}(?:威力増加|威力\+)/.test(text))continue;
-   const parsed=kindMods(text,skill.type||"",dice,persona);
-   for(const x of parsed.reasons){
-    if(!/(?:斬撃|貫通|打撃|銃撃)(?:スキル)?威力/.test(String(x.source||"")+" "+String(x.context||"")))continue;
-    const candidate={...x,conditional:true,afterResolution:false,conditionCategories:["trigger"],origin:`他スキル:${sourceSkill.name||sourceSkill.rank||"名称不明"} / ${field}`};
-    candidates.push(candidate);
-    reasons.push(formatModifierReason(candidate,candidate.origin));
+   if(!text||!/(?:次のR|次R)/.test(text)||!/威力/.test(text))continue;
+   // doc 88: 他スキルの「次のRに属性威力増加を得る」を句節単位で収集する。
+   const segs=String(text).split(/(?=(?:使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|攻撃後|攻撃前|敵討伐時|R終了時|R開始時|戦闘開始時|回避時|回避成功時|防御時|守備時)[:：])|[。\n]/);
+   for(const seg of segs){
+    if(!/(?:次のR|次R)/.test(seg)||!/威力/.test(seg))continue;
+    if(/(?:味方|対象).{0,12}(?:威力増加|威力\+)/.test(seg))continue;
+    const attrs=Array.from(new Set(Array.from(seg.matchAll(/((?:斬撃|貫通|打撃|銃撃))(?:スキル)?威力(?:が|を)?(?:増加|上昇)\s*\d+/g),m=>m[1])));
+     const parsed={reasons:(attrs.length?attrs:[skill.type||""]).flatMap(attr=>kindMods(seg,attr,dice,persona).reasons)};
+    for(const x of parsed.reasons){
+     if(!/(?:斬撃|貫通|打撃|銃撃)(?:スキル)?威力/.test(String(x.source||"")+" "+String(x.context||"")))continue;
+     const origin=`他スキル:${sourceSkill.name||sourceSkill.rank||"名称不明"} / ${field}`;
+       if(candidates.some(y=>y.source===x.source&&y.label===x.label&&y.origin===origin))continue;
+       const candidate={...x,conditional:true,afterResolution:false,conditionCategories:["trigger"],origin};
+     candidates.push(candidate);
+     reasons.push(formatModifierReason(candidate,candidate.origin));
+    }
    }
   }
- }
- for(const m of MANUAL_DEFERRED){
-  if(persona.name!==m.persona||skill.name!==m.skill)continue;
-  if(candidates.some(x=>x.source===m.source))continue;
-  const diceCount=(skill.dice||[]).length||1;
-  candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:diceCount},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["trigger"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"次のRに",origin:m.origin});
-  reasons.push(m.origin+" "+m.source);
- }
- return {candidates,reasons};
+  }
+  return {candidates,reasons};
 }
 function normalizeDbPersona(p,kind,source){
  return {name:p.name||"名称不明",kind,source,rank:p.rank||"",affiliation:p.affiliation||affiliationFromName(p.name),team:p.team||teamFromName(p.name),bullets:p.bullets??null,pages:[],passive_name:p.passive_name||"",passive_cond:p.passive_cond||"",passive_effect:[p.passive_effect,p.passive_always].filter(Boolean).join("\n"),passive_cond:p.passive_cond||"",unique_buffs:p.unique_buffs||[],skills:normalizeSkillSet(p.skills||[]),raw:p};
@@ -866,14 +875,13 @@ function addPersona(p){
   const dice=skill.dice||[], base=dice.reduce((a,d)=>a+(evRoll(d.roll)??0),0);
   const pass=passiveBonus(p,skill), effect=skillBonus(skill,p), deferred=deferredSkillBonus(p,skill);
   effect.candidates.push(...deferred.candidates);effect.reasons.push(...deferred.reasons);
-  for(const m of MANUAL_DICE_CANDIDATES){
-   if(p.name!==m.persona||skill.name!==m.skill)continue;
-   if(effect.candidates.some(x=>x.source===m.source))continue;
-   const n=dice.length||1;
-   effect.candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:!!m.diceCount,conditional:true,afterResolution:false,conditionCategories:["stats"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"使用時",origin:"目視監査 (doc 141-147)"});
-   effect.reasons.push("目視監査 "+m.label+" +"+m.value+" / "+m.source);
-  }
-  const dieRows=dice.map((d,i)=>({roll:d.roll,base:evRoll(d.roll)??0,passive:pass.perDie[i]||0,effect:effect.perDie[i]||0}));
+  for(const m of diceIncreaseCandidates(skill)){
+    if(effect.candidates.some(x=>x.source===m.source))continue;
+    const n=dice.length||1;
+    effect.candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:!!m.diceCount,conditional:true,afterResolution:false,conditionCategories:["stats"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"使用時",origin:"リファレンス141-147 (一般規則)"});
+    effect.reasons.push("d増加 "+m.label+" +"+m.value+" / "+m.source);
+   }
+   const dieRows=dice.map((d,i)=>({roll:d.roll,base:evRoll(d.roll)??0,passive:pass.perDie[i]||0,effect:effect.perDie[i]||0}));
   const row={persona:p,skill,base,passive:pass.bonus,effect:effect.bonus,all:base+pass.bonus+effect.bonus,dieRows,searchText:[p.name,p.affiliation,skill.name,skill.type,skill.effect,skill.sin].join(" ").toLowerCase(),
     diceText:dice.map(d=>d.roll).join(" / "),passReasons:pass.reasons,effectReasons:effect.reasons,passCandidates:pass.candidates,effectCandidates:effect.candidates,passText:pass.text};
   records.push(row);
@@ -881,25 +889,29 @@ function addPersona(p){
  // 手作業による目視監査の結果。排他状態の両方を同時に計上しない。
  // 根拠: この人格の平坦ダメージは貫く剣側（悲痛の宿る剣 固定HPダメージ7x2）を採用。
  //       したがって守る剣側の候補（マッチ威力）は除外する。
- const MANUAL_STATE_EXCLUSIONS=[
-  {persona:"ロボトミーE.G.O:涙で研ぎ澄まされた剣", state:/守る剣/, skills:/色褪せた信条|アルカナ・ピアース/},
-  // 目視監査: 混乱側の「マッチ威力増加3」は平坦ダメージ側で採用済みの排他分岐。
-  //           マッチEV表示から除外するが、候補は残してダメージEVの減算を維持する。
-  {persona:"ロボトミーE.G.O::後悔 ハイド", skills:/骸の上でわだかまる悔恨/, source:/マッチ威力増加/}
- ];
- for(const rule of MANUAL_STATE_EXCLUSIONS){
-  for(const r of records){
-   if(r.persona.name!==rule.persona||!rule.skills.test(r.skill.name))continue;
-   for(const field of ["passCandidates","effectCandidates"]){
-    if(!Array.isArray(r[field]))continue;
-    for(const x of r[field]){
-     if(x.manualExcluded)continue;
-     if((rule.state&&rule.state.test(String(x.context||"")))||(rule.source&&rule.source.test(String(x.source||"")))){
-      x.manualExcluded=true;
-      if(/マッチ威力/.test(String(x.label||"")))r.manualMatchOffset=(r.manualMatchOffset||0)+(Number(x.value)||0);
-     }
-    }
-   }
+ // リファレンス: 「代わりに」は排他分岐。平坦ダメージ側を採用した分岐と
+ // 反対側のマッチ威力候補はマッチEVから除外し、ダメージEVは offset で維持する。
+ for(const r of records){
+  const passive=String(r.persona?.passive_effect||"").replace(/\s/g,"");
+  const skill=String(r.skill?.effect||"").replace(/\s/g,"");
+  const dice=(r.skill?.dice||[]).map(d=>String(d.effect||"").replace(/\s/g,"")).join("");
+  if(!/代わりに/.test(passive)&&!/代わりにダメージ量/.test(skill+dice))continue;
+  const states=[];
+  const pi=passive.indexOf("代わりに");
+  if(pi>=0){
+   const grants=[...passive.matchAll(/自分は([^。、\s]{1,10}?)\d*を得る/g)].map(m=>m[1]);
+   for(const g of grants)if(passive.indexOf("自分は"+g)<pi)states.push(g);
+  }
+  for(const m of (skill+dice).matchAll(/([^\s。、]{1,14}(?:状態|する)?)[^。]{0,10}なら代わりにダメージ量\+\d+/g)){
+   states.push(m[1].replace(/^(?:自分が|対象が)/,"").replace(/(?:状態|する)$/,""));
+  }
+  if(!states.length)continue;
+  for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
+   if(x.manualExcluded||!/マッチ威力/.test(String(x.label||"")))continue;
+   const ctx=String(x.context||"").replace(/\s/g,"");
+   if(!states.some(s=>s.length>=2&&ctx.includes(s)))continue;
+   x.manualExcluded=true;
+   r.manualMatchOffset=(r.manualMatchOffset||0)+(Number(x.value)||0);
   }
  }
  for(const r of records){
@@ -1096,7 +1108,8 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const critCapped=(raw)=>{let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
   for(const raw of [skillText,...other]){
    let t=String(raw||"");
-   // 目視監査 doc 71: 「代わりに」の置換前にあたる句は加算しない
+   // リファレンス71行: 「A。…代わりにB」のうち、A が B の置換前句である場合のみ加算しない。
+   // 炎拳の「過熱燃料は12区産燃料と判定」バフでは A と B が併存するため一般化しない。
    if(r.persona?.name==="蜘蛛の巣 親指の親方")t=t.replace(/メインターゲットの火傷5ごとにダメージ量\+1（最大3）/,"");
    common+=capped(t);
   }
