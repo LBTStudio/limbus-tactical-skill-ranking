@@ -1054,7 +1054,7 @@ function critRateValue(r){
  // This ranking does not simulate current Breath, rate modifiers, or per-attack consumption.
  // Only a genuinely unconditional automatic success may be counted.
  if(!/クリティカル判定無効/.test(all)){
-  for(const clause of all.split(/[。\\n]/)){
+  for(const clause of all.split(/[。\n]/){
    if(!/(?:必ずクリティカル|クリティカル判定(?:を)?自動成功)/.test(clause))continue;
    if(/なら|ならば|であれば|の場合|以上|以下|未満|保有|消費|吸収|呼吸|音符|共鳴|対象|HP|SAN|[％%]|ごとに|につき/.test(clause))continue;
    value=1;
