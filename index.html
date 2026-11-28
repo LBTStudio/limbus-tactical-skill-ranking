@@ -870,7 +870,7 @@ function addPersona(p){
    if(p.name!==m.persona||skill.name!==m.skill)continue;
    if(effect.candidates.some(x=>x.source===m.source))continue;
    const n=dice.length||1;
-   effect.candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:!!m.diceCount,conditional:true,afterResolution:false,conditionCategories:["stats"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"使用時",origin:"目視監査 (doc 141-147)"});
+   effect.candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:!!m.diceCount,conditional:true,afterResolution:false,conditionCategories:conditionClasses(m.source),targetConditions:targetConditionDetails(m.source),recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"使用時",origin:"目視監査 (doc 141-147)"});
    effect.reasons.push("目視監査 "+m.label+" +"+m.value+" / "+m.source);
   }
   const dieRows=dice.map((d,i)=>({roll:d.roll,base:evRoll(d.roll)??0,passive:pass.perDie[i]||0,effect:effect.perDie[i]||0}));
