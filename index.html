@@ -615,6 +615,10 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?威力(?:が|を)?[^。\n]{1,24}?(増加|上昇)(?:\s*[（(][^）)]{0,25}最大\s*(\d+)[^）)]*[）)])?/g,scope:"all",label:"式による威力増加",kind:"dynamic"},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:(?:スキル|ダイス))?威力(?:が|を)?(?:減少|低下)/g,scope:"all",label:"数値未確定の威力減少",kind:"unresolved"},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?威力(?:が|を|に)?(?:増加|上昇|変更)/g,scope:"all",label:"数値未確定の威力変化",kind:"unresolved"},
+  {re:/(マッチ)d値\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"マッチd値",kind:"signed",range:true,forceAll:true,diceValue:true,matchDiceOnly:true},
+  {re:/(マッチ)d値(?:が|を)?\s*(\d+)\s*(増加|上昇|減少|低下)/g,scope:"all",label:"マッチd値変動",kind:"change",forceAll:true,diceValue:true,matchDiceOnly:true},
+  {re:/(マッチ)d数\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"マッチd数",kind:"signed",range:true,forceAll:true,diceCount:true,matchDiceOnly:true},
+  {re:/(マッチ)d数(?:が|を)?\s*(\d+)\s*(増加|上昇|減少|低下)/g,scope:"all",label:"マッチd数変動",kind:"change",forceAll:true,diceCount:true,matchDiceOnly:true},
   {re:/((?:スキル|マッチ|速度|戦術))?d値\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"d値",kind:"signed",range:true,forceAll:true,diceValue:true},
   {re:/((?:スキル|マッチ))?d数\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"d数",kind:"signed",range:true,forceAll:true,diceCount:true}
  ];
@@ -662,7 +666,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
     value=explicitMax>0?(raw>=0?Math.max(raw,explicitMax):raw):rangeValue>0?Math.max(raw,rangeValue):raw;
     if(perUnit){value=null;unresolved=true;}
    }else if(p.kind==="change"){
-    value=Number(m[2]||0)*(m[3]==="減少"?-1:1);
+    value=Number(m[2]||0)*( /減少|低下/.test(m[3]||"")?-1:1);
    }else if(p.kind==="postfix"){
     const raw=Number(m[2]||0);value=cap>0?Math.max(raw,cap):raw;
    }else if(p.kind==="cap"&&cap>0){
@@ -776,6 +780,13 @@ function uniqueEffectText(u){
  const ownText=boundary>=0?text.slice(0,boundary):text;
  return ownText.replace(/ディエーチ協会フィクサーの特定スキル威力上昇/g,"");
 }
+function diceCountExpectedDelta(roll,value,fallback=0){
+ const expression=String(roll||"");
+ const sub=expression.match(/-(\d*)d(\d+)/i),add=expression.match(/(\d*)d(\d+)/i);
+ if(sub)return -value*(Number(sub[2])+1)/2;
+ if(add)return value*(Number(add[2])+1)/2;
+ return value*fallback;
+}
 function passiveBonus(persona,skill){
  const chunks=[];
  if(persona.passive_effect)chunks.push({label:"パッシブ",text:[persona.passive_cond,persona.passive_effect].filter(Boolean).join("\n")});
@@ -788,7 +799,7 @@ function passiveBonus(persona,skill){
   for(const x0 of m.reasons){
    const x={...x0,conditional:x0.conditional||!!c.forceConditional&&x0.recipientScope!=="affiliation",origin:c.label};
    candidates.push(x);
-   if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<count)perDie[i]+=x.value;
+   if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<count)perDie[i]+=x.diceCount?diceCountExpectedDelta(skill.dice?.[i]?.roll,x.value,(skill.dice||[]).reduce((sum,d)=>sum+(evRoll(d.roll)??0),0)/Math.max(1,count)):x.value;
    reasons.push(formatModifierReason(x,c.label));
   }
  }
@@ -799,7 +810,7 @@ function skillBonus(skill,persona=null){
  const whole=kindMods(String(skill.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill);
  for(const x of whole.reasons){
   candidates.push(x);
-  if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<perDie.length)perDie[i]+=x.value;
+  if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<perDie.length)perDie[i]+=x.diceCount?diceCountExpectedDelta(dice[i]?.roll,x.value,dice.reduce((sum,d)=>sum+(evRoll(d.roll)??0),0)/Math.max(1,dice.length)):x.value;
   reasons.push(formatModifierReason(x));
  }
  dice.forEach((d,i)=>{
@@ -809,7 +820,7 @@ function skillBonus(skill,persona=null){
    const targets=x.scope==="all"?(nextDie?[Math.min(i+1,dice.length-1)]:[i]):x.targets;
    const candidate={...x,targets};
    candidates.push(candidate);
-   if(!candidate.excludedRecipient&&!candidate.conditional&&!candidate.unresolved&&Number.isFinite(candidate.value))for(const target of targets)if(target>=0&&target<perDie.length)perDie[target]+=candidate.value;
+   if(!candidate.excludedRecipient&&!candidate.conditional&&!candidate.unresolved&&Number.isFinite(candidate.value))for(const target of targets)if(target>=0&&target<perDie.length)perDie[target]+=candidate.diceCount?diceCountExpectedDelta(dice[target]?.roll,candidate.value,dice.reduce((sum,item)=>sum+(evRoll(item.roll)??0),0)/Math.max(1,dice.length)):candidate.value;
    reasons.push(`ダイス${i+1}: ${formatModifierReason(candidate)}`);
   }
  });
@@ -1008,7 +1019,7 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
   for(const x of (r[field]||[])){
    if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential"))continue;
    if((x.targets||[]).includes(index)){
-    if(x.diceCount){const v=candidateValue(x),roll=String(r.dieRows[index]?.roll||"");const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);if(sub)total+=-v*(Number(sub[2])+1)/2;else if(add)total+=v*(Number(add[2])+1)/2;else total+=v*avgDie/Math.max(1,r.dieRows.length);}
+    if(x.diceCount)total+=diceCountExpectedDelta(r.dieRows[index]?.roll,candidateValue(x),avgDie/Math.max(1,r.dieRows.length));
     else total+=candidateValue(x);
    }
   }
@@ -1206,9 +1217,10 @@ function matchPowerPerDie(r,index){
  for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
   if(!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
-   if(!/マッチ威力/.test(String(x.label||""))||x.excludedRecipient||!(x.targets||[]).includes(index))continue;
-   if(x.conditional){if(conditionModifierEnabled(x))total+=candidateValue(x);}
-   else if(!x.unresolved&&Number.isFinite(x.value))total+=x.value;
+   if(!/マッチ(?:威力|d値|d数)/.test(String(x.label||""))||x.excludedRecipient||!(x.targets||[]).includes(index))continue;
+   const value=x.diceCount?diceCountExpectedDelta(r.dieRows[index]?.roll,candidateValue(x),r.dieRows[index]?.base||0):candidateValue(x);
+   if(x.conditional){if(conditionModifierEnabled(x))total+=value;}
+   else if(!x.unresolved&&Number.isFinite(x.value))total+=value;
   }
  }
  return total;
