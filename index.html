@@ -644,7 +644,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const after=src.slice(end,afterEnd);
    if((/対象の(?:スキル|ダイス)?\s*$/.test(before)&&/(?:スキル|ダイス)?威力/.test(m[0]))||/対象の(?:スキル|ダイス)威力\s*$/.test(before)||(!p.matchPower&&/マッチ(?:の)?\s*$/.test(before)))continue;
    if(p.matchPower&&/(?:対象|相手|敵|味方)の$/.test(before))continue;
-   if(p.matchPower&&before.trim()&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差|攻撃スキルの|との|時|なら|場合|以上|以下|未満|高ければ|低ければ|最大|消費|超過|\d+d\d+に変更|\d+：)/.test(before))continue;
+   if(p.matchPower&&before.trim()&&!/^[^\s、。]{1,8}$/.test(before.trim())&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差|攻撃スキルの|との|時|なら|場合|以上|以下|未満|高ければ|低ければ|最大|消費|超過|\d+d\d+に変更|\d+：)/.test(before))continue;
  if(p.matchPower&&!before.trim()&&src.indexOf("。")<0)continue;
    if(p.matchPower&&/対象が味方(?:なら|であれば)/.test(before))continue;
    if(p.matchPower&&/(?:味方|対象|敵|相手|前方|後方|両隣).{0,12}(?:付与|得る|与える)/.test(after))continue;
@@ -656,7 +656,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const resourceScaling=resourceScalingDetails(context);
    const resourceCondition=resourceConditionDetails(context);
    // Match power does not use resource conditions/scaling or resonance; those remain separate from skill-power modifiers.
-   if(p.matchPower){const mpMarkers=["使用時：","使用時:","使用時、","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃時、","攻撃前：","攻撃前、","使用前：","的中時、","マッチ敗北時："];const mpStart=Math.max(clauseStart,...mpMarkers.map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));let mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);for(const t of mpMarkers){const i=src.indexOf(t,end);if(i>=0&&i<mpEnd)mpEnd=i;}if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd)))continue;}
+   if(p.matchPower){const mpMarkers=["使用時：","使用時:","使用時、","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃時、","攻撃前：","攻撃前、","使用前：","的中時、","マッチ敗北時：","攻撃後：","攻撃後、","自分の","対象の","今回の戦闘の間","今回","戦闘中"];const mpStart=Math.max(clauseStart,...mpMarkers.map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));let mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);for(const t of mpMarkers){const i=src.indexOf(t,end);if(i>=0&&i<mpEnd)mpEnd=i;}if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd)))continue;}
    const rangeValue=p.range?Number(m[3]||0):0;
    const explicitMax=p.range?Number(m[4]||0):Number(m[3]||0);
    const cap=p.kind==="signed"?(explicitMax||rangeValue):p.kind==="postfix"?Number(m[3]||0):p.kind==="cap"?Number(m[2]||0):p.kind==="dynamic"?Number(m[3]||0):0;
@@ -778,7 +778,7 @@ function uniqueEffectText(u){
   // 段階表記「1：…2：…」が抽出時に接合された場合、境界を復元する（原典 core.txt 3075-3077行）。
   .replace(/(\d)\s*(\d：)/g,"$1。$2");
  const text=[name,desc,u.effect].filter(Boolean).join(" ");
- const boundary=text.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]/);
+ const boundary=text.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\d+SAN\d+/);
  const ownText=boundary>=0?text.slice(0,boundary):text;
  return ownText.replace(/ディエーチ協会フィクサーの特定スキル威力上昇/g,"");
 }
@@ -806,6 +806,10 @@ function passiveBonus(persona,skill){
  for(const u of [...(persona.unique_buffs||[]),...(persona.unique||[])])chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:scopeSlotText(uniqueEffectText(u),skill),forceConditional:true});
  const count=(skill.dice||[]).length,perDie=Array(count).fill(0),reasons=[],candidates=[],text=chunks.map(c=>`${c.label}\n${c.text}`).join("\n");
  for(const c of chunks){
+  if(/HPSAN速度\d+d\d+/.test(String(c.text||""))){
+   const at=String(c.text).search(/(?:戦闘開始時|使用時|マッチ開始時|常時発動|効果)/);
+   if(at>0)c.text=String(c.text).slice(at);
+  }
   const m=kindMods(String(c.text||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",skill.dice||[],persona,skill);
   for(const x0 of m.reasons){
    // doc 22: 次のRに得るマッチ威力は現在の攻撃EVに含めない。
@@ -833,6 +837,7 @@ function skillBonus(skill,persona=null){
  dice.forEach((d,i)=>{
   const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill);
   for(const x of m.reasons){
+   if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
    const nextDie=x.diceCount&&/次のダイス/.test(String(x.context||""));
    const targets=x.scope==="all"?(nextDie?[Math.min(i+1,dice.length-1)]:[i]):x.targets;
    const candidate={...x,targets};
