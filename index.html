@@ -1042,8 +1042,8 @@ function criticalSourceText(r){
   r.persona?.passive_effect||"",
   r.persona?.passive_always||"",
   r.persona?.passives||"",
-  ...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||"")),
-  ...(r.persona?.unique||[]).map(b=>String(b.name)+" "+String(b.desc||""))
+  ...(r.persona?.unique_buffs||[]).map(b=>uniqueEffectText(b)),
+  ...(r.persona?.unique||[]).map(b=>uniqueEffectText(b))
  ].filter(Boolean).join("\n");
 }
 function critRateValue(r){
