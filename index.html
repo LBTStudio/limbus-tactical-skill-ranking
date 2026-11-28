@@ -388,7 +388,7 @@ function resourceSupplyFor(persona,skill,resource){
    const clauseStart=Math.max(source.lastIndexOf("。",m.index),source.lastIndexOf("\n",m.index))+1;
    const before=source.slice(clauseStart,m.index);
    const lookback=source.slice(Math.max(0,m.index-120),m.index);
-   const timingTokens=[...lookback.matchAll(/(?:舞台|戦闘|R)開始時|使用前|使用時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|過半数的中時|クリティカル|敵討伐時|対象を倒した時|攻撃前|攻撃後|攻撃時|守備成功時|回避成功時|被攻撃時|R終了時/g)];
+   const timingTokens=[...lookback.matchAll(/(?:舞台|戦闘|R)開始時|使用前|使用時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|マッチ敗北時|一方攻撃時|的中時|過半数的中時|クリティカル|敵討伐時|対象を倒した時|攻撃前|攻撃後|攻撃時|守備成功時|回避成功時|被攻撃時|R終了時/g)];
    const timingBefore=timingTokens.length?lookback.slice(timingTokens[timingTokens.length-1].index):before;
    const selfRecipient=/(?:自分|自身|本人)に/.test(before);
    const otherRecipient=/(?:味方|対象|敵|相手|前方|後方|両隣)に/.test(before);
@@ -398,7 +398,7 @@ function resourceSupplyFor(persona,skill,resource){
     excludedSources.push(label+"（味方編成条件）");
     continue;
    }
-   const later=/マッチ勝利時|マッチ敗北時|的中時|過半数的中時|クリティカル|敵討伐時|対象を倒した時|攻撃時|攻撃後|守備成功時|回避成功時|被攻撃時|R終了時/.test(timingBefore);
+   const later=/マッチ敗北時|的中時|過半数的中時|クリティカル|敵討伐時|対象を倒した時|攻撃時|攻撃後|守備成功時|回避成功時|被攻撃時|R終了時/.test(timingBefore);
    const nextRound=/次のR|次R/.test(timingBefore);
    if(mode==="priorSkill"){
     const explicitCarry=/(?:次のR|次R|R終了時)/.test(timingBefore);
@@ -406,17 +406,18 @@ function resourceSupplyFor(persona,skill,resource){
      if(resourceExpiresAfterRound(persona,resource))continue;
      if(!resourcePersistenceKnown(persona,resource)){unknownSources.push(label);continue;}
     }
-    const knownTiming=/(?:使用前|使用時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|過半数的中時|クリティカル|敵討伐時|対象を倒した時|攻撃前|攻撃後|攻撃時|守備成功時|回避成功時|被攻撃時|(?:舞台|戦闘|R)開始時|R終了時)/.test(timingBefore);
+    const knownTiming=/(?:使用前|使用時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|マッチ敗北時|一方攻撃時|的中時|過半数的中時|クリティカル|敵討伐時|対象を倒した時|攻撃前|攻撃後|攻撃時|守備成功時|回避成功時|被攻撃時|(?:舞台|戦闘|R)開始時|R終了時)/.test(timingBefore);
     if(!knownTiming){unknownSources.push(label);continue;}
     const matchOutcome=/マッチ勝利時/.test(timingBefore)?"win":/マッチ敗北時/.test(timingBefore)?"loss":"";
     target.push({amount:Number(m[2]||m[4]||m[6]),source:label,mode,conditional:true,matchOutcome});
     continue;
    }
    if(nextRound||later)continue;
-   const timely=mode==="skill"?/(?:使用前|使用時|マッチ開始時)/.test(timingBefore):/(?:舞台|戦闘|R)開始時|なら|ならば|であれば|の場合/.test(before)||/(?:舞台|戦闘|R)開始時/.test(timingBefore);
+   const timely=mode==="skill"?/(?:使用前|使用時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|一方攻撃時|攻撃前)/.test(timingBefore):/(?:舞台|戦闘|R)開始時|なら|ならば|であれば|の場合/.test(before)||/(?:舞台|戦闘|R)開始時/.test(timingBefore);
    if(!timely){unknownSources.push(label);continue;}
    const battleStart=/(?:舞台|戦闘)開始時/.test(timingBefore);
-   target.push({amount:Number(m[2]||m[4]||m[6]),source:label+(battleStart?"（初回R）":""),mode,conditional:battleStart||/なら|ならば|であれば|の場合|以上|以下|保有|共鳴/.test(before)});
+   const timingConditional=/(?:マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|一方攻撃時|攻撃前)/.test(timingBefore);
+   target.push({amount:Number(m[2]||m[4]||m[6]),source:label+(battleStart?"（初回R）":""),mode,conditional:battleStart||timingConditional||/なら|ならば|であれば|の場合|以上|以下|保有|共鳴/.test(before)});
   }
  };
  const ownSources=[["パッシブ",persona?.passive_effect],["常時パッシブ",persona?.passive_always],["別冊パッシブ",persona?.passives],
@@ -587,6 +588,27 @@ function diceIncreaseSupply(persona,skill){
  if(/戦術選択ダイスロールに含まれない/.test(String(skill?.effect||"")))return hits.some(m=>!/戦術選択/.test(own.slice(Math.max(0,m.index-30),m.index)));
  return true;
 }
+function exclusiveBranchModifierRanges(text){
+ const source=String(text||"");
+ const markers=[...source.matchAll(/代わりに|それ以外(?:なら|の場合)|そうでなければ|そうでない場合/g)];
+ const modifiers=[...source.matchAll(/(?:クリティカルダメージ(?:量)?|固定(?:HP)?ダメージ|与ダメージ量|ダメージ量|(?:スキル|マッチ|斬撃|貫通|打撃|銃撃)?威力|(?:スキル|マッチ)?d(?:値|数))\s*(?:[+＋−-]\s*\d+|増加|減少|上昇|低下|\d+)/g)];
+ const selected=[];
+ for(const marker of markers){
+  const near=modifiers.map(item=>({start:item.index,end:item.index+item[0].length,distance:Math.abs(item.index-marker.index)}))
+   .filter(item=>item.distance<=180).sort((a,b)=>a.distance-b.distance).slice(0,2);
+  if(near.length>=2)selected.push(...near);
+ }
+ const seen=new Set();
+ return selected.filter(item=>{const key=item.start+":"+item.end;if(seen.has(key))return false;seen.add(key);return true;});
+}
+function isExclusiveBranchModifier(text,index){
+ return exclusiveBranchModifierRanges(text).some(item=>index>=item.start&&index<item.end);
+}
+function maskExclusiveBranchModifiers(text){
+ const source=String(text||""),chars=source.split("");
+ for(const item of exclusiveBranchModifierRanges(source))for(let i=item.start;i<item.end;i++)chars[i]=" ";
+ return chars.join("");
+}
 function kindMods(text,skillType,dice=[],persona=null,skill=null){
  const src=String(text||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"")).join("\n");
  const reasons=[],occupied=[];
@@ -693,7 +715,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    }
    const event=/シナリオ開始時|舞台開始時|戦闘開始時|R開始時|次のRに|次Rに|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|マッチ敗北時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|敵討伐失敗時|被攻撃時|被攻撃前|被ダメージ時|守備時|守備成功時|守備失敗時|回避成功時|回避失敗時|振動爆発時|破裂爆発時|死亡時|混乱復帰時|戦線離脱時/.test(context);
    // Outcome/post-resolution triggers cannot change the skill power that already produced this attack.
-   const afterResolution=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(clauseStart,start))||/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(before);
+   const afterResolution=/(?:マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(clauseStart,start))||/(?:マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(before);
    const targetConditions=targetConditionDetails(context);
    const previousClauseStart=Math.max(src.lastIndexOf("。",clauseStart-2)+1,src.lastIndexOf("\n",clauseStart-2)+1);
    const previousClause=src.slice(previousClauseStart,clauseStart);
@@ -701,6 +723,8 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const recipient=inheritedExcludedAllyGrant?{scope:"other",applies:false}:modifierRecipient(before,after,persona);
    const recipientUnresolved=!!recipient.unresolved;
    unresolved=unresolved||recipientUnresolved;
+   const branchAmbiguous=isExclusiveBranchModifier(src,start);
+   if(branchAmbiguous){value=null;unresolved=true;}
    // A threshold on a buff attainable at its maximum (e.g. 指令の加護が9なら) is a valid maximum candidate.
    if(unresolved&&value===null&&persona){
     const amount=Number(String(m[0]).match(/[+＋]\s*(\d+)/)?.[1]||0);
@@ -732,7 +756,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
    const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
-   reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
+   reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional||branchAmbiguous,afterResolution,branchAmbiguous,conditionCategories:conditionClasses(context),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
    occupied.push([start,end]);
   }
  }
@@ -755,7 +779,7 @@ function formatModifierReason(x,origin=""){
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
  const recipient=x.recipientUnresolved?"（受け手未確定 +"+resolved+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
  const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 +"+resolved:"")+"）":"";
- const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（条件成立時 +"+resolved+"）":"（条件付き +"+resolved+"）"):"";
+ const status=x.branchAmbiguous?"（排他的な代替分岐：原文照合待ち・EV対象外）":x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（条件成立時 +"+resolved+"）":"（条件付き +"+resolved+"）"):"";
  return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+target+recipient+supply+status;
 }
 // 目視監査の結果、内訳だけでは理由が読めないケースに根拠を添える。
@@ -907,7 +931,7 @@ function addPersona(p){
      if(x.manualExcluded)continue;
      if((rule.state&&rule.state.test(String(x.context||"")))||(rule.source&&rule.source.test(String(x.source||"")))){
       x.manualExcluded=true;
-      if(/マッチ威力/.test(String(x.label||"")))r.manualMatchOffset=(r.manualMatchOffset||0)+(Number(x.value)||0);
+
      }
     }
    }
@@ -1005,7 +1029,7 @@ function targetConditionMatches(item,query){
 function conditionModifierEnabled(x,requireMaster=true){
  const targetFilter=String($("targetConditionFilter")?.value||"").trim().toLocaleLowerCase("ja");
  const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>targetConditionMatches(item,targetFilter));
- return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
+ return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.branchAmbiguous&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
   (x.conditionCategories||["other"]).every(k=>$(CONDITION_FILTER_IDS[k]||"condOther")?.checked);
 }
 function conditionalPerDie(r,index,mode="selected",source="both"){
@@ -1079,8 +1103,8 @@ function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
 function weaponScore(option,plus=0,minus=0,attr=""){return Number(option.match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0)+(attr&&option.includes(attr)?plus:-minus);}
-function weaponExpectedDamage(options,plus=0,minus=0,attr=""){return options.length?Math.round(options.reduce((a,o)=>a+weaponScore(o,plus,minus,attr),0)/options.length):0;}
-function weaponExpectedCrit(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/options.length):0;}
+function weaponExpectedDamage(options,plus=0,minus=0,attr=""){return options.length?options.reduce((a,o)=>a+weaponScore(o,plus,minus,attr),0)/options.length:0;}
+function weaponExpectedCrit(options){return options.length?options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/options.length:0;}
 function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
 function scopeSlotText(text,skill){
   const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
@@ -1121,11 +1145,11 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const other=[...passiveParts,...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(uniqueEffectText(b),r.skill)))];
   const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};const times=(t,m)=>{const x=t.slice(m.index+m[0].length).match(/^\s*を\s*(\d+)\s*回/);return x?Number(x[1]):1;};const dealt=(t,i,len)=>{const near=t.slice(i,i+len+30);if(/を受け|軽減|無効|防ぐ|耐える/.test(near))return false;if(/自分(?:自身)?に[^。]{0,10}固定|固定[^。]{0,10}自分(?:自身)?に/.test(t.slice(Math.max(0,i-20),i+len+30)))return false;if(/与え/.test(near))return true;const clause=t.slice(Math.max(0,i-50),i+len+30);return /的中時|対象に/.test(clause);};
   let common=0,critCommon=0;
-  const capped=(raw)=>{const t=raw.replace(critRe,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length))v+=(Number(m[2])-Number(m[1]))/2*times(t,m);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
+  const capped=(raw)=>{const t=maskExclusiveBranchModifiers(raw).replace(critRe,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length))v+=(Number(m[2])-Number(m[1]))/2*times(t,m);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
    for(const clause of t.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:シナリオ開始時|舞台開始時|戦闘開始時|R開始時|次のRに|次Rに|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|マッチ敗北時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|敵討伐失敗時|被攻撃時|被攻撃前|被ダメージ時|守備時|守備成功時|守備失敗時|回避成功時|回避失敗時|振動爆発時|破裂爆発時|死亡時|混乱復帰時|戦線離脱時|防御成功時|クリティカル成功時|クリティカル失敗時)[:：])|[。\n]/)){if(/このダイス|最後のダイス|最終のダイス|最初のダイス|1番目のダイス/.test(clause))continue;if(/被ダメージ量|ダメージ量減少|次のR|次R|付与|回復|SAN|％|%|与えたダメージ量|受ける/.test(clause))continue;for(const m of clause.matchAll(/(?<!クリティカル)ダメージ量\s*(?:が)?[^。]{0,24}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
   for(const b of buffs){
     if(b.name==="武器"||!Number.isFinite(b.max))continue;
-    const text=scopeSlotText(b.desc,r.skill);
+    const text=maskExclusiveBranchModifiers(scopeSlotText(b.desc,r.skill));
     if(/代わりに/.test(text)&&/ダメージ量/.test(text))continue;
     for(const line of text.split("\n")){
       if(/被ダメージ|受け|ダメージ量減少|付与|次R|次のR|回復|SAN|％|%/.test(line))continue;
@@ -1133,7 +1157,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))common+=b.max+Number(m[1]||0);
     }
   }
-  const critCapped=(raw)=>{let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:シナリオ開始時|舞台開始時|戦闘開始時|R開始時|次のRに|次Rに|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|マッチ敗北時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|敵討伐失敗時|被攻撃時|被攻撃前|被ダメージ時|守備時|守備成功時|守備失敗時|回避成功時|回避失敗時|振動爆発時|破裂爆発時|死亡時|混乱復帰時|戦線離脱時|防御成功時|クリティカル成功時|クリティカル失敗時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
+  const critCapped=(raw)=>{raw=maskExclusiveBranchModifiers(raw);let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:シナリオ開始時|舞台開始時|戦闘開始時|R開始時|次のRに|次Rに|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|マッチ敗北時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|敵討伐失敗時|被攻撃時|被攻撃前|被ダメージ時|守備時|守備成功時|守備失敗時|回避成功時|回避失敗時|振動爆発時|破裂爆発時|死亡時|混乱復帰時|戦線離脱時|防御成功時|クリティカル成功時|クリティカル失敗時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
   for(const raw of [skillText,...other]){
    let t=String(raw||"");
    // 目視監査 doc 71: 「代わりに」の置換前にあたる句は加算しない
@@ -1225,13 +1249,12 @@ function matchPowerPerDie(r,index){
  }
  return total;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(r.manualMatchOffset||0)-matchPowerPerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+manualExcludedMatchPowerPerDie(r,index,"selected")-matchPowerPerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
 let damageVersion=0;const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
 function selectedValue(r){
- const p=$("includePassive").checked,e=$("includeEffect").checked;
- return r.base+(p?r.passive:0)+(e?r.effect:0)+conditionalBonus(r,"selected","both");
+ return r.dieRows.reduce((sum,_,i)=>sum+dieMetric(r,i).selected,0);
 }
 function activeSort(){
  const s=$("sort").value;
@@ -1254,9 +1277,9 @@ function sortValue(row,key,individual){
   case "passive":return individual?d.base+d.passive:row.base+row.passive;
   case "effect":return individual?d.base+d.effect:row.base+row.effect;
   case "conditional":return individual?conditionalPerDie(row,row.rankDieIndex,"all"):conditionalBonus(row,"all");
-  case "all":return individual?d.base+d.passive+d.effect+conditionalPerDie(row,row.rankDieIndex,"all"):row.all+conditionalBonus(row,"all");
-  case "die":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):Math.max(0,...row.dieRows.map((x,i)=>x.base+($("includePassive").checked?x.passive:0)+($("includeEffect").checked?x.effect:0)+conditionalPerDie(row,i)));
-  case "selected":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):selectedValue(row);
+  case "all":return individual?dieMetric(row,row.rankDieIndex).all:row.dieRows.reduce((sum,_,i)=>sum+dieMetric(row,i).all,0);
+  case "die":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?dieMetric(row,row.rankDieIndex).selected:Math.max(0,...row.dieRows.map((x,i)=>dieMetric(row,i).selected));
+  case "selected":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?dieMetric(row,row.rankDieIndex).selected:selectedValue(row);
   default:return 0;
  }
 }
@@ -1289,9 +1312,22 @@ function filteredRecords(){
  resultCache=rows;resultCacheKey=key;return rows;
 }
 
+function manualExcludedMatchPowerPerDie(r,index,mode="selected"){
+ let total=0;
+ for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
+  if(mode==="selected"&&!$(toggle).checked)continue;
+  for(const x of (r[field]||[])){
+   if(!x.manualExcluded||!/マッチ(?:威力|d値|d数)/.test(String(x.label||""))||!(x.targets||[]).includes(index))continue;
+   if(x.conditional){if(conditionModifierEnabled(x))total+=candidateValue(x);}
+   else if(!x.unresolved&&Number.isFinite(x.value))total+=x.value;
+  }
+ }
+ return total;
+}
 function dieMetric(r,index){
  const d=r.dieRows[index],conditional=conditionalPerDie(r,index,"all"),candidate=conditionalPerDie(r,index,"potential");
- const manual=r.manualMatchOffset||0;return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manual,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")-manual};
+ const manualAll=manualExcludedMatchPowerPerDie(r,index,"all"),manualSelected=manualExcludedMatchPowerPerDie(r,index,"selected");
+ return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manualAll,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")-manualSelected};
 }
 function render(){
  let rows=filteredRecords();
