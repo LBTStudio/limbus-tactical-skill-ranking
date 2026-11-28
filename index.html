@@ -590,15 +590,36 @@ function diceIncreaseSupply(persona,skill){
 }
 function exclusiveBranchModifierRanges(text){
  const source=String(text||"");
- const markers=[...source.matchAll(/代わりに|それ以外(?:なら|の場合)|そうでなければ|そうでない場合/g)];
+ const markerRe=/代わりに|それ以外(?:なら|の場合)|そうでなければ|そうでない場合/g;
  const modifierRe=/(?:クリティカルダメージ(?:量)?|固定(?:HP)?ダメージ|与ダメージ量|ダメージ量|(?:スキル|マッチ|斬撃|貫通|打撃|銃撃)?威力|(?:スキル|マッチ)?d(?:値|数)|スキル)\s*(?:[+＋−-]\s*\d+|増加|減少|上昇|低下|\d+)/g;
  const category=term=>/クリティカルダメージ/.test(term)?"criticalDamage":/固定(?:HP)?ダメージ/.test(term)?"fixedDamage":/(?:与)?ダメージ量/.test(term)?"damageAmount":/d値/.test(term)?"dValue":/d数/.test(term)?"dCount":/(?:威力|^スキル\s*[+＋-])/.test(term)?"power":"";
  const modifiers=[...source.matchAll(modifierRe)].map(item=>({start:item.index,end:item.index+item[0].length,distance:0,category:category(item[0]),term:item[0]})).filter(item=>item.category);
  const selected=[];
- for(const marker of markers){
+ // Explicit alternative wording: the two nearest modifiers must be of the same calculation type.
+ for(const marker of source.matchAll(markerRe)){
   const near=modifiers.map(item=>({...item,distance:Math.abs(item.start-marker.index)}))
    .filter(item=>item.distance<=180).sort((a,b)=>a.distance-b.distance).slice(0,2);
   if(near.length>=2&&near[0].category===near[1].category)selected.push(...near);
+ }
+ // Implicit complementary thresholds: x < N / x >= N, or x <= N / x > N.
+ // Inclusive >= / <= at the same boundary are deliberately NOT treated as exclusive.
+ const thresholdRe=/((?:(?:自分|自身|本人|対象|メインターゲット|サブターゲット)の)?)([一-龥ぁ-んァ-ヶーA-Za-zＡ-Ｚ０-９【】\[\]・ー]{1,14})(?:が|は)\s*(\d+)\s*([％%])?\s*(未満|以下|以上|超|より少ない|より低い|より多い|より高い)/g;
+ const thresholds=[...source.matchAll(thresholdRe)].map(m=>({key:m[1]+m[2]+(m[4]||""),value:m[3],op:m[5],start:m.index,end:m.index+m[0].length}));
+ const lowStrict=op=>/^(?:未満|より少ない|より低い)$/.test(op);
+ const highInclusive=op=>/^(?:以上)$/.test(op);
+ const lowInclusive=op=>/^(?:以下)$/.test(op);
+ const highStrict=op=>/^(?:超|より多い|より高い)$/.test(op);
+ const complementary=(a,b)=>(lowStrict(a)&&highInclusive(b))||(highInclusive(a)&&lowStrict(b))||(lowInclusive(a)&&highStrict(b))||(highStrict(a)&&lowInclusive(b));
+ const nextModifier=(threshold)=>{
+  const nextBoundary=source.slice(threshold.end).search(/[。\n]/);
+  const end=nextBoundary<0?Math.min(source.length,threshold.end+160):Math.min(source.length,threshold.end+nextBoundary);
+  return modifiers.filter(item=>item.start>=threshold.end&&item.start<end).sort((a,b)=>a.start-b.start)[0]||null;
+ };
+ for(let i=0;i<thresholds.length;i++)for(let j=i+1;j<thresholds.length;j++){
+  const a=thresholds[i],b=thresholds[j];
+  if(a.key!==b.key||a.value!==b.value||!complementary(a.op,b.op))continue;
+  const ma=nextModifier(a),mb=nextModifier(b);
+  if(ma&&mb&&ma.category===mb.category)selected.push(ma,mb);
  }
  const seen=new Set();
  return selected.filter(item=>{const key=item.start+":"+item.end;if(seen.has(key))return false;seen.add(key);return true;});
