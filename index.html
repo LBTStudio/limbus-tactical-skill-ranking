@@ -800,6 +800,35 @@ function coexistingMatchPower(text,candidates,targets,origin,format){
   format(candidate);
  }
 }
+// doc 19/34/69/88/89: 句節中のマッチ威力句を原文から直接候補化する。
+// kindMods がリソース漏れ等でこぼした分を補完する（内訳には残す）。
+const MP_RESOURCE=/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/;
+function supplementMatchPower(text,candidates,targets,origin,format){
+ if(/HPSAN速度\d+d\d+/.test(String(text||"")))return; // OCR混入ステータス欄は根拠にしない
+ const src=String(text||"").replace(/\s/g,"");
+ const parts=src.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。\n]/).filter(Boolean);
+ for(const clause of parts){
+  for(const m of clause.matchAll(/マッチ威力(?:が|を)?(?:\+\s*(\d+)|-\s*(\d+)|増加\s*(\d+))(?:\s*[（(]最大\s*(\d+)\s*回?[）)])?/g)){
+   const before=clause.slice(0,m.index),after=clause.slice(m.index+m[0].length,m.index+m[0].length+12);
+   if(/(?:対象|相手|敵|味方)の$/.test(before))continue;
+   if(/次のR|次R/.test(before))continue;
+   if(MP_RESOURCE.test(before))continue;
+   if(after.includes("を付与"))continue;
+   if(candidates.some(x=>String(x.source||"").replace(/\s/g,"")===m[0]))continue;
+   if(m[1]&&/^\d*：/.test(clause.slice(m.index+m[0].length,m.index+m[0].length+6))&&String(m[1]).length>1){
+    m[1]=String(m[1])[0];m[0]="マッチ威力+"+m[1];
+   }
+   if(m[1]&&/^\d*R/.test(clause.slice(m.index+m[0].length,m.index+m[0].length+6))&&String(m[1]).length>1){
+    m[1]=String(m[1])[0];m[0]="マッチ威力+"+m[1];
+   }
+   const stated=Number(m[1]||m[3]||0),neg=Number(m[2]||0),cap=Number(m[4]||0);
+   if(neg||(!stated&&!cap))continue;
+   const value=cap>stated?cap:stated;
+   const x={label:"マッチ威力",value,scope:"all",targets:[...targets],diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientAffiliation:null,recipientTeam:null,recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m[0],context:clause.slice(0,90),origin};
+   candidates.push(x);format(x);
+  }
+ }
+}
 function passiveBonus(persona,skill){
  const chunks=[];
  if(persona.passive_effect)chunks.push({label:"パッシブ",text:[persona.passive_cond,persona.passive_effect].filter(Boolean).join("。")});
@@ -808,10 +837,7 @@ function passiveBonus(persona,skill){
  for(const u of [...(persona.unique_buffs||[]),...(persona.unique||[])])chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:scopeSlotText(uniqueEffectText(u),skill),forceConditional:true});
  const count=(skill.dice||[]).length,perDie=Array(count).fill(0),reasons=[],candidates=[],text=chunks.map(c=>`${c.label}\n${c.text}`).join("\n");
  for(const c of chunks){
-  if(/HPSAN速度\d+d\d+/.test(String(c.text||""))){
-   const at=String(c.text).search(/(?:戦闘開始時|使用時|マッチ開始時|常時発動|効果)/);
-   if(at>0)c.text=String(c.text).slice(at);
-  }
+  if(/HPSAN速度\d+d\d+/.test(String(c.text||"")))c.text=""; // OCR混入ステータス欄は根拠にしない
   const m=kindMods(String(c.text||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",skill.dice||[],persona,skill);
   for(const x0 of m.reasons){
    // doc 22: 次のRに得るマッチ威力は現在の攻撃EVに含めない。
@@ -822,6 +848,7 @@ function passiveBonus(persona,skill){
    reasons.push(formatModifierReason(x,c.label));
   }
   coexistingMatchPower(c.text,candidates,Array.from({length:count},(_,i)=>i),c.label,x=>reasons.push(formatModifierReason(x,c.label)));
+   supplementMatchPower(c.text,candidates,Array.from({length:count},(_,i)=>i),c.label,x=>reasons.push(formatModifierReason(x,c.label)));
  }
  return {bonus:perDie.reduce((a,b)=>a+b,0),perDie,reasons,candidates,text};
 }
@@ -830,6 +857,7 @@ function skillBonus(skill,persona=null){
  const wholeText=String(skill.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力");
  const whole=kindMods(wholeText,skill.type||"",dice,persona,skill);
  coexistingMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
+  supplementMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
  for(const x of whole.reasons){
   if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
   candidates.push(x);
@@ -910,6 +938,11 @@ function addPersona(p){
  for(const skill of skillset){
   const dice=skill.dice||[], base=dice.reduce((a,d)=>a+(evRoll(d.roll)??0),0);
   const pass=passiveBonus(p,skill), effect=skillBonus(skill,p), deferred=deferredSkillBonus(p,skill);
+  // 同一原文句がパッシブ/スキル効果の両方から候補化された場合は一方に残す。
+  const normSrc=x=>String(x.source||"").replace(/\s/g,"");
+  pass.candidates=pass.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&x.value===y.value));
+  effect.candidates=effect.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&y.unresolved&&!x.unresolved));
+  effect.candidates=effect.candidates.filter((x,i,arr)=>arr.findIndex(y=>normSrc(x)===normSrc(y))===i);
   effect.candidates.push(...deferred.candidates);effect.reasons.push(...deferred.reasons);
   for(const m of diceIncreaseCandidates(skill)){
     if(effect.candidates.some(x=>x.source===m.source))continue;
