@@ -853,13 +853,22 @@ function addPersona(p){
  //       したがって守る剣側の候補（マッチ威力）は除外する。
  const MANUAL_STATE_EXCLUSIONS=[
   {persona:"ロボトミーE.G.O:涙で研ぎ澄まされた剣", state:/守る剣/, skills:/色褪せた信条|アルカナ・ピアース/},
+  // 目視監査: 混乱側の「マッチ威力増加3」は平坦ダメージ側で採用済みの排他分岐。
+  //           マッチEV表示から除外するが、候補は残してダメージEVの減算を維持する。
+  {persona:"ロボトミーE.G.O::後悔 ハイド", skills:/骸の上でわだかまる悔恨/, source:/マッチ威力増加/}
  ];
  for(const rule of MANUAL_STATE_EXCLUSIONS){
   for(const r of records){
    if(r.persona.name!==rule.persona||!rule.skills.test(r.skill.name))continue;
    for(const field of ["passCandidates","effectCandidates"]){
     if(!Array.isArray(r[field]))continue;
-    r[field]=r[field].filter(x=>!(rule.state&&rule.state.test(String(x.context||"")))&&!(rule.source&&rule.source.test(String(x.source||""))));
+    for(const x of r[field]){
+     if(x.manualExcluded)continue;
+     if((rule.state&&rule.state.test(String(x.context||"")))||(rule.source&&rule.source.test(String(x.source||"")))){
+      x.manualExcluded=true;
+      if(/マッチ威力/.test(String(x.label||"")))r.manualMatchOffset=(r.manualMatchOffset||0)+(Number(x.value)||0);
+     }
+    }
    }
   }
  }
@@ -1138,7 +1147,7 @@ function matchPowerPerDie(r,index){
  }
  return total;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected-matchPowerPerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(r.manualMatchOffset||0)-matchPowerPerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
 let damageVersion=0;const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
@@ -1204,7 +1213,7 @@ function filteredRecords(){
 
 function dieMetric(r,index){
  const d=r.dieRows[index],conditional=conditionalPerDie(r,index,"all"),candidate=conditionalPerDie(r,index,"potential");
- return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")};
+ const manual=r.manualMatchOffset||0;return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manual,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")-manual};
 }
 function render(){
  let rows=filteredRecords();
