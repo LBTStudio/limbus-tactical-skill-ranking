@@ -631,7 +631,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const previousLineStart=previousLineEnd>clauseStart?src.lastIndexOf("\n",previousLineEnd-1)+1:clauseStart;
    const previousLine=src.slice(previousLineStart,previousLineEnd);
    const completedPowerLine=/(?:スキル|マッチ|ダイス)?威力(?:増加|上昇)?[+-]\d+(?:[（(]最大\d+[）)])?$/.test(previousLine);
-   const lineAfterResolution=/^(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(lineStart,start));
+   const lineAfterResolution=/^(?:シナリオ開始時|舞台開始時|戦闘開始時|R開始時|次のRに|次Rに|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ終了時|マッチ勝利時|マッチ敗北時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|敵討伐失敗時|被攻撃時|被攻撃前|被ダメージ時|守備時|守備成功時|守備失敗時|回避成功時|回避失敗時|振動爆発時|破裂爆発時|死亡時|混乱復帰時|戦線離脱時)/.test(src.slice(lineStart,start));
    const localStart=completedPowerLine?lineStart:Math.max(clauseStart,start-80);
    const before=src.slice(localStart,start);
    const perUnitContext=lineAfterResolution?src.slice(lineStart,start):before;
