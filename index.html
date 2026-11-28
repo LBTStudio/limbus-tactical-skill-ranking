@@ -592,7 +592,7 @@ function diceIncreaseSupply(persona,skill){
  return true;
 }
 function kindMods(text,skillType,dice=[],persona=null,skill=null){
- const src=String(text||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"")).join("\n");
+ const src=String(text||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"").replace(/(^|[。\n])[-・](?=[^\d\s])/g,"$1").replace(/(?<=[\d、。])[-−]+(?=[^\d\s])/g,"")).join("\n");
  const reasons=[],occupied=[];
  const applies=prefix=>!prefix||(prefix==="攻撃"?!/防御|回避/.test(skillType):String(skillType||"").includes(prefix));
  const patterns=[
@@ -644,7 +644,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const after=src.slice(end,afterEnd);
    if((/対象の(?:スキル|ダイス)?\s*$/.test(before)&&/(?:スキル|ダイス)?威力/.test(m[0]))||/対象の(?:スキル|ダイス)威力\s*$/.test(before)||(!p.matchPower&&/マッチ(?:の)?\s*$/.test(before)))continue;
    if(p.matchPower&&/(?:対象|相手|敵|味方)の$/.test(before))continue;
-   if(p.matchPower&&before.trim()&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差|攻撃スキルの|との|\d+：)/.test(before))continue;
+   if(p.matchPower&&before.trim()&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差|攻撃スキルの|との|時|なら|場合|以上|以下|未満|高ければ|低ければ|最大|消費|超過|\d+d\d+に変更|\d+：)/.test(before))continue;
  if(p.matchPower&&!before.trim()&&src.indexOf("。")<0)continue;
    if(p.matchPower&&/対象が味方(?:なら|であれば)/.test(before))continue;
    if(p.matchPower&&/(?:味方|対象|敵|相手|前方|後方|両隣).{0,12}(?:付与|得る|与える)/.test(after))continue;
@@ -808,6 +808,8 @@ function passiveBonus(persona,skill){
  for(const c of chunks){
   const m=kindMods(String(c.text||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",skill.dice||[],persona,skill);
   for(const x0 of m.reasons){
+   // doc 22: 次のRに得るマッチ威力は現在の攻撃EVに含めない。
+   if(/マッチ威力/.test(String(x0.label||""))&&/次のR|次R/.test(String(x0.context||"")))continue;
    const x={...x0,conditional:x0.conditional||!!c.forceConditional&&x0.recipientScope!=="affiliation",origin:c.label};
    candidates.push(x);
    if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<count)perDie[i]+=x.value;
@@ -823,6 +825,7 @@ function skillBonus(skill,persona=null){
  const whole=kindMods(wholeText,skill.type||"",dice,persona,skill);
  coexistingMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
  for(const x of whole.reasons){
+  if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
   candidates.push(x);
   if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<perDie.length)perDie[i]+=x.value;
   reasons.push(formatModifierReason(x));
