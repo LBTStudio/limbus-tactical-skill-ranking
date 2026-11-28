@@ -852,14 +852,14 @@ function addPersona(p){
  // 根拠: この人格の平坦ダメージは貫く剣側（悲痛の宿る剣 固定HPダメージ7x2）を採用。
  //       したがって守る剣側の候補（マッチ威力）は除外する。
  const MANUAL_STATE_EXCLUSIONS=[
-  {persona:"ロボトミーE.G.O:涙で研ぎ澄まされた剣", state:/守る剣/, skills:/色褪せた信条|アルカナ・ピアース/}
+  {persona:"ロボトミーE.G.O:涙で研ぎ澄まされた剣", state:/守る剣/, skills:/色褪せた信条|アルカナ・ピアース/},
  ];
  for(const rule of MANUAL_STATE_EXCLUSIONS){
   for(const r of records){
    if(r.persona.name!==rule.persona||!rule.skills.test(r.skill.name))continue;
    for(const field of ["passCandidates","effectCandidates"]){
     if(!Array.isArray(r[field]))continue;
-    r[field]=r[field].filter(x=>!rule.state.test(String(x.context||"")));
+    r[field]=r[field].filter(x=>!(rule.state&&rule.state.test(String(x.context||"")))&&!(rule.source&&rule.source.test(String(x.source||""))));
    }
   }
  }
