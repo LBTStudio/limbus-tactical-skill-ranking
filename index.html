@@ -847,8 +847,9 @@ function deferredSkillBonus(persona,skill){
   for(const [field,text] of fields){
    if(!text||!/(?:次のR|次R)/.test(text)||!/威力/.test(text))continue;
    // doc 88: 他スキルの「次のRに属性威力増加を得る」を句節単位で収集する。
-   const segs=String(text).split(/(?=(?:使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|攻撃後|攻撃前|敵討伐時|R終了時|R開始時|戦闘開始時|回避時|回避成功時|防御時|守備時)[:：])|[。\n]/);
-   for(const seg of segs){
+   const segs=String(text).replace(/\s/g,"").split(/(?=(?:使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|攻撃後|攻撃前|敵討伐時|R終了時|R開始時|戦闘開始時|回避時|回避成功時|防御時|守備時)[:：])|[。]/);
+   for(const rawSeg of segs){
+    const seg=String(rawSeg).replace(/\s/g,"");
     if(!/(?:次のR|次R)/.test(seg)||!/威力/.test(seg))continue;
     if(/(?:味方|対象).{0,12}(?:威力増加|威力\+)/.test(seg))continue;
     const attrs=Array.from(new Set(Array.from(seg.matchAll(/((?:斬撃|貫通|打撃|銃撃))(?:スキル)?威力(?:が|を)?(?:増加|上昇)\s*\d+/g),m=>m[1])));
@@ -1108,9 +1109,9 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const critCapped=(raw)=>{let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
   for(const raw of [skillText,...other]){
    let t=String(raw||"");
-   // リファレンス71行: 「A。…代わりにB」のうち、A が B の置換前句である場合のみ加算しない。
-   // 炎拳の「過熱燃料は12区産燃料と判定」バフでは A と B が併存するため一般化しない。
-   if(r.persona?.name==="蜘蛛の巣 親指の親方")t=t.replace(/メインターゲットの火傷5ごとにダメージ量\+1（最大3）/,"");
+   // リファレンス71行: 同一の「…ごとにダメージ量+N」を「代わりに」で置き換える場合、
+   // 置換前句は採用しない。炎拳の燃料代替は scaler を共有しないため対象外。
+   t=t.replace(/([^。]{1,90}?ごとに[^。]{0,30}?ダメージ量\s*(?:\+|＋)\s*\d+[^。]{0,20})(。)(?=[^。]{0,60}代わりに[^。]{0,90}ごとに[^。]{0,30}?ダメージ量\s*(?:\+|＋)\s*\d+)/g,"$2");
    common+=capped(t);
   }
   const attrPair=passive.match(/同じ攻撃属性の武器はダメージ量\+(\d+)。それ以外の場合ダメージ量-(\d+)/);
