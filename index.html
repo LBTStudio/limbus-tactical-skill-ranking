@@ -153,7 +153,7 @@ button:hover{background:#4A4030}
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
     <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカルは呼吸・クリティカル関連効果を持つ人格のみ100%固定で、成功時は全ダイス+2と明記分を加算（倍化なし）。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正と効果文中のダメージ量候補を加算するダメージ表示。武器はランダム選択の確率平均。クリティカル率は呼吸量・成功率補正を計算しないため未計上（原文で無条件の自動成功が明記される場合のみ計上）。条件付きダメージ量は上限等の最大候補を加算し、条件フィルターとは別扱い。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
    </div>
   <div class="metrics">
    <div class="metric"><b id="mSkills">—</b><span>表示スキル数</span></div>
