@@ -136,6 +136,7 @@ button:hover{background:#4A4030}
      <label class="check"><input type="checkbox" id="condTeam" checked> 味方条件</label>
      <label class="check"><input type="checkbox" id="condTrigger" checked> 発動契機</label>
      <label class="check"><input type="checkbox" id="condOther" checked> その他</label>
+<label class="check"><input type="checkbox" id="condDeferred" checked> 次R効果</label>
     </div>
     <div class="filter-group target-group">
      <span class="filter-group-title" title="対象の状態・数値などに依存する補正は『条件付き補正も加算』・ここカテゴリ・加算元がすべてONのときだけ加算。複数カテゴリ該当時はすべてONが必要">攻撃対象に関する条件 <span id="targetConditionalState" class="conditional-state"></span></span>
@@ -243,7 +244,7 @@ function derivedSkillMatches(skill,filter){
  if(filter.startsWith("index:"))return String(skill.formIndex??"")===filter.slice(6);
  return true;
 }
-const CONDITION_FILTER_IDS={status:"condStatus",resource:"condResource",stats:"condStats",team:"condTeam",targetStatus:"condTargetStatus",targetStat:"condTargetStats",targetType:"condTargetType",targetAffiliation:"condTargetAffiliation",trigger:"condTrigger",other:"condOther"};
+const CONDITION_FILTER_IDS={status:"condStatus",resource:"condResource",stats:"condStats",team:"condTeam",targetStatus:"condTargetStatus",targetStat:"condTargetStats",targetType:"condTargetType",targetAffiliation:"condTargetAffiliation",trigger:"condTrigger",other:"condOther",deferred:"condDeferred"};
 function targetConditionDetails(context){
  const s=String(context||"").replace(/\r\n?/g,"\n").replace(/([^\n。！？])\n/g,"$1"),items=[];
  const add=(kind,value)=>{const clean=String(value||"").replace(/\s+/g," ").trim().replace(kind==="targetStatus"?/^保有(?:する|した)/:"","").replace(kind==="targetStatus"?/の数$/:"","").replace(kind==="targetStatus"?/\s*\/\s*\d+$/:"","");if(clean)items.push({kind,value:clean});};
@@ -642,6 +643,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const lineEnd=src.indexOf("\n",end),clauseEnd=src.indexOf("。",end);
    const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((a,b)=>Math.min(a,b),Math.min(src.length,end+35));
    const after=src.slice(end,afterEnd);
+const grantExcluded=/^[、。]?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名)/.test(before))); // doc 裁定: 明確な他者付与
    if((/対象の(?:スキル|ダイス)?\s*$/.test(before)&&/(?:スキル|ダイス)?威力/.test(m[0]))||/対象の(?:スキル|ダイス)威力\s*$/.test(before)||(!p.matchPower&&/マッチ(?:の)?\s*$/.test(before)))continue;
    if(p.matchPower&&/(?:対象|相手|敵|味方)の$/.test(before))continue;
    if(p.matchPower&&before.trim()&&!/^[^\s、。]{1,8}$/.test(before.trim())&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差|攻撃スキルの|との|時|なら|場合|以上|以下|未満|高ければ|低ければ|最大|消費|超過|\d+d\d+に変更|\d+：)/.test(before))continue;
@@ -728,11 +730,11 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
      }
     }
    }
-   const excludedRecipient=!recipient.applies;
+   const excludedRecipient=!recipient.applies||grantExcluded;
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
    const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
-   reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
+   reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context).concat(/次のR|次R/.test(context)?["deferred"]:[]),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
    occupied.push([start,end]);
   }
  }
@@ -834,7 +836,13 @@ function passiveBonus(persona,skill){
  if(persona.passive_effect)chunks.push({label:"パッシブ",text:[persona.passive_cond,persona.passive_effect].filter(Boolean).join("。")});
  if(persona.passive_always)chunks.push({label:"常時パッシブ",text:persona.passive_always});
  if(persona.passives)chunks.push({label:"別冊パッシブ",text:persona.passives});
- for(const u of [...(persona.unique_buffs||[]),...(persona.unique||[])])chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:scopeSlotText(uniqueEffectText(u),skill),forceConditional:true});
+ const selfText=[persona.passive_effect,persona.passive_always,persona.passives].filter(Boolean).join("。").replace(/\s/g,"");
+ for(const u of [...(persona.unique_buffs||[]),...(persona.unique||[])]){
+  const esc=String(u.name||"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const outsourced=esc&&new RegExp("(?:自分を除く|自分以外|自分を含まない)[^。]{0,60}味方[^。]{0,80}"+esc+"[^。]{0,20}付与").test(selfText);
+  if(outsourced)continue;
+  chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:scopeSlotText(uniqueEffectText(u),skill),forceConditional:true});
+ }
  const count=(skill.dice||[]).length,perDie=Array(count).fill(0),reasons=[],candidates=[],text=chunks.map(c=>`${c.label}\n${c.text}`).join("\n");
  for(const c of chunks){
   if(/HPSAN速度\d+d\d+/.test(String(c.text||"")))c.text=""; // OCR混入ステータス欄は根拠にしない
@@ -921,7 +929,7 @@ function deferredSkillBonus(persona,skill){
      if(!/(?:斬撃|貫通|打撃|銃撃)(?:スキル)?威力/.test(String(x.source||"")+" "+String(x.context||"")))continue;
      const origin=`他スキル:${sourceSkill.name||sourceSkill.rank||"名称不明"} / ${field}`;
        if(candidates.some(y=>y.source===x.source&&y.label===x.label&&y.origin===origin))continue;
-       const candidate={...x,conditional:true,afterResolution:false,conditionCategories:["trigger"],origin};
+       const candidate={...x,conditional:true,afterResolution:false,conditionCategories:["deferred"],origin};
      candidates.push(candidate);
      reasons.push(formatModifierReason(candidate,candidate.origin));
     }
@@ -1099,7 +1107,7 @@ function conditionModifierEnabled(x,requireMaster=true){
  const targetFilter=String($("targetConditionFilter")?.value||"").trim().toLocaleLowerCase("ja");
  const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>targetConditionMatches(item,targetFilter));
  return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
-  (x.conditionCategories||["other"]).every(k=>$(CONDITION_FILTER_IDS[k]||"condOther")?.checked);
+  (x.conditionCategories||["other"]).every(k=>$(CONDITION_FILTER_IDS[k]||"condOther")?.checked??true);
 }
 function conditionalPerDie(r,index,mode="selected",source="both"){
  let total=0;
@@ -1334,7 +1342,7 @@ function updateSortHeaders(){
  });
 }
 function filterKey(){
- return ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther"].map(id=>$(id).type==="checkbox"?$(id).checked:$(id).value).join("|")+"|column:"+customSortColumn+"|direction:"+customSortDirection+"|view:"+(typeof viewMode==="string"?viewMode:"match")+"|crit:"+$("critRate")?.value+"|targets:"+$("targetCount")?.value;
+ return ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].map(id=>$(id).type==="checkbox"?$(id).checked:$(id).value).join("|")+"|column:"+customSortColumn+"|direction:"+customSortDirection+"|view:"+(typeof viewMode==="string"?viewMode:"match")+"|crit:"+$("critRate")?.value+"|targets:"+$("targetCount")?.value;
 }
 function filteredRecords(){
  const key=filterKey();if(resultCache&&resultCacheKey===key)return resultCache;
@@ -1396,7 +1404,7 @@ function exportCsv(){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 let inputTimer=null;
-["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther"].forEach(id=>$(id).addEventListener("input",()=>{
+["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].forEach(id=>$(id).addEventListener("input",()=>{
   if(id==="q"||id==="targetConditionFilter"||id==="resourceSupportPassiveNames"){
    if(typeof clearTimeout==="function")clearTimeout(inputTimer);
    inputTimer=setTimeout(()=>{currentPage=1;resultCache=null;render();},120);
