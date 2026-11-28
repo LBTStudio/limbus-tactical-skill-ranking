@@ -1135,9 +1135,11 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   let wPlus=0,wMinus=0;
   if(attrPair&&weaponList.length){wPlus=Number(attrPair[1]);wMinus=Number(attrPair[2]);common-=wPlus;}
   critCommon+=critCapped(skillText);for(const raw of other)critCommon+=critCapped(raw);
-  for(const m of (r.persona?.passive_effect||"").matchAll(/([^\s。、]{1,20})\/(\d+)だけダメージ量増加/g)){
+  for(const raw of other){
+   for(const m of raw.matchAll(/([^\s。、]{1,20})\/(\d+)だけダメージ量増加/g)){
     const div=Number(m[2]),b=buffs.find(x=>x.name===m[1]&&Number.isFinite(x.max));
     if(b&&div>0)common+=b.max/div;
+   }
   }
   function commonAttr(plus,minus,matched,total){return (matched*plus-(total-matched)*minus)/total;}
   const weapons=buffs.filter(b=>b.name==="武器").flatMap(b=>norm(b.desc).split(/(?=・)/).filter(x=>x.includes("└")));
