@@ -1257,11 +1257,11 @@ function selectedValue(r){
  return r.dieRows.reduce((sum,_,i)=>sum+dieMetric(r,i).selected,0);
 }
 function activeSort(){
- const s=$("sort").value;
- if(s==="base")return r=>r.base;
- if(s==="passive")return r=>r.base+r.passive+conditionalBonus(r,"all","passive");
- if(s==="effect")return r=>r.base+r.effect+conditionalBonus(r,"all","effect");
- if(s==="both")return r=>r.all+conditionalBonus(r,"all","both");
+ const sort=$("sort").value;
+ if(sort==="base")return r=>r.base;
+ if(sort==="passive")return r=>r.base+r.passive+conditionalBonus(r,"all","passive")-r.dieRows.reduce((sum,_,i)=>sum+manualExcludedMatchPowerPerDie(r,i,"all","passive"),0);
+ if(sort==="effect")return r=>r.base+r.effect+conditionalBonus(r,"all","effect")-r.dieRows.reduce((sum,_,i)=>sum+manualExcludedMatchPowerPerDie(r,i,"all","effect"),0);
+ if(sort==="both")return r=>r.dieRows.reduce((sum,_,i)=>sum+dieMetric(r,i).all,0);
  return selectedValue;
 }
 const sortCollator=new Intl.Collator("ja",{numeric:true,sensitivity:"base"});
@@ -1304,7 +1304,7 @@ function filteredRecords(){
  const sortFn=activeSort(),individual=$("sort").value==="single";
  rows=rows.map((r,i)=>({...r,_sourceOrder:i}));
  if(individual)rows=rows.flatMap(r=>r.dieRows.map((d,j)=>({...r,rankDie:d,rankDieIndex:j})));
- const defaultValue=r=>individual?r.rankDie.base+($("includePassive").checked?r.rankDie.passive:0)+($("includeEffect").checked?r.rankDie.effect:0)+conditionalPerDie(r,r.rankDieIndex):sortFn(r);
+ const defaultValue=r=>individual?dieMetric(r,r.rankDieIndex).selected:sortFn(r);
  const defaultRows=rows.slice().sort((a,b)=>defaultValue(b)-defaultValue(a)||a._sourceOrder-b._sourceOrder||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));
  const defaultRank=new Map(defaultRows.map((r,i)=>[r,i]));defaultRows.forEach(r=>r._defaultRank=defaultRank.get(r));
  if(customSortColumn){const sign=customSortDirection==="asc"?1:-1;rows.sort((a,b)=>sign*compareSortValues(sortValue(a,customSortColumn,individual),sortValue(b,customSortColumn,individual))||a._defaultRank-b._defaultRank||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));}
@@ -1312,9 +1312,10 @@ function filteredRecords(){
  resultCache=rows;resultCacheKey=key;return rows;
 }
 
-function manualExcludedMatchPowerPerDie(r,index,mode="selected"){
+function manualExcludedMatchPowerPerDie(r,index,mode="selected",source="both"){
  let total=0;
- for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
+ const sources=source==="passive"?[["passCandidates","includePassive"]]:source==="effect"?[["effectCandidates","includeEffect"]]:[["passCandidates","includePassive"],["effectCandidates","includeEffect"]];
+ for(const [field,toggle] of sources){
   if(mode==="selected"&&!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
    if(!x.manualExcluded||!/マッチ(?:威力|d値|d数)/.test(String(x.label||""))||!(x.targets||[]).includes(index))continue;
