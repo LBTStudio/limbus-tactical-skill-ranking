@@ -26,7 +26,7 @@
 | `independent-boundary-audit.mjs` | `records` | `clean-room-rules-v3.mjs` + `raw-adjudications.mjs` + `frozen-config.mjs` | `ruleHash` 固定、dev/holdout 各 `mismatch:0` |
 | `uncovered-classes-audit.mjs` | `records` | 「代わりに」／「味方の…」／d値・d数 の原文引用 | 4種の violation が 0 |
 | `all-classes-audit.mjs` | `records` | 原典 JSON の全文字列を75クラスへ分類（各クラスに引用と条文） | `unclassified:0`、証拠欠損0、違反クラス0 |
-| `architecture-guard.mjs` | （アプリを実行しない） | リポジトリ構造と `index.html` のトップレベル束縛 | 4配列＋`topLevelMutable` が空 |
+| `architecture-guard.mjs` | （アプリを実行しない） | リポジトリ構造、`index.html` のトップレベル束縛、ローカル import グラフ | `orphans` / `missingGate` / `brokenRefs` / `harnessLeaks` / `topLevelMutable` / `cycles` の6配列が空 |
 
 ## サポートモジュール
 

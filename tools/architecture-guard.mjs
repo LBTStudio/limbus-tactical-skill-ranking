@@ -1,17 +1,25 @@
 // アーキテクチャ規範の決定論的チェック。
 // 孤立モジュール、参照切れ、環境構築ハーネスの再重複を防止する。
 import { readdirSync, readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const tools = readdirSync("tools").filter(f => f.endsWith(".mjs"));
 const verify = readFileSync("tools/verify.mjs", "utf8");
 const gate = [...verify.matchAll(/"([\w-]+\.mjs)"/g)].map(m => m[1]);
 
+const toolsDir = resolve("tools");
 const deps = new Map();
 for (const f of tools) {
   const s = readFileSync("tools/" + f, "utf8");
-  deps.set(f, [...s.matchAll(/(?:from|import)\s*\(?\s*["'](\.\.?\/[^"']+)["']/g)]
-    .map(m => m[1].split("/").pop()));
+  const local = [];
+  for (const m of s.matchAll(/(?:from|import)\s*\(?\s*["']((?:\.\.?\/|[A-Za-z]:[\\/]|file:\/\/)[^"']+)["']/g)) {
+    let p;
+    try { p = m[1].startsWith("file://") ? fileURLToPath(m[1]) : resolve("tools", m[1]); }
+    catch { continue; }
+    if (p.startsWith(toolsDir + sep) && p.endsWith(".mjs")) local.push(p.slice(toolsDir.length + 1).split(sep).pop());
+  }
+  deps.set(f, local);
 }
 const reachable = new Set(gate);
 for (let i = 0; i < tools.length; i++) {
@@ -23,6 +31,27 @@ for (let i = 0; i < tools.length; i++) {
 }
 const orphans = tools.filter(f => f !== "verify.mjs" && !reachable.has(f));
 const missingGate = gate.filter(f => !tools.includes(f));
+
+// 承認されていない循環依存を検出する。deps はローカル import のみ。
+const cycles = [];
+const cycleKeys = new Set();
+const visiting = new Set();
+const visited = new Set();
+function walk(f, path) {
+  if (visiting.has(f)) {
+    const cycle = [...path.slice(path.indexOf(f)), f].join(" -> ");
+    if (!cycleKeys.has(cycle)) { cycleKeys.add(cycle); cycles.push(cycle); }
+    return;
+  }
+  if (visited.has(f)) return;
+  visiting.add(f);
+  path.push(f);
+  for (const d of deps.get(f) || []) if (deps.has(d)) walk(d, path);
+  path.pop();
+  visiting.delete(f);
+  visited.add(f);
+}
+for (const f of tools) walk(f, []);
 
 const docs = ["README.md", ...readdirSync("docs", { recursive: true })
   .filter(f => f.endsWith(".md")).map(f => join("docs", f))];
@@ -70,6 +99,6 @@ for (const line of appScript.split(/\r?\n/)) {
   if (((line.match(/`/g) || []).length % 2) !== 0) inTemplate = !inTemplate;
 }
 
-const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable };
+const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles };
 console.log(JSON.stringify(out));
 process.exit(Object.values(out).some(v => v.length) ? 1 : 0);

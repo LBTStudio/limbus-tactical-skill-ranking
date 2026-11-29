@@ -38,6 +38,14 @@
 - [x] `node tools/verify.mjs` 12/12 PASS
 - [ ] 独立レビュー + コミット
 
+## ラウンド5 — 循環依存の自動検出
+- [x] `architecture-guard.mjs` に `cycles` 検査を追加（ローカル import グラフの DFS）
+- [x] verify 第12チェックの正規表現に `"cycles":[]` を追加
+- [x] 一時注入テストで検出を実証（相互 import 2ファイルで exit 1、復元後 exit 0）
+- [x] 独立レビュー（ブロッカーなし／指摘3件を修正: 契約ドキュメントの6配列表記、絶対パス／`file://` import の解決と tools 外の基底名衝突排除、cycles の Set 重複排除）
+- [x] `node tools/verify.mjs` 12/12 PASS
+- [x] コミット（アーキテクチャ改善ラウンド5）
+
 ## 収束判定
 - 孤立モジュール0、参照切れ0、ハーネス重複0、過去世代ルール0、トップレベル可変束縛は `records` のみ（すべて自動検査で固定）。
 - 同一意味の実装は `app-sandbox` / `sourceText` / リソース名 / 補正候補契約 / `ui` へ集約済み。

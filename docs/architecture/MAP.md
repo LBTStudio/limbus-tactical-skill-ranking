@@ -60,4 +60,5 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 
 ## 自動検査
 `tools/architecture-guard.mjs`: 孤立モジュール、gate 参照切れ、docs 参照切れ、
-ハーネス再重複を検出し、verify.mjs の第12チェックとして動作する。
+ハーネス再重複、トップレベル可変束縛、循環依存を検出し、
+verify.mjs の第12チェックとして動作する。現状はいずれも0件。
