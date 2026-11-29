@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
-import { RULES, deriveFromRules, deriveBoundary } from "./clean-room-rules-final.mjs";
+import { RULES, deriveFromRules, deriveBoundary } from "./clean-room-rules-v3.mjs";
 import { PINNED_RULES_HASH, HOLDOUT_ALGORITHM } from "./frozen-config.mjs";
 
 const html=readFileSync("index.html","utf8");
@@ -31,7 +31,11 @@ function deriveRecipient(before,after,persona){
   const head=norm(before),tail=norm(after);
   const triggers=[...head.matchAll(/戦闘開始時|R開始時|R終了時|ターン終了時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|相殺時|クリティカル/g)];
   const active=head.slice(triggers.length?triggers[triggers.length-1].index:0);
-  const result=deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
+  const raw=deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
+  // v3 は applies を「他者付与か」として返す。監査側の applies（本人に適用）へ変換する。
+  const result=raw.otherGrant!==undefined
+    ? {rule:(raw.ids||[]).join("+")||"v3",applies:!raw.otherGrant,unresolved:!!raw.unresolved}
+    : raw;
   RULE_HITS[result.rule]=(RULE_HITS[result.rule]||0)+1;
   return result;
 }
@@ -150,7 +154,7 @@ function derive(x,persona,skill){
   return {afterResolution:bd.after,excludedRecipient:!rec.applies,recipientUnresolved:!!rec.unresolved};
 }
 
-const ruleHash=createHash("sha256").update(readFileSync("tools/clean-room-rules-final.mjs")).digest("hex").slice(0,12);
+const ruleHash=createHash("sha256").update(readFileSync("tools/clean-room-rules-v3.mjs")).digest("hex").slice(0,12);
 if(ruleHash!==PINNED_RULES_HASH)throw new Error("FROZEN RULE TAMPERED: "+ruleHash+" != "+PINNED_RULES_HASH);
 // 分割はルール確定前に固定した frozen-config.mjs の定義に従う。
 const holdout=x=>createHash("sha256").update(String(x.p)+"|"+String(x.s)+"|"+String(x.src)).digest().readUInt8(0)%5===0;
