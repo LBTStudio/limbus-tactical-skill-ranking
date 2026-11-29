@@ -27,7 +27,7 @@ function rawTexts(p){
 
 // Derive expected enabled flag from the raw clause (verbatim context from raw JSON).
 // doc 37/38/84/188-193.
-const AFTER=/マッチ勝利時|マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/; // doc 36: 勝利時は加算可、敗北時は事後
+const AFTER=/マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/; // doc 36: 勝利時は加算可、敗北時は事後
 const UNRESOLVED=/(?:ランダムな|最も[^。]{0,16}|前方の|後方の|両隣の|[^。]{0,8}名に|味方の数だけ)[^。]{0,20}(?:味方|キャラクター|人格)/;
 // 原典の見出し（スキルN／パッシブN／発動条件／効果／名称／ステータス欄）を
 // 分割キーにして、連結された生JSONの本文を句単位へ戻す（doc 153-160 / 69）。
@@ -41,24 +41,25 @@ function rawFields(p){
  return out;
 }
 function rawClause(p,x){
- const src=String(x.source||"").replace(/\s/g,"");
- const ctx=String(x.context||"").replace(/\s/g,"");
- let best="",score=-1;
- for(const f of rawFields(p)){
-  if(!f.text.includes(src))continue;
-  // 候補文脈との一致度で親フィールドを特定（同名句の重複対策）。
-  let common=0;for(let i=0;i<Math.min(40,ctx.length,f.text.length);i++){if(ctx[i]===f.text[i])common++;else break;}
-  if(common>score){score=common;best=f.text;}
- }
- if(!best)return ctx;
- const cuts=[0];
- for(const m of best.matchAll(HEADING))cuts.push(m.index);
- cuts.push(best.length);cuts.sort((a,b)=>a-b);
- const at=best.indexOf(src);
- for(let i=0;i<cuts.length-1;i++){
-  if(at>=cuts[i]&&at<cuts[i+1])return best.slice(cuts[i],cuts[i+1]);
- }
- return ctx;
+  const src=String(x.source||"").replace(/\s/g,"");
+  const ctx=String(x.context||"").replace(/\s/g,"");
+  const flatField=t=>String(t).replace(/\s/g,"");
+  let best="",score=-1;
+  for(const f of rawFields(p)){
+   const ff=flatField(f.text);
+   if(!ff.includes(src))continue;
+   let common=0;for(let i=0;i<Math.min(40,ctx.length,ff.length);i++){if(ctx[i]===ff[i])common++;else break;}
+   if(common>score){score=common;best=f.text;}
+  }
+  if(!best)return ctx;
+  // doc 69: 句節は見出し・改行・タイミング記号でも切れる。
+  const headingCuts=[0,...[...best.matchAll(HEADING)].map(m=>m.index),best.length].sort((a,b)=>a-b);
+  for(let i=0;i<headingCuts.length-1;i++){
+   const chunk=best.slice(headingCuts[i],headingCuts[i+1]);
+   const pieces=chunk.split(/\n|(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時|相殺時|次のR)\s*[:：、])|[。]/g);
+   for(const piece of pieces){const fp=flatField(piece);if(fp.includes(src))return fp;}
+  }
+  return flatField(best);
 }
 function expectedGate(raw,x,persona){
   if((x.conditionCategories||[]).includes("deferred")){globalThis.__gr='deferred';return !x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved;}

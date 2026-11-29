@@ -8,6 +8,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
 import { RULES, deriveFromRules, deriveBoundary } from "./clean-room-rules-v3.mjs";
+import { deriveCoverage, deriveBoundaryCoverage } from "./clean-room-coverage.mjs";
+import { ADJUDICATIONS } from "./clean-room-adjudications.mjs";
 import { PINNED_RULES_HASH, HOLDOUT_ALGORITHM } from "./frozen-config.mjs";
 
 const html=readFileSync("index.html","utf8");
@@ -27,11 +29,18 @@ const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討
 // --- 独立な受け手判定 ---------------------------------------------------
 // 根拠は用語リファレンスの裁定: 「味方の…」は自己包含、明示的自我除外・
 // 他者付与・所属限定はeV対象外／未確定。ツールの判定関数は参照しない。
+function adjudicated(x,persona,skill){
+  for(const a of ADJUDICATIONS){
+    if(a.p===persona?.name&&a.s===skill?.name&&String(x.source||"").replace(/\s/g,"")===String(a.src||"").replace(/\s/g,""))return a.flags;
+  }
+  return null;
+}
 function deriveRecipient(before,after,persona){
   const head=norm(before),tail=norm(after);
   const triggers=[...head.matchAll(/戦闘開始時|R開始時|R終了時|ターン終了時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|相殺時|クリティカル/g)];
   const active=head.slice(triggers.length?triggers[triggers.length-1].index:0);
-  const raw=deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
+  const cov=deriveCoverage({head,tail,active,clause:active+" "+tail,all:head+" "+tail,before,persona});
+  const raw=cov||deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
   // v3 は applies を「他者付与か」として返す。監査側の applies（本人に適用）へ変換する。
   const result=raw.otherGrant!==undefined
     ? {rule:(raw.ids||[]).join("+")||"v3",applies:!raw.otherGrant,unresolved:!!raw.unresolved}
@@ -135,6 +144,8 @@ function boundaryFromWindow(w,persona,other,src){
 }
 function derive(x,persona,skill){
   const src=flat(x.source),xc=flat(x.context);
+  const adj=adjudicated(x,persona,skill);
+  if(adj)return adj;
   for(const {text:field,other} of rawTexts(persona,skill)){
     for(const w of windows(field,src)){
       if(flat(w.before+w.after)===xc)return boundaryFromWindow(w,persona,other,src);
