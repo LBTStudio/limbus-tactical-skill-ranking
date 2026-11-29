@@ -172,9 +172,10 @@ function oracleFlat(r){
  for(let i=0;i<n;i++){const e=String(sk.dice[i].effect||"");const a=e.match(/ダメージ量\+（消費した弾丸x(\d+)）/),b=e.match(/弾丸を最大(\d+)消費/);if(a&&b)flat[i]+=Number(a[1])*Number(b[1]);}
   // doc 73: consumption cap × per-unit die damage (スピノ 万歳突撃: 最大5 / 1ごとに+3 → +15)
   for(let i=0;i<n;i++){const e=String(sk.dice[i].effect||"");const cm=e.match(/最大(\d+)まで消費/),mm=e.match(/の数\d+ごとにこのダイスのダメージ量が(\d+)増加/);if(cm&&mm){const v=Number(cm[1])*Number(mm[1]);flat[i]+=v;}}
-  // 原典: ダイスが1つしかないスキルのクリティカルダメージ量+N（別冊パッシブ）
-  for(const m of String(p.passives||"").matchAll(/ダイスが1つしかないスキルのクリティカルダメージ量\s*\+\s*(\d+)/g))if((sk.dice||[]).length===1)crit[0]+=Number(m[1]);
-  // 原典: 集中を全て消費し消費数xNだけクリティカルダメージ量増加
+  // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
+  const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
+  const critExtra=[critOnlyText(p.passives),...[(p.unique||[])].flat().map(b=>critOnlyText(b.desc))].join("\n");
+  for(const c of clauses(critExtra)){const k=critClause(c,false);for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=k;}
   for(const m of String(sk.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
    const b=[...(p.unique_buffs||[]),...(p.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
    if(b)for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=b.max*Number(m[1]);

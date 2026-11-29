@@ -206,9 +206,10 @@ function damageForSkill(persona,skill){
       for(const j of targets){flat[j]+=f;crit[j]+=k;}
     }
   }
-  // 原典: ダイスが1つしかないスキルのクリティカルダメージ量+N（別冊パッシブ）
-  for(const m of String(persona.passives||"").matchAll(/ダイスが1つしかないスキルのクリティカルダメージ量\s*\+\s*(\d+)/g))if(diceCount===1)crit[0]+=Number(m[1]);
-  // 原典: 集中を全て消費し消費数xNだけクリティカルダメージ量増加（集中 max を供給上限に）
+  // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
+  const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
+  const critExtra=[critOnlyText(persona.passives),...[(persona.unique||[])].flat().map(b=>critOnlyText(b.desc))].join("\n");
+  for(const c of clauses(critExtra)){const k=critFromClause(c,null);for(let i=0;i<diceCount;i++)crit[i]+=k;}
   for(const m of String(skill.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
    const b=[...(persona.unique_buffs||[]),...(persona.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
    if(b)for(let i=0;i<diceCount;i++)crit[i]+=b.max*Number(m[1]);
