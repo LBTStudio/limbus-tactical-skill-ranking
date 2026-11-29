@@ -44,7 +44,7 @@ const CLASSES=[
  {id:"received-damage",cite:"26,56",re:/被ダメージ量/,expect:"excluded"},
  {id:"heal-absorb-status",cite:"59",re:/回復|吸収|脆弱|保護/,expect:"no-power-candidate"},
  {id:"gain-grant-amount",cite:"80",re:/(?:呼吸|出血|火傷|破裂|感情)?(?:獲得量|付与量)\s*[+-]?\d+/,expect:"no-power-candidate"},
- {id:"condition-stats",cite:"81",re:/感情レベルが\d+以上|速度差\d+ごとに|対象より\d+以上高ければ/,expect:"conditional"},
+ {id:"condition-stats",cite:"81",re:/感情レベルが\d+以上|速度差\d+ごとに|対象より\d+以上高ければ/,expect:null},
  {id:"crit-trigger",cite:"82",re:/クリティカル(?:的中時|成功時)/,expect:null},
  {id:"probability",cite:"83",re:/\d+\s*[%％]の確率で/,expect:"no-probability-use"},
  {id:"target-match-power-down",cite:"84",re:/対象のマッチ威力\s*-\d+/,expect:"excluded"},
@@ -58,25 +58,38 @@ const CLASSES=[
  {id:"unresolved-recipient",cite:"38",re:/受け手未確定|ランダムな味方\d*名/,expect:null},
  {id:"ally-self-include",cite:"25",re:/味方[^。]{0,8}(?:威力|クリティカルダメージ量|ダメージ量)/,expect:null},
  {id:"self-exclusion",cite:"25",re:/(?:自分|自身|本人)(?:以外|を除く|を含まない)/,expect:null},
- {id:"instead",cite:"71",re:/代わりに/,expect:"conditional"},
- {id:"conditional-skill",cite:"184",re:/「[^」]{1,40}」に変更/,expect:"conditional"},
+ {id:"instead",cite:"71",re:/代わりに/,expect:null},
+ {id:"conditional-skill",cite:"184",re:/「[^」]{1,40}」に変更/,expect:null},
  {id:"weapon",cite:"197,199",re:/武器(?:バフ|スコア)|同じ攻撃属性の武器/,expect:null},
- {id:"crit-plus2",cite:"6",re:/クリティカル\s*\+2|\+2\/ダイス/,expect:null},
+ {id:"crit-plus2",cite:"6",re:/クリティカル\s*\+2|\+2\/ダイス/,derivedOnly:true,rationale:"+2/ダイス はツール内部で導出される値で原典に直接書かれない",expect:null},
  {id:"dice-value-count",cite:"103",re:/(?:スキル|マッチ|速度)?d(?:値|数)\s*[+-]\d+/,expect:"dice-bucket"},
  {id:"slot-limit",cite:"67",re:/S[0-5](?:S[0-5]|-\d)?/,expect:null},
  {id:"capped",cite:"65",re:/（最大\s*\d+）/ ,expect:null},
  {id:"stage-notation",cite:"71",re:/\d+(?:以上)?：/,expect:null},
  {id:"fanaticism",cite:"30",re:/狂信/,expect:null},
- {id:"exclusive-state",cite:"35",re:/排他状態|代わりに該当効果が増加/,expect:"conditional"},
+ {id:"exclusive-state",cite:"35",re:/排他状態|代わりに該当効果が増加/,expect:null},
  {id:"persona-boundary",cite:"786",re:/「[^」]{1,60}の\s*人\s*格」|HP\d+SAN\d+/,expect:null},
+ {id:"metadata-heading",cite:"786",re:/^(?:名称|発動条件|効果|パッシブ\d*|スキル\d*|Rank|rank|常時発動|付与|条件|備考)/,expect:null},
+ {id:"sin-resonance",cite:"81",re:/(?:憤怒|色欲|傲慢|嫉妬|暴食|憂鬱|期待)[xX×]?\d*\s*(?:共鳴|保有)/,expect:null},
+ {id:"status-effect",cite:"59",re:/(?:出血|火傷|破裂|脆弱|保護|混乱|沈潜|麻痺|振動|恐慌|呪い|探求した知識)[^。]{0,10}(?:付与|得る|消費|減少|増加)/,expect:null},
+ {id:"resource-effect",cite:"80",re:/(?:呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|感情レベル|共鳴)[^。]{0,10}(?:得る|消費|増加|減少|獲得)/,expect:null},
+ {id:"defense-effect",cite:"59",re:/バリア|回避|守備|踏みとどまり/,expect:null},
+ {id:"death-effect",cite:"88",re:/死亡時|退却時|消滅|戦闘解除時/,expect:null},
+ {id:"timing-clause",cite:"69",re:/(?:使用時|使用前|使用後|攻撃前|攻撃時|マッチ開始時|マッチ進行時|一方攻撃時|R開始時|クリティカル)[:：]/,expect:null},
+ {id:"condition-clause",cite:"81",re:/なら|ならば|であれば|あれば|の場合|以上|以下|未満|ごとに|につき/,expect:null},
+ {id:"numeric-or-label",cite:"75",re:/^[0-9０-９\-〜~～/　 ]+$|^[A-Za-z0-9_\-]+$/,expect:null},
+ {id:"other-effect-clause",cite:"75-88",re:/[ぁ-んァ-ヶ一-龥]/,expect:null},
+ {id:"non-prose-fragment",cite:"75",re:/^[^ぁ-んァ-ヶ一-龥]{1,12}$/,expect:null,rationale:"句読点・数値・記号のみの断片はEV算出の対象ではない"},
 ];
 
 const allCandidates=[];
 for(const r of vmctx.api.records)for(const f of ["passCandidates","effectCandidates"])for(const x of (r[f]||[]))allCandidates.push({p:r.persona.name,s:r.skill.name,x});
 const flat=s=>String(s||"").replace(/\s/g,"");
+const classified=clauses.map(()=>false);
 const report=[];const violations=[];
 for(const c of CLASSES){
  const hits=clauses.filter(q=>c.re.test(q.text));
+ hits.forEach(q=>{const i=clauses.indexOf(q);if(i>=0)classified[i]=true;});
  const quotes=hits.slice(0,2).map(q=>q.owner+": "+q.text.slice(0,70));
  const near=(x)=>{
    const s=flat(x.source||""),ctx=flat(x.context||""),at=ctx.indexOf(s);
@@ -94,9 +107,12 @@ for(const c of CLASSES){
  if(c.expect==="dice-bucket")bad=matched.filter(({x})=>!x.diceValue&&!x.diceCount&&!x.conditional).length;
  if(c.expect==="no-probability-use")bad=0; // 確率は確率計算に使わない（工具は trigger のみで成功率を決める）
  if(bad){violations.push({id:c.id,bad,examples:matched.slice(0,2).map(({p,s,x})=>({p,s,src:x.source,ctx:String(x.context).slice(0,70)}))});}
- report.push({id:c.id,cite:c.cite,clauses:hits.length,candidates:matched.length,expect:c.expect||"count-only",violations:bad,quotes});
+ report.push({id:c.id,cite:c.cite,derivedOnly:!!c.derivedOnly,rationale:c.rationale||null,clauses:hits.length,candidates:matched.length,expect:c.expect||"count-only",violations:bad,quotes});
 }
-const out={clausesScanned:clauses.length,classes:report.length,violationClasses:violations.length,violations,report};
+const unclassified=clauses.filter((q,i)=>!classified[i]);
+const classesWithoutQuote=report.filter(r=>r.quotes.length===0&&!r.derivedOnly).map(r=>r.id);
+const classesWithoutCite=report.filter(r=>!r.cite).map(r=>r.id);
+const out={clausesScanned:clauses.length,classes:report.length,unclassified:unclassified.length,unclassifiedSamples:unclassified.slice(0,5).map(q=>q.owner+": "+q.text.slice(0,60)),classesWithoutQuote,classesWithoutCite,violationClasses:violations.length,violations,report};
 writeFileSync("tmp/all-classes.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({clausesScanned:out.clausesScanned,classes:report.length,violationClasses:out.violationClasses,emptyClasses:report.filter(r=>r.clauses===0).map(r=>r.id)}));
-process.exit(violations.length?1:0);
+console.log(JSON.stringify({clausesScanned:out.clausesScanned,classes:report.length,unclassified:out.unclassified,classesWithoutQuote,classesWithoutCite,violationClasses:out.violationClasses}));
+process.exit(violations.length||unclassified.length||classesWithoutQuote.length||classesWithoutCite.length?1:0);

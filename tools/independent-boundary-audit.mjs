@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
 import { RULES, deriveFromRules } from "./frozen-rules.mjs";
+import { PINNED_RULES_HASH, HOLDOUT_ALGORITHM } from "./frozen-config.mjs";
 
 const html=readFileSync("index.html","utf8");
 const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
@@ -151,6 +152,8 @@ function derive(x,persona,skill){
 }
 
 const ruleHash=createHash("sha256").update(readFileSync("tools/frozen-rules.mjs")).digest("hex").slice(0,12);
+if(ruleHash!==PINNED_RULES_HASH)throw new Error("FROZEN RULE TAMPERED: "+ruleHash+" != "+PINNED_RULES_HASH);
+// 分割はルール確定前に固定した frozen-config.mjs の定義に従う。
 const holdout=x=>createHash("sha256").update(String(x.p)+"|"+String(x.s)+"|"+String(x.src)).digest().readUInt8(0)%5===0;
 let checked=0,matched=0;const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
 const split={dev:{checked:0,mismatch:0},holdout:{checked:0,mismatch:0}};
