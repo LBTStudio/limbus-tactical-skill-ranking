@@ -180,6 +180,13 @@ function oracleFlat(r){
    const b=[...(p.unique_buffs||[]),...(p.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
    if(b)for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=b.max*Number(m[1]);
   }
+  // 原典: 付録人格の固有バフにある資源スケール句（例: 狂信 数値2ごとにダメージ量+1）
+  for(const b of (p.unique||[])){
+   const t=String(b.desc||"").split(/[。\n]/).filter(l=>/数値\s*\d+\s*ごとに|ダメージ量が\s*数値/.test(l)).join("\n");
+   for(const m of t.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加/g))
+    for(let i=0;i<(sk.dice||[]).length;i++)flat[i]+=Math.floor(Number(b.max||0)/Number(m[1]))*Number(m[2]);
+   for(const n of t.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加/g))for(let i=0;i<(sk.dice||[]).length;i++)flat[i]+=Number(b.max||0)+Number(n[1]||0);
+  }
  return {flat,crit};
 }
 import vm from "node:vm";
