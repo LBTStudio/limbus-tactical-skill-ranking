@@ -11,6 +11,7 @@ const checks = [
   ["recipient-audit.mjs", /"outsourcedLeaks":\s*0/],
   ["candidate-gate-verifier.mjs", /"valueMismatch":\s*0,"gateMismatch":\s*0,"deferredTotal":\s*43,"deferredAttrBad":\s*0/],
   ["independent-boundary-audit.mjs", /"afterMismatch":\s*0,"excludedMismatch":\s*0,"unresolvedMismatch":\s*0,"unmatched":\s*0/],
+  ["uncovered-classes-audit.mjs", /"insteadViolations":\s*0,"allyMarkerViolations":\s*0,"selfIncludeViolations":\s*0,"diceBucketViolations":\s*0/],
 ];
 
 let failed = 0;
