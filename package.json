@@ -1,0 +1,7 @@
+{
+  "name": "limbus-tactical-skill-ranking",
+  "private": true,
+  "scripts": {
+    "test": "node tools/verify.mjs"
+  }
+}

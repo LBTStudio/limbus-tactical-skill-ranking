@@ -827,7 +827,9 @@ function supplementMatchPower(text,candidates,targets,origin,format){
    const stated=Number(m[1]||m[3]||0),neg=Number(m[2]||0),cap=Number(m[4]||0);
    if(neg||(!stated&&!cap))continue;
    const value=cap>stated?cap:stated;
-   const x={label:"マッチ威力",value,scope:"all",targets:[...targets],diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientAffiliation:null,recipientTeam:null,recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m[0],context:clause.slice(0,90),origin};
+   // 裁定3: 「味方…に「…威力…」を追加」は受益者がその味方なので自分のEVに加算しない。
+   const quotedAllyGrant=/味方[^。]{0,30}に「/.test(clause)&&clause.indexOf("「")<m.index;
+   const x={label:"マッチ威力",value,scope:"all",targets:[...targets],diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientAffiliation:null,recipientTeam:null,recipientUnresolved:false,excludedRecipient:quotedAllyGrant,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m[0],context:clause.slice(0,90),origin};
    candidates.push(x);format(x);
   }
  }

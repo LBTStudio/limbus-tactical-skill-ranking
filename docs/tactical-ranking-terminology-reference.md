@@ -258,3 +258,12 @@ Furioso の d値/d数 **変換条項**（第3.2節）は、ここで検出され
 | `matchPowerPerDie()` | ダメージEVからマッチ威力を除去 |
 | `dieDamage()` / `damageValue()` | ダイス別・スキル全体のダメージEV |
 | `damageBreakdown()` | 内訳表示 |
+
+## 境界フラグ導出のルール（独立監査）
+
+- `次のRにXを得る` の X が威力句なら deferred 別枠とし、`afterResolution` は立てない。
+- タイミング語は source より前にある時だけ事後。番号付きリストの他項目の語は跨がない。
+- OCR 改行で分断されたキーワード（例 `R終\n了時`）は正規化してから照合する。
+- `味方…に「…威力…」を追加` は受益者がその味方なので `excludedRecipient` を立てる。
+- source が context から除かれた窓は、原文中の穴位置で一致させる。
+- 検証は `node tools/verify.mjs`。9監査すべて差分0のときだけ PASS。
