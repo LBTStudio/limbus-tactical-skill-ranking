@@ -70,6 +70,8 @@ function expectedGate(raw,x,persona){
   const parts=base.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。]/).filter(Boolean);
   const clause=parts.find(t=>t.includes(src))||base;
   const at=clause.indexOf(src),before=at<0?clause:clause.slice(0,at),after=at<0?"":clause.slice(at+src.length);
+  // doc 184: 条件成立時に使用するスキルは攻撃後イベントでも条件付き候補として有効
+  if(/条件成立時に使用するスキル|(?:に|へ)変更/.test(String(x.label||"")+src)){globalThis.__gr='conditional-skill';return !x.excludedRecipient&&!x.recipientUnresolved;}
   if(at>=0&&AFTER.test(before)){globalThis.__gr='after';return false;}
   if(at>=0&&/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before)){globalThis.__gr='target';return false;}
   globalThis.__gr='ok';return true;

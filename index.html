@@ -997,7 +997,7 @@ function addPersona(p){
 // 前件の補正は内訳に残すが EV から除外し、マッチ威力は offset でダメージ側の減算を維持する。
 for(const r of records){
   if(r.persona!==p)continue;
-  if(!/代わりに|へ変更|に変更/.test(String(r.skill?.effect||"")))continue;
+  if(!/代わりに|へ変更|に変更/.test([String(r.skill?.effect||""),String(r.persona?.passives||""),String(r.persona?.passive_effect||"")].join("\n")))continue;
   const clauses=String(r.skill?.effect||"").replace(/\s/g,"").split("。");
   for(let i=0;i<clauses.length-1;i++){
    const later=clauses.slice(i+1).find(c=>/代わりに|へ変更|に変更/.test(c)&&!/追加で|さらに/.test(c));
@@ -1017,9 +1017,12 @@ for(const r of records){
  }
 for(const r of records){
   if(r.persona!==p)continue;
-  const raw=String(r.skill?.effect||"").replace(/\n/g,"");
-  for(const m of raw.matchAll(/「([^」]+)」に変更/g)){
-   const alt=records.find(x=>x.persona===p&&x.skill.name===m[1]);
+  let raw=String(r.skill?.effect||"").replace(/\n/g,"");
+   const pm=String(r.persona?.passives||"").replace(/\s/g,"").match(/戦術([0-9０-９]+)を[「『]([^」』]+)[」』](?:に|へ)変更/);
+   if(pm&&Number(pm[1])-1===(r.skill?.slot??-1)&&pm[2])raw+="「"+pm[2]+"」に変更";
+  for(const m of raw.matchAll(/[「『]([^」』]+)[」』](?:に|へ)変更/g)){
+   const normName=s=>String(s||"").replace(/斬/g,"切");
+    const alt=records.find(x=>x.persona===p&&normName(x.skill.name)===normName(m[1]));
    if(!alt||alt===r)continue;
    const altDamage=damageValue(alt),delta=altDamage-damageValue(r);
    r.conditionalSkill={name:m[1],damageEV:altDamage};
