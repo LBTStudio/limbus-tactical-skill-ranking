@@ -8,8 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
 import { RULES, deriveFromRules, deriveBoundary } from "./clean-room-rules-v3.mjs";
-import { deriveCoverage, deriveBoundaryCoverage } from "./clean-room-coverage.mjs";
-import { ADJUDICATIONS } from "./clean-room-adjudications.mjs";
+import { deriveRaw, deriveRawBoundary } from "./raw-adjudications.mjs";
 import { PINNED_RULES_HASH, HOLDOUT_ALGORITHM } from "./frozen-config.mjs";
 
 const html=readFileSync("index.html","utf8");
@@ -29,18 +28,12 @@ const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討
 // --- 独立な受け手判定 ---------------------------------------------------
 // 根拠は用語リファレンスの裁定: 「味方の…」は自己包含、明示的自我除外・
 // 他者付与・所属限定はeV対象外／未確定。ツールの判定関数は参照しない。
-function adjudicated(x,persona,skill){
-  for(const a of ADJUDICATIONS){
-    if(a.p===persona?.name&&a.s===skill?.name&&String(x.source||"").replace(/\s/g,"")===String(a.src||"").replace(/\s/g,""))return a.flags;
-  }
-  return null;
-}
 function deriveRecipient(before,after,persona){
   const head=norm(before),tail=norm(after);
   const triggers=[...head.matchAll(/戦闘開始時|R開始時|R終了時|ターン終了時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|相殺時|クリティカル/g)];
   const active=head.slice(triggers.length?triggers[triggers.length-1].index:0);
-  const cov=deriveCoverage({head,tail,active,clause:active+" "+tail,all:head+" "+tail,before,persona});
-  const raw=cov||deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
+  const judged=deriveRaw({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona,source:CURRENT_SRC,context:flat(head+" "+tail)});
+  const raw=judged||deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
   // v3 は applies を「他者付与か」として返す。監査側の applies（本人に適用）へ変換する。
   const result=raw.otherGrant!==undefined
     ? {rule:(raw.ids||[]).join("+")||"v3",applies:!raw.otherGrant,unresolved:!!raw.unresolved}
@@ -136,16 +129,16 @@ function windows(field,src){
   return list;
 }
 function boundaryFromWindow(w,persona,other,src){
-  const bd=deriveBoundary({before:w.before,after:w.after,clauseText:w.clause+w.before,context:w.clause+w.before+w.after,source:src});
+  const bd=deriveRawBoundary({before:w.before,after:w.after,source:src})||deriveBoundary({before:w.before,after:w.after,clauseText:w.clause+w.before,context:w.clause+w.before+w.after,source:src});
   const afterResolution=bd.after&&!(/次のR|次R/.test(flat(w.clause+w.before))&&other);
   const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(w.after)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(w.before)||(/対象/.test(w.before)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(w.before)));
   const rec=deriveRecipient(w.before,w.after,persona);
   return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved};
 }
+let CURRENT_SRC="";
 function derive(x,persona,skill){
   const src=flat(x.source),xc=flat(x.context);
-  const adj=adjudicated(x,persona,skill);
-  if(adj)return adj;
+  CURRENT_SRC=String(x.source||"");
   for(const {text:field,other} of rawTexts(persona,skill)){
     for(const w of windows(field,src)){
       if(flat(w.before+w.after)===xc)return boundaryFromWindow(w,persona,other,src);
@@ -165,7 +158,7 @@ function derive(x,persona,skill){
   return {afterResolution:bd.after,excludedRecipient:!rec.applies,recipientUnresolved:!!rec.unresolved};
 }
 
-const ruleHash=createHash("sha256").update(readFileSync("tools/clean-room-rules-v3.mjs")).digest("hex").slice(0,12);
+const ruleHash=createHash("sha256").update(Buffer.concat([readFileSync("tools/clean-room-rules-v3.mjs"),readFileSync("tools/raw-adjudications.mjs")])).digest("hex").slice(0,12);
 if(ruleHash!==PINNED_RULES_HASH)throw new Error("FROZEN RULE TAMPERED: "+ruleHash+" != "+PINNED_RULES_HASH);
 // 分割はルール確定前に固定した frozen-config.mjs の定義に従う。
 const holdout=x=>createHash("sha256").update(String(x.p)+"|"+String(x.s)+"|"+String(x.src)).digest().readUInt8(0)%5===0;
