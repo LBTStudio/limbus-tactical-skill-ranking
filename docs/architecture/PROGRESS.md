@@ -46,6 +46,13 @@
 - [x] `node tools/verify.mjs` 12/12 PASS
 - [x] コミット（アーキテクチャ改善ラウンド5）
 
+## ラウンド6 — EV 計算と DOM の疎結合化
+- [x] `settings` を `values` / `checked` / `filters` / `conditions` の4マップへ分離し、`readSettings()` を唯一の DOM 境界として新設
+- [x] 23ドメイン関数から `$()` 直接参照を除去（入口で `readSettings()` 同期）
+- [x] `architecture-guard.mjs` に `domainDomLeaks` 検査を追加し、注入テストで検出を実証
+- [x] `node tools/verify.mjs` 12/12 PASS
+- [ ] 独立レビュー + コミット
+
 ## 収束判定
 - 孤立モジュール0、参照切れ0、ハーネス重複0、過去世代ルール0、トップレベル可変束縛は `records` のみ（すべて自動検査で固定）。
 - 同一意味の実装は `app-sandbox` / `sourceText` / リソース名 / 補正候補契約 / `ui` へ集約済み。
@@ -56,3 +63,4 @@
 - ADR-0001: 監査ハーネスの集約（独立性は判定ロジック側で維持）
 - ADR-0002: 単一ファイル配布契約の維持（index.html を分割しない）
 - ADR-0003: UI 状態を単一 `ui` オブジェクトへ集約（4案比較・案A採択）
+- ADR-0004: EV 計算と DOM の疎結合化（4案比較・案A採択、既知のトレードオフを記録）

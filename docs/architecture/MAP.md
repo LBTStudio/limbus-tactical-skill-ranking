@@ -5,7 +5,7 @@
 |----|------|------|
 | 配布 | `index.html` 単体（外部通信・ビルドなし） | ADR-0002 |
 | データ | 2つの `<script type="application/json">` 埋め込み | README |
-| アプリ | vanilla JS 1,267行、手続き的、IIFE なし | index.html:180-1447 |
+| アプリ | vanilla JS 1,275行、手続き的、IIFE なし | index.html:180-1454 |
 | 検証 | Node ESM 12本、 `node:vm` でアプリを実行 | tools/verify.mjs |
 | 依存 | npm 依存ゼロ | package.json |
 
@@ -34,13 +34,15 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 |------|----|------|----------|
 | `records` | 184 | ロード処理 | `addPersona`, `loadDb`, `addAppendix`。VM 監査の公開 API としてトップレベルに残す |
 | `ui` | 185 | UI 状態の単一所有者 | `resultCache` / `resultCacheKey` / `currentPage` / `viewMode` / `customSortColumn` / `customSortDirection` / `inputTimer` を保持。更新は `render` / `filteredRecords` / 入力ハンドラ / タブ / ソート / 初期化 |
-| `critCache` | 1160 | `critRateValue` | 内部のみ |
-| `flatCache` | 1163 | `flatDamage` | 内部のみ |
-| `damageCache` | 1324 | `damageValue` | 内部のみ（`damageVersion` は未使用のため削除済み） |
+| `settings` | 252 | `readSettings()` | `values` / `checked` / `filters` / `conditions` の4マップ。DOM 読み取りは `readSettings()` 一箇所 |
+| `critCache` | 1164 | `critRateValue` | 内部のみ |
+| `flatCache` | 1167 | `flatDamage` | 内部のみ |
+| `damageCache` | 1328 | `damageValue` | 内部のみ（`damageVersion` は未使用のため削除済み） |
 
 キャッシュ3つは所有者が明確（関数内に閉じている）。
 `records` は VM 監査の公開 API としてトップレベルに残り、UI 状態は `ui` へ集約済み。
-トップレベル可変束縛の新規追加は `architecture-guard.mjs` の `topLevelMutable` が検査する。
+EV 計算の23関数は `$()` を持たず、`readSettings()` 経由の `settings` だけを読む。
+`architecture-guard.mjs` が `topLevelMutable` と `domainDomLeaks` を検査する。
 
 ## 重複実装の一覧と処理
 | 重複 | 箇所数 | 処理 |

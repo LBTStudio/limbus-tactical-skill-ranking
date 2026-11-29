@@ -99,6 +99,31 @@ for (const line of appScript.split(/\r?\n/)) {
   if (((line.match(/`/g) || []).length % 2) !== 0) inTemplate = !inTemplate;
 }
 
-const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles };
+// EV 計算（ドメイン）関数は DOM を直接読まない。選好は readSettings() が
+// settings へ集約し、render/filterKey 境界で同期する（ADR-0004）。
+const DOM_FREE_FUNCTIONS = [
+  "sourceText", "friendFoe", "critRateValue", "conditionModifierEnabled",
+  "conditionalPerDie", "conditionalBonus", "targetConditionalStats",
+  "matchPowerPerDie", "dieDamage", "damageValue", "selectedValue", "sortValue",
+  "flatDamage", "dieMetric", "candidateValue", "deferredSkillBonus", "kindMods",
+  "passiveBonus", "skillBonus", "targetConditionMatches",
+  "selectedResourceSupportPassives", "resourceSupplyFor", "activeSort",
+];
+const DOM_ACCESS = /\$\(|document\.(?:getElementById|querySelector|querySelectorAll)\s*\(/;
+const domainDomLeaks = [];
+for (const name of DOM_FREE_FUNCTIONS) {
+  const i = appScript.indexOf("function " + name + "(");
+  if (i < 0) { domainDomLeaks.push(name + "::missing"); continue; }
+  // このコードベースの関数はすべて行頭で始まり行頭の } で終わる（1行関数も同じ行で閉じる）。
+  // 括弧カウントは文字列内の波括弧で誤るため、行境界で本体を切り出す。
+  const lineEnd = appScript.indexOf("\n", i);
+  const firstLine = appScript.slice(i, lineEnd < 0 ? appScript.length : lineEnd);
+  const end = /\}$/.test(firstLine)
+    ? (lineEnd < 0 ? appScript.length : lineEnd)
+    : appScript.indexOf("\n}", lineEnd) + 2;
+  if (end < 2 || DOM_ACCESS.test(appScript.slice(i, end))) domainDomLeaks.push(name);
+}
+
+const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks };
 console.log(JSON.stringify(out));
 process.exit(Object.values(out).some(v => v.length) ? 1 : 0);
