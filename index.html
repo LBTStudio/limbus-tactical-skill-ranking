@@ -185,6 +185,8 @@ let records=[];
 let resultCache=null, resultCacheKey="", currentPage=1, viewMode="match";
 let customSortColumn="", customSortDirection="desc";
 const PAGE_SIZE=100;
+const CANDIDATE_SOURCES=[["passCandidates","includePassive"],["effectCandidates","includeEffect"]];
+const CANDIDATE_FIELDS=CANDIDATE_SOURCES.map(([field])=>field);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function evRoll(expr){
@@ -990,7 +992,7 @@ function addPersona(p){
    states.push(m[1].replace(/^(?:自分が|対象が)/,"").replace(/(?:状態|する)$/,""));
   }
   if(!states.length)continue;
-  for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
+  for(const field of CANDIDATE_FIELDS)for(const x of (r[field]||[])){
    if(x.manualExcluded||!/マッチ威力/.test(String(x.label||"")))continue;
    const ctx=String(x.context||"").replace(/\s/g,"");
    if(!states.some(s=>s.length>=2&&ctx.includes(s)))continue;
@@ -1010,7 +1012,7 @@ for(const r of records){
    const cond=clauses[i].match(/([^。]{0,30}?\d+以上なら)/)?.[1]||"";
    if(!cond)continue;
    const prefix=cond;
-   for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
+   for(const field of CANDIDATE_FIELDS)for(const x of (r[field]||[])){
     if(x.manualExcluded)continue;
     const label=String(x.label||"");
     if(!/マッチ威力|威力|d値|d数/.test(label))continue;
@@ -1122,8 +1124,8 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
  let total=0;
  const avgDie=r.dieRows.length?r.dieRows.reduce((a,d)=>a+d.base,0)/r.dieRows.length:0;
  const sources=[];
- if(source==="both"||source==="passive")sources.push(["passCandidates","includePassive"]);
- if(source==="both"||source==="effect")sources.push(["effectCandidates","includeEffect"]);
+ if(source==="both"||source==="passive")sources.push([...CANDIDATE_SOURCES[0]]);
+ if(source==="both"||source==="effect")sources.push([...CANDIDATE_SOURCES[1]]);
  for(const [field,toggle] of sources){
   if(mode==="selected"&&!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
@@ -1142,7 +1144,7 @@ function conditionalBonus(r,mode="selected",source="both"){
 function targetConditionalStats(rows){
   let cand=0,applied=0;
   for(const r of rows){
-    for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
+    for(const [field,toggle] of CANDIDATE_SOURCES){
       for(const x of (r[field]||[])){
         if(!x.conditional||!candidateValue(x)||!(x.conditionCategories||[]).some(k=>String(k).startsWith("target")))continue;
         const hits=(x.targets||[]).length;
@@ -1309,7 +1311,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
 }
 function matchPowerPerDie(r,index){
  let total=0;
- for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
+ for(const [field,toggle] of CANDIDATE_SOURCES){
   if(!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
    if(!/マッチ威力/.test(String(x.label||""))||x.excludedRecipient||!(x.targets||[]).includes(index))continue;

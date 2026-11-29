@@ -54,6 +54,7 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 | 条件フィルタID配列 | 4→2 | `FILTER_IDS` + アプリ定数 |
 | 原文連結（skill/dice/passive/buff） | 2 | `sourceText()` へ集約 |
 | リソース名リスト | 3 | `CONDITION_RESOURCE_NAMES` + 意味別の2集合 |
+| 補正候補フィールド↔トグル対応 | 6 | `CANDIDATE_SOURCES` / `CANDIDATE_FIELDS` |
 | リソース除外キーワード | 複数 | **残す**: 独立オラクルが条文から再記述しており独立性の根拠 |
 
 ## 規範からの逸脱（許容）
