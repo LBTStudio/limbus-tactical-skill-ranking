@@ -2,8 +2,12 @@
 // 受け手・原文変体・境界フラグはこのファイル内で原文テキストから導出し、
 // ツール側の modifierRecipient / uniqueEffectText / scopeSlotText /
 // coexistingMatchPower / supplementMatchPower は一切-call しない。
+// 受け手ルールは tools/frozen-rules.mjs（用語リファレンスの条文付き）に凍結。
+// 保存フラグは比較時にだけ読み、ルール調整のシグナルには使わない。
 import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import vm from "node:vm";
+import { RULES, deriveFromRules } from "./frozen-rules.mjs";
 
 const html=readFileSync("index.html","utf8");
 const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
@@ -23,56 +27,15 @@ const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討
 // 根拠は用語リファレンスの裁定: 「味方の…」は自己包含、明示的自我除外・
 // 他者付与・所属限定はeV対象外／未確定。ツールの判定関数は参照しない。
 function deriveRecipient(before,after,persona){
-  // 受益者は「タイミング語以降の最新句」で判断する。条件句の「対象が…なら」
-  // や比較句の「味方の数」は威力の受け手ではない。
   const head=norm(before),tail=norm(after);
   const triggers=[...head.matchAll(/戦闘開始時|R開始時|R終了時|ターン終了時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|相殺時|クリティカル/g)];
   const active=head.slice(triggers.length?triggers[triggers.length-1].index:0);
-  const shared=active+" "+tail;
-  const ALLY="味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?";
-  const COUNT="の(?:数|人数|ごと)";
-  // 威力句が「両隣/前方/後方の味方に…を付与」の内側にあるときは他者付与。
-  if(/(?:両隣|前方|後方)の味方に[^。]{0,24}(?:付与|与える)/.test(shared))return {applies:false,unresolved:false};
-  // 「（修飾）味方に…を付与」は受益者が特定できないので未確定としてEV対象外。
-  const specificGrant=new RegExp("(?:ランダムな|同じ速度の|最も[^、。]{0,20}?|優先して|優先的に)?"+ALLY+"に[^。]{0,40}(?:付与|与える)").test(shared);
-  if(specificGrant&&!/味方(?:全体|全員)|全ての味方|すべての味方|自分(?:と|及び|、)[^、。]{0,24}味方/.test(shared))return {applies:true,unresolved:true};
-  if(/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?|を含まない|を含まず|を含めない)[^、。\n]{0,24}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?(?:に|へ|の(?!数|人数|ごと))/.test(active)||/他の味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?(?:に|へ)/.test(active)||/自分が付与した[^、。\n]{0,40}味方/.test(shared))return {applies:false,unresolved:false};
-  const team=active.match(/(?:^|[、。\n])(ウサギチーム|トナカイチーム|サイチーム|第四群司令官)[：:]$/);
-  if(team)return {applies:!!persona?.team&&persona.team===team[1],unresolved:false};
-  if(/(?:味方全体|味方全員|全ての味方|すべての味方)[^、。\n]{0,16}(?:の|が)使用/.test(shared))return {applies:true,unresolved:false};
-  if(/味方が(?:使用する|使う|使用している)スキルの$/.test(active))return {applies:true,unresolved:false};
-  if(new RegExp("味方[^、。\n]{0,24}(?:の使用する|が使用する|が使う|の使用している|が使用している)スキル").test(shared))return {applies:true,unresolved:true};
-  if(/(?:味方全体|味方全員|全ての味方|すべての味方)[^、。\n]{0,20}の指令の印スキル/.test(active))return {applies:true,unresolved:false};
-  if(new RegExp("(?:ランダムな)?[^、。\n]{0,20}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?の指令の印スキル").test(active))return {applies:true,unresolved:true};
-  if(/(?:自分|自身|本人)(?:と|及び|、)[^、。\n]{0,24}(?:味方|キャラクター|フィクサー)/.test(active)||/(?:自分|自身|本人)を含む/.test(active))return {applies:true,unresolved:false};
-  const own=String(persona?.affiliation||"").replace(/所属/g,"");
-  const affRe=new RegExp("([A-ZＡ-Ｚ]社(?:第[一二三四五六七八九0-9０-９]+群)?|ラ・マンチャランド(?:第[一二三]区画)?|黒雲会|双鉤海賊団|[一-龥ぁ-んァ-ヶー]{1,20}?(?:協会|工房|社|組|支部|チーム|事務所|音楽隊|派))(?:所属)?の(?:血鬼の)?(?:味方|キャラクター|フィクサー)(全体|全員|複数名|一人|一名|二人|二名|三人|三名|四人|四名|五人|五名|[0-9０-９]+名|[0-9０-９]+人)?(?:に|へ|の)(?:優先して|優先的に|ランダムに)?$");
-  const affContext=active.slice(-80).replace(/最もHPが少ない|HPが最も少ない|最もHPの少ない/g,"");
-  const aff=affContext.match(affRe)||tail.match(new RegExp("^(?:を|が|は)?"+affRe.source));
-  if(aff){
-    const selection=active.slice(-80)+tail.slice(0,60);
-    const selected=(!!aff[2]&&!/^(?:全体|全員)$/.test(aff[2]))||/ランダム|最も|優先して|優先的に|選出|選択|抽選|数だけ|ごとに|につき/.test(selection);
-    if(selected)return {applies:true,unresolved:true};
-    return {applies:!!own&&(own===aff[1]||own.startsWith(aff[1])),unresolved:false};
-  }
-  if(/(?:自分と)?同じ所属の(?:味方|キャラクター|フィクサー)(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?(?:に|へ|の)/.test(active))return {applies:!!own,unresolved:false};
-  const grant=new RegExp("((?:(?:両隣|前方|後方|ランダムな|優先して|優先的に|最も[^、。\n]{0,20}?)の?)?"+ALLY+"に)[^、。\n]{0,24}$").exec(active);
-  if(grant&&/(?:付与|与える|獲得)/.test(tail)){
-    if(new RegExp(ALLY+"(?:全体|全員)?|全ての味方|すべての味方").test(active))return {applies:true,unresolved:false};
-    if(/(?:両隣|前方|後方)/.test(grant[1]))return {applies:false,unresolved:false};
-    return {applies:true,unresolved:true};
-  }
-  const beforeRecipient=new RegExp("(?:(?:ランダムな|最も[^、。\n]{0,20}?|優先して|優先的に)?"+ALLY+"|対象|敵|相手|前方|後方|両隣|キャラクター)(?:に|へ|の)$").test(active);
-  const afterRecipient=new RegExp("^(?:を|が|は)?(?:(?:ランダムな|最も[^、。\n]{0,20}?|優先して|優先的に)?"+ALLY+"|対象|敵|相手|前方|後方|両隣|キャラクター)(?:全体|全員|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?(?:に|へ)(?:付与|与える|得る|受ける|付く|獲得)?").test(tail);
-  if(beforeRecipient||afterRecipient){
-    const c=active+" "+tail;
-    if(/(?:対象|相手|敵|前方|後方|両隣)/.test(c))return {applies:false,unresolved:false};
-    if(/味方(?:全体|全員)|全ての味方|すべての味方/.test(c))return {applies:true,unresolved:false};
-    return {applies:true,unresolved:true};
-  }
-  return {applies:true,unresolved:false};
+  const result=deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
+  RULE_HITS[result.rule]=(RULE_HITS[result.rule]||0)+1;
+  return result;
 }
 
+const RULE_HITS={};
 // --- 独立な原文変体 -----------------------------------------------------
 // uniqueEffectText / scopeSlotText の入力は原典 JSON の desc。ここでは
 // 「数値→固有バフ名」「段階境界」「人格カード境界」「スロット行」だけを
@@ -187,7 +150,10 @@ function derive(x,persona,skill){
   return {afterResolution:deferred?false:AFTER.test(flat(before)),excludedRecipient:!rec.applies||quotedAllyGrant,recipientUnresolved:!!rec.unresolved};
 }
 
+const ruleHash=createHash("sha256").update(readFileSync("tools/frozen-rules.mjs")).digest("hex").slice(0,12);
+const holdout=x=>createHash("sha256").update(String(x.p)+"|"+String(x.s)+"|"+String(x.src)).digest().readUInt8(0)%5===0;
 let checked=0,matched=0;const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
+const split={dev:{checked:0,mismatch:0},holdout:{checked:0,mismatch:0}};
 for(const r of A.records){
   for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
     if(!x.conditional)continue;
@@ -195,11 +161,13 @@ for(const r of A.records){
     const d=derive(x,r.persona,r.skill);
     if(!d){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context});continue;}
     matched++;
+    const bucket=holdout({p:r.persona.name,s:r.skill.name,src:x.source})?split.holdout:split.dev;
+    bucket.checked++;
     for(const k of ["afterResolution","excludedRecipient","recipientUnresolved"]){
-      if(d[k]!==!!x[k])bad[k].push({p:r.persona.name,s:r.skill.name,src:x.source,stored:!!x[k],derived:d[k],ctx:String(x.context).slice(0,120)});
+      if(d[k]!==!!x[k]){bad[k].push({p:r.persona.name,s:r.skill.name,src:x.source,stored:!!x[k],derived:d[k],ctx:String(x.context).slice(0,120)});bucket.mismatch++;}
     }
   }
 }
-const out={checked,matched,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,samples:bad};
+const out={checked,matched,ruleHash,ruleHits:RULE_HITS,split,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,samples:bad};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,matched,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length}));
+console.log(JSON.stringify({checked,matched,ruleHash,split,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,ruleHits:RULE_HITS}));
