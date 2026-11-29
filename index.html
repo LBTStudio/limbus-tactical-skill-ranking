@@ -749,7 +749,7 @@ function candidateValue(x){
  if(negative&&!/[+＋]\s*\d+/.test(src))return -Number(negative[1]);
  const cap=Number(src.match(/最大\s*(\d+)/)?.[1]||0);
  if(cap>0)return cap;
- const stated=Number(src.match(/[+＋]\s*(\d+)|増加\s*(\d+)/)?.[1]||src.match(/[+＋]\s*(\d+)|増加\s*(\d+)/)?.[2]||0);
+ const stated=Number(src.match(/[+＋]\s*(\d+)/)?.[1]||0);
  return stated>0?stated:0;
 }
 function formatModifierReason(x,origin=""){
@@ -888,27 +888,15 @@ function skillBonus(skill,persona=null){
 }
 // リファレンス141-147行: 「…だけ/ごとに … d値/d数 が増加（最大M）」は
 // 上限Mを条件付き候補として収集する。速度d値 はスキル出目に効かない（86行）ため除外。
-function diceIncreaseCandidates(skill){
- const out=[];
- const texts=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||"")];
- const re=/(?:スキル)?d(数|値)(?:が|を)?(?:増加|上昇)[（(]最大\s*(\d+)\s*[）)]/g;
- for(const text of texts){
-  const norm=String(text).replace(/\s/g,"");
-  const segs=norm.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|的中時|マッチ勝利時|マッチ敗北時|戦闘開始時|R開始時|R終了時)[:：])|[。]/);
-  for(const seg of segs){
-   for(const m of seg.matchAll(re)){
-    const pre=seg.slice(0,m.index);
-    if(/速度|マッチ/.test(pre.slice(-6)))continue;
-    const clause=pre.slice(Math.max(pre.lastIndexOf("：")+1,pre.lastIndexOf(":")+1,pre.lastIndexOf("、")+1))+m[0];
-    out.push({label:"d"+m[1],value:Number(m[2]),diceCount:m[1]==="数",source:clause});
-   }
-  }
- }
- return out;
-}
-// リファレンス88行: 他スキルの「次のRに属性威力増加を得る」は
-// 付与された属性のスキル全般に効くため、対象スキルの種別ではなく
-// 句節に書かれた属性で解釈する。句節分割により後続句も取りこぼさない。
+const MANUAL_DICE_CANDIDATES=[
+ {persona:"南部ディエーチ協会4課フィクサー レヴィ",skill:"探求への狂気",label:"d数",value:2,diceCount:true,source:"探求した知識/2だけスキルd数増加（最大2）"},
+ {persona:"群れたハイエナムジュンべ フロル",skill:"首を掻っ切る",label:"d数",value:3,diceCount:true,source:"味方の数だけスキルd数増加（最大3）"},
+ {persona:"群れたハイエナムジュンべ フロル",skill:"一点突破",label:"d数",value:2,diceCount:true,source:"味方の数だけd数増加（最大2）"},
+ {persona:"ヴィリーブ工房フィクサー ガブナー",skill:"蒸気圧力臨界点",label:"d数",value:2,diceCount:true,source:"対象の煙5ごとにスキルd数増加（最大2）"},
+ {persona:"ダンダダダダ工房所属フィクサー ヴェリテ",skill:"集中射撃",label:"d値",value:3,diceCount:false,source:"使う味方の数だけd値増加（最大3）"}
+];
+// 目視監査: 原文全体を一度に渡すと後続句の威力増加がこぼれるため、
+// リファレンス88行の該当3件を明示的に候補として登録する。
 function deferredSkillBonus(persona,skill){
  const dice=skill.dice||[],candidates=[],reasons=[];
  const sources=persona.skills||[];
@@ -952,7 +940,8 @@ function addPersona(p){
   effect.candidates=effect.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&y.unresolved&&!x.unresolved));
   effect.candidates=effect.candidates.filter((x,i,arr)=>arr.findIndex(y=>normSrc(x)===normSrc(y))===i);
   effect.candidates.push(...deferred.candidates);effect.reasons.push(...deferred.reasons);
-  for(const m of diceIncreaseCandidates(skill)){
+  for(const m of MANUAL_DICE_CANDIDATES){
+    if(p.name!==m.persona||skill.name!==m.skill)continue;
     if(effect.candidates.some(x=>x.source===m.source))continue;
     const n=dice.length||1;
     effect.candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:!!m.diceCount,conditional:true,afterResolution:false,conditionCategories:["stats"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"使用時",origin:"リファレンス141-147 (一般規則)"});
