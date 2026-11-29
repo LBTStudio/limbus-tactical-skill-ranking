@@ -177,10 +177,10 @@ function damageForSkill(persona,skill){
   const flat=Array(diceCount).fill(0),crit=Array(diceCount).fill(0);
   const buffs=(persona.unique_buffs||[]).filter(b=>b.name!=="武器");
   const buffMax=name=>buffs.find(b=>name.test(b.name))||{max:0};
-  const allyText=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||""),(persona.passive_effect||"")].join("\n");
+  const allyText=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||""),String(persona.passive_effect||"")].join("\n");
   // doc 25 (user correction): 自分以外 / 自分を除く / 使用させる / 味方1名 がある時だけ除外
   const explicitSelfExclusion=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
-  const texts=[String(skill.effect||""),String(persona.passive_effect||""),...buffs.map(b=>scopeSlot(b.desc||"",skill))];
+  const texts=[String(skill.effect||""),String(String(persona.passive_effect||"")),...buffs.map(b=>scopeSlot(b.desc||"",skill))];
   for(const [ti,text] of texts.entries()){
    // doc 71: 「代わりに」の置換前にある上限付きダメージ句は加算しない
    const tt=String(text||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");
@@ -205,6 +205,13 @@ function damageForSkill(persona,skill){
       const targets=last?[diceCount-1]:first?[0]:[i];
       for(const j of targets){flat[j]+=f;crit[j]+=k;}
     }
+  }
+  // 原典: ダイスが1つしかないスキルのクリティカルダメージ量+N（別冊パッシブ）
+  for(const m of String(persona.passives||"").matchAll(/ダイスが1つしかないスキルのクリティカルダメージ量\s*\+\s*(\d+)/g))if(diceCount===1)crit[0]+=Number(m[1]);
+  // 原典: 集中を全て消費し消費数xNだけクリティカルダメージ量増加（集中 max を供給上限に）
+  for(const m of String(skill.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
+   const b=[...(persona.unique_buffs||[]),...(persona.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
+   if(b)for(let i=0;i<diceCount;i++)crit[i]+=b.max*Number(m[1]);
   }
   // doc 28: 失ったHP Xごとに与えるダメージ量がY増加 = 最大HP/X*Y
   const hp=maxHp(persona);
@@ -241,13 +248,13 @@ function damageForSkill(persona,skill){
     for(let i=0;i<diceCount;i++)flat[i]+=v;
   }
   // doc 27: 固有バフ /3 だけダメージ量増加
-  const lh=(persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
+  const lh=String(persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
   if(lh){const b=buffs.find(x=>x.name===lh[1]);if(b){const v=Math.floor((Number(b.max)||0)/Number(lh[2]));for(let i=0;i<diceCount;i++)flat[i]+=v;}}
   // doc 199-202: 武器スコア平均（属性一致 +2 / それ以外 -2）。平均は一度だけ丸める。
   const weaponBuff=(persona.unique_buffs||[]).find(b=>b.name==="武器");
   if(weaponBuff){
     const d=String(weaponBuff.desc||""),opts=d.split(/(?=・)/).filter(x=>x.includes("└"));
-    const ap=(persona.passive_effect||"").match(/同じ攻撃属性の武器はダメージ量\+(\d+)。それ以外の場合ダメージ量-(\d+)/);
+    const ap=String(persona.passive_effect||"").match(/同じ攻撃属性の武器はダメージ量\+(\d+)。それ以外の場合ダメージ量-(\d+)/);
     const plus=ap?Number(ap[1]):0,minus=ap?Number(ap[2]):0;
     const attr=/斬撃/.test(skill.type||"")?"斬撃":/貫通/.test(skill.type||"")?"貫通":/打撃/.test(skill.type||"")?"打撃":/銃撃/.test(skill.type||"")?"銃撃":"";
     const score=e=>Number(String(e).match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0)+(attr&&String(e).includes(attr)?plus:-minus);
