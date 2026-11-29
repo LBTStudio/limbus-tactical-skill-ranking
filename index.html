@@ -523,7 +523,7 @@ function modifierRecipient(before,after,persona){
  if(/(?:味方全体|味方全員|全ての味方|すべての味方)[^、。\n]{0,16}(?:の|が)使用(?:している)?スキル/.test(sharedSkillContext))return {scope:"self",applies:true};
  if(/味方[^、。\n]{0,24}(?:の使用する|が使用する|が使う|の使用している|が使用している)スキル/.test(sharedSkillContext))return {scope:"allySelection",applies:true,unresolved:true};
  if(/(?:味方全体|味方全員|全ての味方|すべての味方)[^、。\n]{0,20}の指令の印スキル/.test(activeSource))return {scope:"self",applies:true};
- if(/(?:ランダムな)?[^、。\n]{0,20}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?の指令の印スキル/.test(activeSource))return {scope:"allySelection",applies:true,unresolved:true};
+ if(/(?:ランダムな)?[^、。]{0,20}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?の指令\s*の印スキル/.test(activeSource))return {scope:"allySelection",applies:true,unresolved:true};
  const sameAffCondition=activeSource.match(/自分と同じ所属の(?:キャラクター|味方|フィクサー)[^、。]{0,24}(?:が|は)[^、。]{0,20}(?:スキル|攻撃)[^、。]{0,12}(?:使う|使用する)/);
  if(sameAffCondition&&!/\n[ \t　]*(?:戦闘開始時|R開始時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|相殺時|クリティカル)/.test(activeSource.slice(sameAffCondition.index+sameAffCondition[0].length)))return {scope:"selfOrUnspecified",applies:true};
  if(/(?:自分と)?同じ所属の(?:味方|キャラクター|フィクサー)(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?(?:に|へ|の)/.test(activeSource))return {scope:"affiliation",affiliation:ownAffiliation||"同じ所属",applies:!!ownAffiliation};
@@ -637,7 +637,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
    const previousLineStart=previousLineEnd>clauseStart?src.lastIndexOf("\n",previousLineEnd-1)+1:clauseStart;
    const previousLine=src.slice(previousLineStart,previousLineEnd);
    const completedPowerLine=/(?:スキル|マッチ|ダイス)?威力(?:増加|上昇)?[+-]\d+(?:[（(]最大\d+[）)])?$/.test(previousLine);
-   const lineAfterResolution=/^(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(lineStart,start));
+   const lineAfterResolution=/^(?:マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(lineStart,start));
    const localStart=completedPowerLine?lineStart:Math.max(clauseStart,start-80);
    const before=src.slice(localStart,start);
    const perUnitContext=lineAfterResolution?src.slice(lineStart,start):before;
@@ -696,7 +696,7 @@ const grantExcluded=/^[、。]?を付与/.test(after)&&(/(?:自分を除く|自�
    }
    const event=/戦闘開始時|R開始時|次のRに|使用前|使用時|攻撃前|攻撃後|攻撃時|的中時|マッチ敗北時|マッチ勝利時|マッチ開始時|マッチ進行時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|被攻撃時|被攻撃前|守備成功時|回避成功時/.test(context);
    // Outcome/post-resolution triggers cannot change the skill power that already produced this attack.
-   const afterResolution=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(clauseStart,start))||/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(before);
+   const afterResolution=/(?:マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(lineStart,start));
    const targetConditions=targetConditionDetails(context);
    const previousClauseStart=Math.max(src.lastIndexOf("。",clauseStart-2)+1,src.lastIndexOf("\n",clauseStart-2)+1);
    const previousClause=src.slice(previousClauseStart,clauseStart);

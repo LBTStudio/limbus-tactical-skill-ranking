@@ -86,6 +86,15 @@ const allCandidates=[];
 for(const r of vmctx.api.records)for(const f of ["passCandidates","effectCandidates"])for(const x of (r[f]||[]))allCandidates.push({p:r.persona.name,s:r.skill.name,x});
 const flat=s=>String(s||"").replace(/\s/g,"");
 const classified=clauses.map(()=>false);
+const perClause=clauses.map((q)=>{
+  const assigned=CLASSES.filter(c=>c.re.test(q.text)).map(c=>({
+    id:c.id,cite:c.cite,derivedOnly:!!c.derivedOnly,
+    rationale:c.rationale||null,
+    evidence:q.text.slice(0,120)
+  }));
+  return {owner:q.owner,text:q.text.slice(0,160),assigned};
+});
+const clausesWithoutEvidence=perClause.filter(r=>!r.assigned.length||r.assigned.some(a=>!a.cite)).length;
 const report=[];const violations=[];
 for(const c of CLASSES){
  const hits=clauses.filter(q=>c.re.test(q.text));
@@ -112,7 +121,8 @@ for(const c of CLASSES){
 const unclassified=clauses.filter((q,i)=>!classified[i]);
 const classesWithoutQuote=report.filter(r=>r.quotes.length===0&&!r.derivedOnly).map(r=>r.id);
 const classesWithoutCite=report.filter(r=>!r.cite).map(r=>r.id);
-const out={clausesScanned:clauses.length,classes:report.length,unclassified:unclassified.length,unclassifiedSamples:unclassified.slice(0,5).map(q=>q.owner+": "+q.text.slice(0,60)),classesWithoutQuote,classesWithoutCite,violationClasses:violations.length,violations,report};
+writeFileSync("tmp/all-classes-clauses.json",JSON.stringify(perClause),"utf8");
+const out={clausesScanned:clauses.length,classes:report.length,unclassified:unclassified.length,clausesWithoutEvidence,unclassifiedSamples:unclassified.slice(0,5).map(q=>q.owner+": "+q.text.slice(0,60)),classesWithoutQuote,classesWithoutCite,violationClasses:violations.length,violations,report};
 writeFileSync("tmp/all-classes.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({clausesScanned:out.clausesScanned,classes:report.length,unclassified:out.unclassified,classesWithoutQuote,classesWithoutCite,violationClasses:out.violationClasses}));
-process.exit(violations.length||unclassified.length||classesWithoutQuote.length||classesWithoutCite.length?1:0);
+console.log(JSON.stringify({clausesScanned:out.clausesScanned,classes:report.length,unclassified:out.unclassified,clausesWithoutEvidence:out.clausesWithoutEvidence,classesWithoutQuote,classesWithoutCite,violationClasses:out.violationClasses}));
+process.exit(violations.length||unclassified.length||clausesWithoutEvidence||classesWithoutQuote.length||classesWithoutCite.length?1:0);

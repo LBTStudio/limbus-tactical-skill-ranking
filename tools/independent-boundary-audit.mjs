@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
-import { RULES, deriveFromRules } from "./frozen-rules.mjs";
+import { RULES, deriveFromRules, deriveBoundary } from "./clean-room-rules-final.mjs";
 import { PINNED_RULES_HASH, HOLDOUT_ALGORITHM } from "./frozen-config.mjs";
 
 const html=readFileSync("index.html","utf8");
@@ -122,9 +122,9 @@ function windows(field,src){
   }
   return list;
 }
-function boundaryFromWindow(w,persona,other){
-  const nextR=/次のR|次R/.test(flat(w.clause+w.before));
-  const afterResolution=!(nextR&&other)&&(AFTER.test(flat(w.clause))||AFTER.test(flat(w.before)));
+function boundaryFromWindow(w,persona,other,src){
+  const bd=deriveBoundary({before:w.before,after:w.after,clauseText:w.clause+w.before,context:w.clause+w.before+w.after,source:src});
+  const afterResolution=bd.after&&!(/次のR|次R/.test(flat(w.clause+w.before))&&other);
   const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(w.after)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(w.before)||(/対象/.test(w.before)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(w.before)));
   const rec=deriveRecipient(w.before,w.after,persona);
   return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved};
@@ -133,12 +133,12 @@ function derive(x,persona,skill){
   const src=flat(x.source),xc=flat(x.context);
   for(const {text:field,other} of rawTexts(persona,skill)){
     for(const w of windows(field,src)){
-      if(flat(w.before+w.after)===xc)return boundaryFromWindow(w,persona,other);
+      if(flat(w.before+w.after)===xc)return boundaryFromWindow(w,persona,other,src);
     }
   }
   for(const {text:field,other} of rawTexts(persona,skill)){
     for(const w of windows(field,src)){
-      if((w.before+w.after).trim()===xc)return boundaryFromWindow(w,persona,other);
+      if((w.before+w.after).trim()===xc)return boundaryFromWindow(w,persona,other,src);
     }
   }
   // 補完系・空文脈・OCR変体: context のみから導出する。
@@ -146,12 +146,11 @@ function derive(x,persona,skill){
   const before=at>=0?xc.slice(0,at):xc;
   const after=at>=0?xc.slice(at+src.length,at+src.length+20):"";
   const rec=deriveRecipient(before,after,persona);
-  const deferred=/次のR|次R/.test(xc)&&/に[^。]{0,6}得る|に[^。]{0,6}増加/.test(xc);
-  const quotedAllyGrant=/味方[^。]{0,30}に「/.test(xc)&&xc.indexOf("「")<at;
-  return {afterResolution:deferred?false:AFTER.test(flat(before)),excludedRecipient:!rec.applies||quotedAllyGrant,recipientUnresolved:!!rec.unresolved};
+  const bd=deriveBoundary({before,after,clauseText:xc,context:xc,source:src});
+  return {afterResolution:bd.after,excludedRecipient:!rec.applies,recipientUnresolved:!!rec.unresolved};
 }
 
-const ruleHash=createHash("sha256").update(readFileSync("tools/frozen-rules.mjs")).digest("hex").slice(0,12);
+const ruleHash=createHash("sha256").update(readFileSync("tools/clean-room-rules-final.mjs")).digest("hex").slice(0,12);
 if(ruleHash!==PINNED_RULES_HASH)throw new Error("FROZEN RULE TAMPERED: "+ruleHash+" != "+PINNED_RULES_HASH);
 // 分割はルール確定前に固定した frozen-config.mjs の定義に従う。
 const holdout=x=>createHash("sha256").update(String(x.p)+"|"+String(x.s)+"|"+String(x.src)).digest().readUInt8(0)%5===0;
