@@ -2,12 +2,12 @@
 // Sources for every rule: docs/tactical-ranking-terminology-reference.md (line numbers in comments)
 // and the raw JSON in <script id="persona-data"> / <script id="appendix-data">.
 // Tool output is loaded only AFTER all rules below are fixed, solely for the final differential.
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const data=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const appendix=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const sandbox = loadApp({ defs: APP_DEFS });
+const { dataText } = sandbox;
+const data=JSON.parse(dataText("persona-data"));
+const appendix=JSON.parse(dataText("appendix-data"));
 // doc 153-160: collect passive / buff / skill / die texts.
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...appendix];
 const byName=new Map();for(const p of PERSONAS)if(p.name)byName.set(p.name,p);
@@ -308,15 +308,8 @@ for(const p of PERSONAS)for(const sk of (p.skills||[]))records.push({p,sk});
 // ---------------------------------------------------------------------------
 // Final differential: tool output is loaded here only, after all rules are fixed.
 // ---------------------------------------------------------------------------
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const defs={sort:{type:"select-one",value:"selected"},critRate:{type:"number",value:"0"},targetCount:{type:"number",value:"1"},includePassive:{type:"checkbox",checked:false},includeEffect:{type:"checkbox",checked:false},includeExtra:{type:"checkbox",checked:true},includeConditional:{type:"checkbox",checked:false}};
-const els=new Map();
-const el=id=>{
-  if(!els.has(id))els.set(id,{id,type:defs[id]?.type||"text",value:defs[id]?.value||"",checked:!!defs[id]?.checked,textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});
-  return els.get(id);
-};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)<\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);vm.runInContext(script+"\nglobalThis.api={records,flatDamage};",ctx);
+const { ctx, run } = sandbox;
+run("records,flatDamage");
 let total=0,mismatch=0;const bad=[];
 for(const tr of ctx.api.records){
   const rec={p:tr.persona,sk:tr.skill};

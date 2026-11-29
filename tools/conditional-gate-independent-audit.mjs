@@ -7,12 +7,13 @@
 // Independent gate audit: derives enable/disable from raw JSON condition clauses
 // (doc 37/38/69/188-193) and compares against the tool's applied candidates.
 // Tool candidates are used only as the subject of the differential.
-import { readFileSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
+import { writeFileSync } from "node:fs";
+import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const data=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const app=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const sandbox = loadApp({ checkedIds: FILTER_IDS });
+const { dataText } = sandbox;
+const data=JSON.parse(dataText("persona-data"));
+const app=JSON.parse(dataText("appendix-data"));
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...app];
 
 function rawTexts(p){
@@ -77,12 +78,8 @@ function expectedGate(raw,x,persona){
   globalThis.__gr='ok';return true;
 }
 
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","condTrigger","condOther","condDeferred"].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);
-vm.runInContext(script+"\nglobalThis.api={records,conditionModifierEnabled,candidateValue};",ctx);
+const { ctx, run } = sandbox;
+run("records,conditionModifierEnabled,candidateValue");
 const people=new Map();for(const p of PERSONAS)if(p.name&&!people.has(p.name))people.set(p.name,p);
 
 let checked=0,mismatch=0;const bad=[];

@@ -2,15 +2,11 @@
 // 1) 「代わりに」は排他: 代替効果は条件成立時のみ（無条件EV加算しない）。
 // 2) 「味方の…」は自己包含: 明示的自我除外／特定味方付与だけが対象外。
 // 3) d値/d数は別枠: ダイス枠または条件付きで、基礎EVへ無条件加算しない。
-import { readFileSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
+import { writeFileSync } from "node:fs";
+import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional","condDeferred","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","condTrigger","condOther"].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);vm.runInContext(script+"\nglobalThis.api={records};",ctx);
+const { ctx, run } = loadApp({ checkedIds: FILTER_IDS });
+run("records");
 
 const OTHER_RECIPIENT=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を含まない|を含まず|を含めない)|他の味方|両隣の味方|前方の味方|後方の味方|ランダムな味方|同じ速度の味方|所属の味方|所属チームごとに|チーム：|最も[^、。]{0,12}味方|優先して[^、。]{0,12}味方|味方\d+名に|味方1名に|味方に[^。]{0,20}付与|味方の数/;
 const SELF_EXCLUDE=/^(?:.*?)(?:自分|自身|本人)(?:以外|を除く|を含まない)[^、。]{0,24}味方(?:に|へ)/;

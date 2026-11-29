@@ -5,16 +5,12 @@
 // ref 173: explicit consumption cap -> max/X.
 // ref 188-193: enabled iff conditional ON, source ON, target filter matches,
 //             and not afterResolution / excludedRecipient / recipientUnresolved.
-import { readFileSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
+import { writeFileSync } from "node:fs";
+import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:id==="sort"?"select-one":"checkbox",value:id==="sort"?"selected":"",checked:true,textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)<\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);
-vm.runInContext(script+"\nglobalThis.api={records,candidateValue,conditionModifierEnabled,deferredSkillBonus};",ctx);
+const sandbox = loadApp({ defaultChecked: true, defaultType: "checkbox", defs: { sort: { type: "select-one", value: "selected" } } });
+const { ctx, run } = sandbox;
+run("records,candidateValue,conditionModifierEnabled,deferredSkillBonus");
 
 // ref 91: match-power resource exclusion keywords
 const RESOURCE=/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/;

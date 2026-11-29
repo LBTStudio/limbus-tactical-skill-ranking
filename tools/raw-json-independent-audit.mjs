@@ -2,12 +2,13 @@
 // docs/tactical-ranking-terminology-reference.md. Tool records are loaded at
 // the very end, solely as the subject of the differential (never as input to
 // any rule above).
-import { readFileSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
+import { writeFileSync } from "node:fs";
+import { loadApp } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const data=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const appendix=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const sandbox = loadApp();
+const { dataText } = sandbox;
+const data=JSON.parse(dataText("persona-data"));
+const appendix=JSON.parse(dataText("appendix-data"));
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...appendix];
 
 // doc 103-110: d数 × (d値+1)/2, constants added/subtracted verbatim.
@@ -86,12 +87,8 @@ const weaponCheck=weaponPersona?weaponScores(weaponPersona,"斬撃"):null;
 // ---------------------------------------------------------------------------
 // Tool output is loaded only now, after all rules above are fixed.
 // ---------------------------------------------------------------------------
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:false,textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);
-vm.runInContext(script+"\nglobalThis.api={records};",ctx);
+const { ctx, run } = sandbox;
+run("records");
 
 const bad=[];
 let baseChecked=0,deferredChecked=0,diceChecked=0,skipNoRaw=0,skipUnparsedRoll=0;

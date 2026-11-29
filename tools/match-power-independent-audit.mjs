@@ -11,12 +11,13 @@
 // terminology reference does not specify these conventions, so this audit
 // cannot yet replace the tool-fitted oracle for match EV / gate verification.
 // It is kept as evidence of the attempted derivation, not wired into tests.
-import { readFileSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
+import { writeFileSync } from "node:fs";
+import { loadApp } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const data=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const appendix=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const sandbox = loadApp();
+const { dataText } = sandbox;
+const data=JSON.parse(dataText("persona-data"));
+const appendix=JSON.parse(dataText("appendix-data"));
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...appendix];
 
 // doc 91: マッチ威力のリソース除外は列挙語のみ（ Petrie の一般リソースでは除外しない）。
@@ -89,11 +90,8 @@ function derive(p,skill){
   return out;
 }
 
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:false,textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);vm.runInContext(script+"\nglobalThis.api={records};",ctx);
+const { ctx, run } = sandbox;
+run("records");
 
 const personasByName=new Map();for(const p of PERSONAS)if(p.name){const a=personasByName.get(p.name)||[];a.push(p);personasByName.set(p.name,a);}
 let checked=0,missing=0,extra=0,valueBad=0;const samples=[],all=[];

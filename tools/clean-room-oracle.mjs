@@ -1,9 +1,9 @@
 // Clean-room oracle v73. Rules derived ONLY from docs/tactical-ranking-terminology-reference.md
 // and the raw JSON in persona-data / appendix-data. Tool output is used solely for the final comparison.
-import { readFileSync } from "node:fs";
-const html=readFileSync("index.html","utf8");
-const db=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const app=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const sandbox = loadApp({ defs: APP_DEFS });
+const { dataText } = sandbox;
+const db=JSON.parse(dataText("persona-data"));
+const app=JSON.parse(dataText("appendix-data"));
 const PERSONAS=[...(db.normal_personas||[]),...(db.tokui_personas||[]),...app];
 const norm=t=>String(t||"").replace(/\s/g,"");
 const hpOf=p=>Number(p.hp||p.raw?.hp||0);
@@ -189,12 +189,9 @@ function oracleFlat(r){
   }
  return {flat,crit};
 }
-import vm from "node:vm";
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const defs={sort:{type:"select-one",value:"selected"},critRate:{type:"number",value:"0"},targetCount:{type:"number",value:"1"},includePassive:{type:"checkbox",checked:false},includeEffect:{type:"checkbox",checked:false},includeExtra:{type:"checkbox",checked:true},includeConditional:{type:"checkbox",checked:false}};
-const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{id,type:defs[id]?.type||"text",value:defs[id]?.value||"",checked:!!defs[id]?.checked,textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:sel=>el(sel.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const tctx={document};vm.createContext(tctx);vm.runInContext(script+"\nglobalThis.api={records,flatDamage};",tctx);
+import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
+const { ctx: tctx, run } = sandbox;
+run("records,flatDamage");
 const tRecords=tctx.api.records;
 let total=0,mismatch=0;const bad=[];
 for(let idx=0;idx<tRecords.length;idx++){

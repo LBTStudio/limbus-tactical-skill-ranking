@@ -1,17 +1,15 @@
 // 全要素クラスの網羅的列挙と原文突き合わせ。
 // 原典 JSON のすべての文字列を句節へ分割し、用語リファレンスの
 // 各条文に対応するクラスへ分類して件数・引用・工具側の扱いを報告する。
-import { readFileSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
+import { writeFileSync } from "node:fs";
+import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const raw=id=>html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1];
+const sandbox = loadApp({ checkedIds: FILTER_IDS });
+const { dataText } = sandbox;
+const raw=dataText;
 const persona=JSON.parse(raw("persona-data")),appendix=JSON.parse(raw("appendix-data"));
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional","condDeferred","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","condTrigger","condOther"].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:raw(id)}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const vmctx={document};vm.createContext(vmctx);vm.runInContext(script+"\nglobalThis.api={records};",vmctx);
+const { ctx: vmctx, run } = sandbox;
+run("records");
 
 // 原文テキストを再帰収集（ツールの生成函数是使わない）
 const NAMES=new Set();

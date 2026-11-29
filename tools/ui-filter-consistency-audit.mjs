@@ -1,18 +1,13 @@
 // UI/filter consistency audit across all records.
 // Toggles each condition filter and checks that the displayed selected EV
 // changes exactly by the sum of the candidates in that category.
-import { readFileSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
+import { writeFileSync } from "node:fs";
+import { loadApp } from "./app-sandbox.mjs";
 
-const html=readFileSync("index.html","utf8");
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
 const FILTERS={status:"condStatus",resource:"condResource",stats:"condStats",team:"condTeam",targetStatus:"condTargetStatus",targetStat:"condTargetStats",targetType:"condTargetType",targetAffiliation:"condTargetAffiliation",trigger:"condTrigger",other:"condOther",deferred:"condDeferred"};
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional",...Object.values(FILTERS)].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);
-vm.runInContext(script+"\nglobalThis.api={records,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled};",ctx);
-const A=ctx.api;
+const sandbox = loadApp({ checkedIds: ["includePassive","includeEffect","includeConditional",...Object.values(FILTERS)] });
+const { el, run } = sandbox;
+const A = run("records,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled");
 
 let checked=0,mismatch=0;const bad=[];
 for(const r of A.records){

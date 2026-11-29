@@ -1,0 +1,67 @@
+// 監査が index.html のアプリ本体を実行するための環境構築の唯一の権威。
+// 判定ロジックは持たない。各監査の独立性は期待値の導出側で担保する。
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+export const FILTER_IDS = [
+  "includePassive", "includeEffect", "includeConditional",
+  "condDeferred", "condStatus", "condResource", "condStats", "condTeam",
+  "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation",
+  "condTrigger", "condOther",
+];
+
+// クリーンルーム・オラクルが参照する要素定義。初期値は原文どおり。
+export const APP_DEFS = {
+  sort: { type: "select-one", value: "selected" },
+  critRate: { type: "number", value: "0" },
+  targetCount: { type: "number", value: "1" },
+  includePassive: { type: "checkbox", checked: false },
+  includeEffect: { type: "checkbox", checked: false },
+  includeExtra: { type: "checkbox", checked: true },
+  includeConditional: { type: "checkbox", checked: false },
+};
+
+export function loadApp(options = {}) {
+  const { defs = {}, checkedIds = [], defaultChecked = false, defaultType = "text" } = options;
+  const html = readFileSync("index.html", "utf8");
+  const script = html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
+  const dataText = id =>
+    html.match(new RegExp('<script id="' + id + '" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1];
+
+  const els = new Map();
+  const el = id => {
+    if (!els.has(id)) {
+      const d = defs[id] || {};
+      els.set(id, {
+        id,
+        type: d.type ?? defaultType,
+        value: d.value ?? "",
+        checked: d.checked ?? (defaultChecked || checkedIds.includes(id)),
+        textContent: "", innerHTML: "", hidden: false,
+        nextElementSibling: { textContent: "" },
+        classList: { toggle() {}, add() {}, remove() {} },
+        addEventListener() {}, setAttribute() {}, dataset: {},
+      });
+    }
+    return els.get(id);
+  };
+
+  const document = {
+    getElementById: id =>
+      (id === "persona-data" || id === "appendix-data")
+        ? { textContent: dataText(id) }
+        : el(id),
+    querySelector: sel => el(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} }),
+  };
+
+  const ctx = { document };
+  vm.createContext(ctx);
+  const run = apiExpr => {
+    vm.runInContext(script + "\nglobalThis.api={" + apiExpr + "};", ctx);
+    return ctx.api;
+  };
+
+  return { html, script, dataText, el, els, document, ctx, run };
+}

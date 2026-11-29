@@ -2,22 +2,18 @@
 // 受け手・原文変体・境界フラグはこのファイル内で原文テキストから導出し、
 // ツール側の modifierRecipient / uniqueEffectText / scopeSlotText /
 // coexistingMatchPower / supplementMatchPower は一切-call しない。
-// 受け手ルールは tools/frozen-rules.mjs（用語リファレンスの条文付き）に凍結。
+// 受け手ルールは tools/clean-room-rules-v3.mjs と tools/raw-adjudications.mjs に凍結。
 // 保存フラグは比較時にだけ読み、ルール調整のシグナルには使わない。
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import vm from "node:vm";
+import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
 import { RULES, deriveFromRules, deriveBoundary } from "./clean-room-rules-v3.mjs";
 import { deriveRaw, deriveRawBoundary } from "./raw-adjudications.mjs";
 import { PINNED_RULES_HASH, HOLDOUT_ALGORITHM } from "./frozen-config.mjs";
 
-const html=readFileSync("index.html","utf8");
-const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
-const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional","condDeferred","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","condTrigger","condOther"].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
-const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
-const ctx={document};vm.createContext(ctx);
-vm.runInContext(script+"\nglobalThis.api={records};",ctx);
+const sandbox = loadApp({ checkedIds: FILTER_IDS });
+const { ctx, run } = sandbox;
+run("records");
 const A=ctx.api;
 
 const norm=s=>String(s||"").replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(l=>l.replace(/[ \t　]+/g,"")).join("\n");
