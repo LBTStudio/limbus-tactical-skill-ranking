@@ -182,8 +182,7 @@ button:hover{background:#4A4030}
 const APPENDIX=JSON.parse(document.getElementById("appendix-data").textContent);
 const EMBEDDED_DB=JSON.parse(document.getElementById("persona-data").textContent);
 let records=[];
-let resultCache=null, resultCacheKey="", currentPage=1, viewMode="match";
-let customSortColumn="", customSortDirection="desc";
+const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",customSortColumn:"",customSortDirection:"desc",inputTimer:null};
 const PAGE_SIZE=100;
 const CANDIDATE_SOURCES=[["passCandidates","includePassive"],["effectCandidates","includeEffect"]];
 const CANDIDATE_FIELDS=CANDIDATE_SOURCES.map(([field])=>field);
@@ -1322,9 +1321,9 @@ function matchPowerPerDie(r,index){
  return total;
 }
 function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(r.manualMatchOffset||0)-matchPowerPerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
-let damageVersion=0;const damageCache=new WeakMap();
+const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
-function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
+function dieDisplayValue(r,index){return ui.viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
 function selectedValue(r){
  const p=$("includePassive").checked,e=$("includeEffect").checked;
  return r.base+(p?r.passive:0)+(e?r.effect:0)+conditionalBonus(r,"selected","both");
@@ -1351,8 +1350,8 @@ function sortValue(row,key,individual){
   case "effect":return individual?d.base+d.effect:row.base+row.effect;
   case "conditional":return individual?conditionalPerDie(row,row.rankDieIndex,"all"):conditionalBonus(row,"all");
   case "all":return individual?d.base+d.passive+d.effect+conditionalPerDie(row,row.rankDieIndex,"all"):row.all+conditionalBonus(row,"all");
-  case "die":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):Math.max(0,...row.dieRows.map((x,i)=>x.base+($("includePassive").checked?x.passive:0)+($("includeEffect").checked?x.effect:0)+conditionalPerDie(row,i)));
-  case "selected":if(typeof viewMode==="string"&&viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):selectedValue(row);
+  case "die":if(typeof ui.viewMode==="string"&&ui.viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):Math.max(0,...row.dieRows.map((x,i)=>x.base+($("includePassive").checked?x.passive:0)+($("includeEffect").checked?x.effect:0)+conditionalPerDie(row,i)));
+  case "selected":if(typeof ui.viewMode==="string"&&ui.viewMode==="damage")return individual?dieDamage(row,row.rankDieIndex):damageValue(row);return individual?d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(row,row.rankDieIndex):selectedValue(row);
   default:return 0;
  }
 }
@@ -1360,18 +1359,18 @@ function compareSortValues(a,b){return typeof a==="number"&&typeof b==="number"?
 function updateSortHeaders(){
  const defaultKey=({base:"base",passive:"passive",effect:"effect",both:"all",selected:"selected",single:"selected"})[$("sort").value]||"selected";
  document.querySelectorAll("thead th[data-sort]").forEach(th=>{
-  const key=th.dataset.sort, active=customSortColumn?key===customSortColumn:key===defaultKey;
-  const direction=customSortColumn?customSortDirection:"desc";
+  const key=th.dataset.sort, active=ui.customSortColumn?key===ui.customSortColumn:key===defaultKey;
+  const direction=ui.customSortColumn?ui.customSortDirection:"desc";
   th.setAttribute("aria-sort",active?(direction==="asc"?"ascending":"descending"):"none");
   const indicator=th.querySelector(".sort-indicator");if(indicator)indicator.textContent=active?(direction==="asc"?"▲":"▼"):"";
   const btn=th.querySelector("button");if(btn)btn.setAttribute("aria-label",`${btn.textContent.replace(/[▲▼]/g,"").trim()}で並べ替え${active?"。再クリックで順序反転":""}`);
  });
 }
 function filterKey(){
- return ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].map(id=>$(id).type==="checkbox"?$(id).checked:$(id).value).join("|")+"|column:"+customSortColumn+"|direction:"+customSortDirection+"|view:"+(typeof viewMode==="string"?viewMode:"match")+"|crit:"+$("critRate")?.value+"|targets:"+$("targetCount")?.value;
+ return ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].map(id=>$(id).type==="checkbox"?$(id).checked:$(id).value).join("|")+"|column:"+ui.customSortColumn+"|direction:"+ui.customSortDirection+"|view:"+(typeof ui.viewMode==="string"?ui.viewMode:"match")+"|crit:"+$("critRate")?.value+"|targets:"+$("targetCount")?.value;
 }
 function filteredRecords(){
- const key=filterKey();if(resultCache&&resultCacheKey===key)return resultCache;
+ const key=filterKey();if(ui.resultCache&&ui.resultCacheKey===key)return ui.resultCache;
  const q=$("q").value.trim().toLowerCase(),src=$("source").value,kind=$("kind").value,slot=$("slot").value,derived=$("derived").value,typ=$("type").value,sin=$("sin").value;
  let rows=records.filter(r=>{const p=r.persona,s=r.skill;if(q&&!r.searchText.includes(q))return false;if(src&&p.source!==src)return false;if(kind&&p.kind!==kind)return false;if(slot==="unknown"&&s.slot!==null)return false;if(slot!==""&&slot!=="unknown"&&String(s.slot)!==slot)return false;if(!derivedSkillMatches(s,derived))return false;if(!$("includeExtra").checked&&s.slot!==null&&s.slot>4)return false;const t=String(s.type||""),category=/反撃/.test(t)?"counter":/(?:防御|回避)/.test(t)?"defense":"normal";if(typ&&typ!==category)return false;if(category==="counter"&&$("excludeCounter").checked)return false;if(category==="defense"&&$("excludeDefense").checked)return false;if(category==="normal"&&$("excludeNormal").checked)return false;if(sin&&s.sin!==sin)return false;return true;});
  const sortFn=activeSort(),individual=$("sort").value==="single";
@@ -1380,9 +1379,9 @@ function filteredRecords(){
  const defaultValue=r=>individual?r.rankDie.base+($("includePassive").checked?r.rankDie.passive:0)+($("includeEffect").checked?r.rankDie.effect:0)+conditionalPerDie(r,r.rankDieIndex):sortFn(r);
  const defaultRows=rows.slice().sort((a,b)=>defaultValue(b)-defaultValue(a)||a._sourceOrder-b._sourceOrder||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));
  const defaultRank=new Map(defaultRows.map((r,i)=>[r,i]));defaultRows.forEach(r=>r._defaultRank=defaultRank.get(r));
- if(customSortColumn){const sign=customSortDirection==="asc"?1:-1;rows.sort((a,b)=>sign*compareSortValues(sortValue(a,customSortColumn,individual),sortValue(b,customSortColumn,individual))||a._defaultRank-b._defaultRank||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));}
+ if(ui.customSortColumn){const sign=ui.customSortDirection==="asc"?1:-1;rows.sort((a,b)=>sign*compareSortValues(sortValue(a,ui.customSortColumn,individual),sortValue(b,ui.customSortColumn,individual))||a._defaultRank-b._defaultRank||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));}
  else rows=defaultRows;
- resultCache=rows;resultCacheKey=key;return rows;
+ ui.resultCache=rows;ui.resultCacheKey=key;return rows;
 }
 
 function dieMetric(r,index){
@@ -1393,10 +1392,10 @@ function render(){
  let rows=filteredRecords();
  const individualMode=$("sort").value==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
- const pageCount=Math.max(1,Math.ceil(n/PAGE_SIZE));currentPage=Math.min(currentPage,pageCount);const pageRows=rows.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
- $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const cand=rows.reduce((a,r)=>a+conditionalBonus(r,"all"),0),applied=rows.reduce((a,r)=>a+conditionalBonus(r,"selected"),0),same=Math.abs(cand-applied)<0.05;el.textContent=same?"条件補正 "+cand.toFixed(1):"候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+cand.toFixed(1)+" 適用中":"対象条件 候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
+ const pageCount=Math.max(1,Math.ceil(n/PAGE_SIZE));ui.currentPage=Math.min(ui.currentPage,pageCount);const pageRows=rows.slice((ui.currentPage-1)*PAGE_SIZE,ui.currentPage*PAGE_SIZE);
+ $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const cand=rows.reduce((a,r)=>a+conditionalBonus(r,"all"),0),applied=rows.reduce((a,r)=>a+conditionalBonus(r,"selected"),0),same=Math.abs(cand-applied)<0.05;el.textContent=same?"条件補正 "+cand.toFixed(1):"候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+cand.toFixed(1)+" 適用中":"対象条件 候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
   $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
- const valueForRow=r=>viewMode==="damage"?individualMode?dieDamage(r,r.rankDieIndex)*targetCountValue():damageValue(r):individualMode?(r.rankDie.base+($("includePassive").checked?r.rankDie.passive:0)+($("includeEffect").checked?r.rankDie.effect:0)+conditionalPerDie(r,r.rankDieIndex)):selectedValue(r);
+ const valueForRow=r=>ui.viewMode==="damage"?individualMode?dieDamage(r,r.rankDieIndex)*targetCountValue():damageValue(r):individualMode?(r.rankDie.base+($("includePassive").checked?r.rankDie.passive:0)+($("includeEffect").checked?r.rankDie.effect:0)+conditionalPerDie(r,r.rankDieIndex)):selectedValue(r);
  $("mMean").textContent=n?(rows.reduce((a,r)=>a+valueForRow(r),0)/n).toFixed(2):"—";
  $("mMax").textContent=n?rows.reduce((max,r)=>Math.max(max,valueForRow(r)),Number.NEGATIVE_INFINITY).toFixed(2):"—";
  updateSortHeaders();
@@ -1411,44 +1410,43 @@ function render(){
   const derivedBadge=s.isDerived?'<span class="pill derived-pill">戦術'+esc(s.slot)+'-'+esc(s.derivedIndex??"?")+'</span>':s.isBaseForm?'<span class="pill derived-pill">戦術'+esc(s.slot)+'-1</span>':s.sameRankVariant?'<span class="pill derived-pill">同枠別'+esc(s.variantIndex)+'/'+esc(s.variantCount)+'</span>':"";
   const derivedNote=s.isDerived?'<span class="sub">基底：'+esc(String(s.derivedFrom||"未記録").replace("スキル","戦術"))+' / 条件：'+esc(s.derivedCondition||"未記録")+'</span>':s.isBaseForm?'<span class="sub">派生元の基底形態</span>':s.sameRankVariant?'<span class="sub">同一ランク内の別分岐</span>':"";
   const metric=individualMode?dieMetric(r,r.rankDieIndex):{base:r.base,passive:r.passive,effect:r.effect,conditional:conditionalBonus(r,"all"),candidate:conditionalBonus(r,"potential"),all:r.all+conditionalBonus(r,"all"),selected:selectedValue(r)};
-  return `<tr><td class="num">${(currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${esc(p.name)}</span><span class="sub">${esc(p.kind)} · ${esc(p.affiliation||"")}<br>${esc(source)}</span></td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td>${esc(s.name||s.rank||"名称不明")}${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${esc(detail)}</p></details>`:""}</td><td class="diceconf">${individualMode?`<span class="dierow"><strong>D${r.rankDieIndex+1} ${esc(r.rankDie.roll)}</strong></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><span>${esc(d.roll)}</span></span>`).join("")}</td><td class="diceev">${individualMode?`<span class="dierow"><b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${dieDisplayValue(r,j).toFixed(2)}</b></span>`).join("")}</td><td class="num base">${metric.base.toFixed(2)}</td><td class="num pass">${(metric.base+metric.passive).toFixed(2)}<span class="sub">+${metric.passive.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effect).toFixed(2)}<span class="sub">+${metric.effect.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected">${valueForRow(r).toFixed(2)}</td></tr>`;
+  return `<tr><td class="num">${(ui.currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${esc(p.name)}</span><span class="sub">${esc(p.kind)} · ${esc(p.affiliation||"")}<br>${esc(source)}</span></td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td>${esc(s.name||s.rank||"名称不明")}${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${ui.viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${esc(detail)}</p></details>`:""}</td><td class="diceconf">${individualMode?`<span class="dierow"><strong>D${r.rankDieIndex+1} ${esc(r.rankDie.roll)}</strong></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><span>${esc(d.roll)}</span></span>`).join("")}</td><td class="diceev">${individualMode?`<span class="dierow"><b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${dieDisplayValue(r,j).toFixed(2)}</b></span>`).join("")}</td><td class="num base">${metric.base.toFixed(2)}</td><td class="num pass">${(metric.base+metric.passive).toFixed(2)}<span class="sub">+${metric.passive.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effect).toFixed(2)}<span class="sub">+${metric.effect.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected">${valueForRow(r).toFixed(2)}</td></tr>`;
  }).join("");
- $("pageInfo").textContent=`${currentPage} / ${pageCount} ページ · 全${n}件（1ページ${PAGE_SIZE}件）`;$("prevPage").disabled=currentPage<=1;$("nextPage").disabled=currentPage>=pageCount;
+ $("pageInfo").textContent=`${ui.currentPage} / ${pageCount} ページ · 全${n}件（1ページ${PAGE_SIZE}件）`;$("prevPage").disabled=ui.currentPage<=1;$("nextPage").disabled=ui.currentPage>=pageCount;
 }
 function exportCsv(){
  const individualMode=$("sort").value==="single";
  const visible=filteredRecords();
  let expanded=individualMode?visible.map(r=>({r,d:r.rankDie,j:r.rankDieIndex})):visible.map(r=>({r,d:null,j:null}));
  const rows=[["順位","人格","区分","出典","戦術枠","派生識別","派生元枠","派生条件","スキル","対象ダイス","ダイス式","基礎EV","固有パッシブ加算","スキル効果加算","条件補正候補EV","条件補正加算EV","全補正EV","選択EV"]];
-  if(viewMode==="damage")rows[0].push("ダメージEV");
+  if(ui.viewMode==="damage")rows[0].push("ダメージEV");
  expanded.forEach((x,i)=>{
   const r=x.r,m=individualMode?dieMetric(r,x.j):{base:r.base,passive:r.passive,effect:r.effect,conditional:conditionalBonus(r,"all"),candidate:conditionalBonus(r,"potential"),all:r.all+conditionalBonus(r,"all"),selected:selectedValue(r)};
   rows.push([i+1,r.persona.name,r.persona.kind,r.persona.source,r.skill.slot,r.skill.isDerived?"戦術"+r.skill.slot+"-"+(r.skill.derivedIndex??"?"):r.skill.isBaseForm?"戦術"+r.skill.slot+"-1":r.skill.sameRankVariant?"同枠別"+r.skill.variantIndex+"/"+r.skill.variantCount:"通常",r.skill.derivedFrom||"",r.skill.derivedCondition||"",r.skill.name,individualMode?`D${x.j+1}`:"全ダイス",individualMode?x.d.roll:r.diceText,m.base.toFixed(2),m.passive.toFixed(2),m.effect.toFixed(2),m.candidate.toFixed(2),m.conditional.toFixed(2),m.all.toFixed(2),m.selected.toFixed(2)]);
-  if(viewMode==="damage")rows[rows.length-1].push((individualMode?dieDamage(r,x.j)*targetCountValue():damageValue(r)).toFixed(2));
+  if(ui.viewMode==="damage")rows[rows.length-1].push((individualMode?dieDamage(r,x.j)*targetCountValue():damageValue(r)).toFixed(2));
  });
  const csv="\ufeff"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-let inputTimer=null;
 ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].forEach(id=>$(id).addEventListener("input",()=>{
   if(id==="q"||id==="targetConditionFilter"||id==="resourceSupportPassiveNames"){
-   if(typeof clearTimeout==="function")clearTimeout(inputTimer);
-   inputTimer=setTimeout(()=>{currentPage=1;resultCache=null;render();},120);
+   if(typeof clearTimeout==="function")clearTimeout(ui.inputTimer);
+   ui.inputTimer=setTimeout(()=>{ui.currentPage=1;ui.resultCache=null;render();},120);
    return;
   }
-  currentPage=1;resultCache=null;if(id==="sort")customSortColumn="";render();
+  ui.currentPage=1;ui.resultCache=null;if(id==="sort")ui.customSortColumn="";render();
  }));
 document.querySelectorAll(".view-tab").forEach(btn=>btn.addEventListener("click",()=>{
- viewMode=btn.dataset.view||"match";
+ ui.viewMode=btn.dataset.view||"match";
  document.querySelectorAll(".view-tab").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false");});
- currentPage=1;resultCache=null;render();
+ ui.currentPage=1;ui.resultCache=null;render();
 }));
-document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>button.addEventListener("click",()=>{const key=button.closest("th").dataset.sort;if(customSortColumn===key)customSortDirection=customSortDirection==="desc"?"asc":"desc";else{customSortColumn=key;customSortDirection=key==="rank"?"asc":(["persona","tactic","skill","dice"].includes(key)?"asc":"desc");}currentPage=1;resultCache=null;render();}));
-$("prevPage").addEventListener("click",()=>{currentPage=Math.max(1,currentPage-1);render();});$("nextPage").addEventListener("click",()=>{currentPage++;render();});
+document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>button.addEventListener("click",()=>{const key=button.closest("th").dataset.sort;if(ui.customSortColumn===key)ui.customSortDirection=ui.customSortDirection==="desc"?"asc":"desc";else{ui.customSortColumn=key;ui.customSortDirection=key==="rank"?"asc":(["persona","tactic","skill","dice"].includes(key)?"asc":"desc");}ui.currentPage=1;ui.resultCache=null;render();}));
+$("prevPage").addEventListener("click",()=>{ui.currentPage=Math.max(1,ui.currentPage-1);render();});$("nextPage").addEventListener("click",()=>{ui.currentPage++;render();});
 $("export").addEventListener("click",exportCsv);
 addAppendix();
 {
- const n=loadDb(EMBEDDED_DB);resultCache=null;render();
+ const n=loadDb(EMBEDDED_DB);ui.resultCache=null;render();
  $("loadStatus").textContent="内蔵データを読み込みました。外部通信は行いません。";
  $("sourceStatus").textContent=`計${new Set(records.map(r=>r.persona.name)).size}人格 / ${records.length}スキル`;
 }

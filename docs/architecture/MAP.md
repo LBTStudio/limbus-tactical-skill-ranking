@@ -32,18 +32,15 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 ## 状態の所有権（index.html）
 | 状態 | 行 | 所有 | 変更箇所 |
 |------|----|------|----------|
-| `records` | 184 | ロード処理 | `addPersona`, `loadDb`, `addAppendix` |
-| `resultCache` / `resultCacheKey` | 185 | レンダリング | `render`, 入力ハンドラ |
-| `currentPage` | 185 | ページング | 入力ハンドラ, タブ, ソート |
-| `viewMode` | 185 | 表示切替 | タブハンドラ |
-| `customSortColumn` / `customSortDirection` | 186 | ソート | ヘッダハンドラ |
-| `inputTimer` | 1424 | 入力デバウンス | 入力ハンドラ |
-| `critCache` | 1153 | `critRateValue` | 内部のみ |
-| `flatCache` | 1156 | `flatDamage` | 内部のみ |
-| `damageCache` / `damageVersion` | 1317 | `damageValue` | 内部のみ |
+| `records` | 184 | ロード処理 | `addPersona`, `loadDb`, `addAppendix`。VM 監査の公開 API としてトップレベルに残す |
+| `ui` | 185 | UI 状態の単一所有者 | `resultCache` / `resultCacheKey` / `currentPage` / `viewMode` / `customSortColumn` / `customSortDirection` / `inputTimer` を保持。更新は `render` / `filteredRecords` / 入力ハンドラ / タブ / ソート / 初期化 |
+| `critCache` | 1160 | `critRateValue` | 内部のみ |
+| `flatCache` | 1163 | `flatDamage` | 内部のみ |
+| `damageCache` | 1324 | `damageValue` | 内部のみ（`damageVersion` は未使用のため削除済み） |
 
-キャッシュ3つは所有者が明確（関数内に閉じている）。`records` と UI 状態は
-トップレベルで共有され、全ハンドラから直接書き換わる。ここがラウンド2の対象。
+キャッシュ3つは所有者が明確（関数内に閉じている）。
+`records` は VM 監査の公開 API としてトップレベルに残り、UI 状態は `ui` へ集約済み。
+トップレベル可変束縛の新規追加は `architecture-guard.mjs` の `topLevelMutable` が検査する。
 
 ## 重複実装の一覧と処理
 | 重複 | 箇所数 | 処理 |

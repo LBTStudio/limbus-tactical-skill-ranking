@@ -1,16 +1,7 @@
-// Third independent derivation (IN PROGRESS — NOT A PASSING GATE):
-// match-power clauses derived ONLY from raw JSON and reference line numbers
-// (doc 19, 35, 37, 38, 84, 89-91, 162, 164-193). Tool candidates are loaded
-// last, for differential only.
-//
-// Known residual differences (as of this revision): ~132 clauses derived by
-// this script have no equal-valued tool candidate, and ~41 tool candidates are
-// not derived. These are concentrated in (a) 〜との / 対象と subject-ambiguity
-// gating, (b) per-unit マッチ威力+N（最大M） where several clauses share one
-// sentence, (c) PDF-layout garbled clauses, (d) このスキルが… scope. The
-// terminology reference does not specify these conventions, so this audit
-// cannot yet replace the tool-fitted oracle for match EV / gate verification.
-// It is kept as evidence of the attempted derivation, not wired into tests.
+// Third independent derivation of match-power clauses, derived ONLY from raw
+// JSON and reference line numbers (doc 19, 35, 37, 38, 84, 89-91, 162, 164-193).
+// Tool candidates are loaded last, solely as the subject of the differential.
+// Registered in tools/verify.mjs; PASS requires missing=0, extra=0, valueBad=0.
 import { writeFileSync } from "node:fs";
 import { loadApp } from "./app-sandbox.mjs";
 

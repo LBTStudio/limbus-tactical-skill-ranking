@@ -49,6 +49,27 @@ for (const f of tools) {
   HARNESS.forEach((h, i) => { if (h.test(s)) harnessLeaks.push(f + " :: pattern#" + i); });
 }
 
-const out = { orphans, missingGate, brokenRefs, harnessLeaks };
+// アプリ本体のトップレベル可変束縛は VM 監査の公開 API (`records`) だけを許す。
+// UI 状態は ui オブジェクトへ集約済み。新しい let/var の追加はここで検出する。
+const scriptMatch = readFileSync("index.html", "utf8")
+  .match(/<script>\s*("use strict";[\s\S]*?)<\/script>/);
+if (!scriptMatch) throw new Error('index.html: script with "use strict" not found');
+const appScript = scriptMatch[1];
+const ALLOWED_TOP_LEVEL_MUTABLE = ["records"];
+const topLevelMutable = [];
+let inTemplate = false;
+for (const line of appScript.split(/\r?\n/)) {
+  if (!inTemplate) {
+    const decl = /^(?:let|var)\s+(.+?);?$/.exec(line);
+    if (decl) {
+      for (const m of decl[1].matchAll(/(?:^|[,{[}\s])([A-Za-z_$][\w$]*)/g)) {
+        if (!ALLOWED_TOP_LEVEL_MUTABLE.includes(m[1])) topLevelMutable.push(m[1]);
+      }
+    }
+  }
+  if (((line.match(/`/g) || []).length % 2) !== 0) inTemplate = !inTemplate;
+}
+
+const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable };
 console.log(JSON.stringify(out));
 process.exit(Object.values(out).some(v => v.length) ? 1 : 0);
