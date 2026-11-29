@@ -313,10 +313,15 @@ function targetConditionDetails(context){
 
  return items.filter((item,index)=>items.findIndex(x=>x.kind===item.kind&&x.value===item.value)===index);
 }
+const escapeRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const CONDITION_RESOURCE_NAMES=["探求した知識","血に染まった手","自我の欠片","時間貸与","狂信","呼吸","充電","電圧","弾丸","釘","棺","煙","血餐","血闘","高揚","酔い","点穴","振動","火傷","出血","沈潜","破裂","麻痺","毒"];
+const SELF_SCALING_RESOURCE_NAMES=new Set(["呼吸","充電","電圧","狂信","弾丸","釘","煙","棺","振動","火傷","出血","沈潜","破裂","麻痺","毒","血餐","血に染まった手"]);
+const CONDITION_RESOURCE_RE=new RegExp("^(?:"+CONDITION_RESOURCE_NAMES.map(escapeRe).join("|")+")$");
+const SELF_SCALING_RESOURCE_RE=new RegExp("^(?:"+CONDITION_RESOURCE_NAMES.filter(n=>SELF_SCALING_RESOURCE_NAMES.has(n)).map(escapeRe).join("|")+")$");
 function resourceScalingDetails(context){
  const s=String(context||"");
  const re=/(?:(?:自分|自身|本人)の)?([一-龥ぁ-んァ-ヶーA-ZＡ-Ｚ]+?)\s*(\d+)\s*ごとに/g;
- const common=/^(?:呼吸|充電|電圧|狂信|弾丸|釘|煙|棺|振動|火傷|出血|沈潜|破裂|麻痺|毒|血餐|血に染まった手)$/;
+ const common=SELF_SCALING_RESOURCE_RE;
  for(const match of s.matchAll(re)){
   const before=s.slice(Math.max(0,match.index-18),match.index);
   const resource=match[1];
@@ -329,8 +334,8 @@ function resourceScalingDetails(context){
 }
 function resourceConditionDetails(context){
  const s=String(context||"");
- const names=["探求した知識","血に染まった手","自我の欠片","時間貸与","狂信","呼吸","充電","電圧","弾丸","釘","棺","煙","血餐","血闘","高揚","酔い","点穴","振動","火傷","出血","沈潜","破裂","麻痺","毒"];
- const pattern=names.sort((a,b)=>b.length-a.length).join("|");
+ const names=CONDITION_RESOURCE_NAMES.slice();
+ const pattern=names.sort((a,b)=>b.length-a.length).map(escapeRe).join("|");
  const numeric=new RegExp("(?:(自分|自身|本人|対象|敵|相手|味方)(?:の|に|が))?("+pattern+")(?:が)?\\s*(\\d+)\\s*(以上|超|より多い|より高い)","g");
  for(const match of s.matchAll(numeric)){
   const owner=match[1]||"",resource=match[2],number=Number(match[3]),operator=match[4];
@@ -339,7 +344,7 @@ function resourceConditionDetails(context){
   const target=/対象|敵|相手|味方/.test(owner)||/(?:対象|敵|相手|味方)(?:の|に)$/.test(before)||/^の(?:敵|対象|相手|味方)/.test(tailAfter);
   const self=/自分|自身|本人/.test(owner)||/(?:自分|自身|本人)(?:の|に)$/.test(before);
   if(target)return null;
-  if(self||/^(?:呼吸|充電|電圧|狂信|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴|振動|火傷|出血|沈潜|破裂|麻痺|毒|探求した知識|血に染まった手|自我の欠片|時間貸与)$/.test(resource))
+  if(self||CONDITION_RESOURCE_RE.test(resource))
    return {resource,minimum:number+(/以上/.test(operator)?0:1),self:true,operator:"minimum"};
  }
  const existence=new RegExp("(?:(自分|自身|本人|対象|敵|相手|味方)(?:の|に|が))?("+pattern+")(?:が)?(?:ある|存在する|保有している|持っている|状態(?:である|なら)?)");
@@ -350,7 +355,7 @@ function resourceConditionDetails(context){
   const target=/対象|敵|相手|味方/.test(owner)||/^の(?:敵|対象|相手|味方)/.test(tailAfter);
   const self=/自分|自身|本人/.test(owner);
   if(target)return null;
-  if(self||/^(?:呼吸|充電|電圧|狂信|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴|振動|火傷|出血|沈潜|破裂|麻痺|毒|探求した知識|血に染まった手|自我の欠片|時間貸与)$/.test(resource))
+  if(self||CONDITION_RESOURCE_RE.test(resource))
    return {resource,minimum:1,self:true,operator:"minimum"};
  }
  return null;
@@ -1148,10 +1153,11 @@ function targetConditionalStats(rows){
   }
   return {cand,applied};
 }
-function friendFoe(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.desc||""))].join(" ");return /敵味方識別不可/.test(all);}
+function sourceText(r,withBuffNames=false){return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||""))].join(" ");}
+function friendFoe(r){return /敵味方識別不可/.test(sourceText(r));}
 function aoeLabel(r){const t=String(r.skill?.effect||"").replace(/\n/g,"");const kind=/広域乱射/.test(t)?"広域乱射":/広域指定人数|広域：対象/.test(t)?"広域指定":/\[広域\]|広域に変化/.test(t)?"広域":r.skill?.aoe?"広域":"";const n=String(r.skill?.aoe||"").trim();return kind?(n&&!n.includes(kind)?kind+" "+n:kind):n;}
 const critCache=new Map();
-function critRateValue(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||""))].join(" ");const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
+function critRateValue(r){const all=sourceText(r,true);const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
 function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}

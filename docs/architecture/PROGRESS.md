@@ -18,8 +18,15 @@
 - [x] 独立レビュー（指摘2件を修正: 要素デフォルトの契約変更／ガード検出ギャップ）
 - [x] コミット（アーキテクチャ改善ラウンド1）
 
-## ラウンド2（候補）
-- index.html 内の EV 計算モジュール境界と状態所有権の整理（単一ファイル契約を維持したまま）
+## ラウンド2 — index.html 内の同一意味の集約
+- [x] `friendFoe` / `critRateValue` の原文連結を `sourceText()` へ集約
+- [x] リソース名の3重定義を `CONDITION_RESOURCE_NAMES` / `SELF_SCALING_RESOURCE_NAMES` と2つの正規表現へ集約
+- [x] `node tools/verify.mjs` 12/12 PASS
+- [x] 独立レビュー（ブロッカーなし／nit 1件: 正規表現メタ文字の未曾証明 → `escapeRe` を追加して3連結へ適用）
+- [x] コミット（アーキテクチャ改善ラウンド2）
+
+## ラウンド3（候補）
+- トップレベル UI 状態（`records` / `resultCache` / `currentPage` / `viewMode`）の所有権を明示化
 - 監査間の独立オラクル契約の明文化
 
 ## 意思決定

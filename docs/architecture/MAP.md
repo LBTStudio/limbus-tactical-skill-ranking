@@ -52,6 +52,8 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 | 埋め込みJSON抽出 | 8 | `dataText` へ集約 |
 | 過去世代ルール実装 | 3 | 削除（呼び出し元0） |
 | 条件フィルタID配列 | 4→2 | `FILTER_IDS` + アプリ定数 |
+| 原文連結（skill/dice/passive/buff） | 2 | `sourceText()` へ集約 |
+| リソース名リスト | 3 | `CONDITION_RESOURCE_NAMES` + 意味別の2集合 |
 | リソース除外キーワード | 複数 | **残す**: 独立オラクルが条文から再記述しており独立性の根拠 |
 
 ## 規範からの逸脱（許容）
