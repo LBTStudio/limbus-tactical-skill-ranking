@@ -12,19 +12,26 @@ oklab ベースのパレットを提供している。既存のセマンティ�
 |---|---|---|---|---|
 | `--gold` | `#C9A96E` | `#d5be00` | `yellowdark` | Status Buff |
 | `--gold2` | `#E6C98E` | `#ffef23` | `yellowlite` | Don Quixote。選択 EV・見出し |
-| `--green` | `#9EBB9A` | `#94f140` | `cyandark` | [On Hit]。加算 highlight |
+| `--green` | `#9EBB9A` | `#8b9c15` | `greenlite` | Sinclair。黄緑の加算 highlight |
 | `--red` | `#D58B83` | `#f7abaf` | `magentalite` | Faust。警告・未反映 |
-| `--purple` | `#B9A4DB` | `#26cfff` | `bluelite` | Hong Lu。派生スキル pill |
+| `--purple` | `#B9A4DB` | `#eccca3` | `tanlite` | Text Normal。派生スキル pill |
 | `--focus` | `#E6C98E` | `#ffef23` | `yellowlite` | フォーカスリング |
-| `--line` | `#303D49` | `#4e3076` | `magentadark` | 境界線 |
-| derived pill bg | `#30283D` | `#293b95` | `bluedark` | 派生バッジ背景 |
-| derived pill border | `#67557F` | `#26cfff` | `bluelite` | 派生バッジ枠 |
+| `--line` | `#303D49` | `#69350b` | `browndark` | Gregor。茶色の境界線 |
+| derived pill bg | `#30283D` | `#69350b` | `browndark` | 派生バッジ背景 |
+| derived pill border | `#67557F` | `#eccca3` | `tanlite` | 派生バッジ枠 |
 | button bg | `#3A3327` | `#69350b` | `browndark` | Gregor |
 | button border | `#8B744C` | `#a86f3c` | `tandark` | Text Special |
 | button hover | `#4A4030` | `#9f6a3a` | `brownlite` | Status Neutral |
 
-`--purple` は参照の `magentalite`（`--red` と同一）を避け、
-`bluelite` を採用した。警告と派生を視覚的に区別するため。
+## 暖色寄りの再構成
+
+初期割り当ては `bluelite` / `magentadark` を含み、寒色が残っていた。
+利用者から「全体が暖色になってほしい」との要望があり、寒色を参照リポジトリの
+暖色(Thread: `browndark` / `tanlite` / `greenlite`)へ置き換えた。
+`--red` は `magentalite`（赤みのあるピンク）を維持し、警告と派生を区別する。
+
+主役は `yellowlite`（選択 EV・見出し・フォーカス）で、
+ボーダーとボタンは `browndark`、加算値は黄緑 `greenlite`、派生は `tanlite`。
 
 ## コントラスト検証
 
@@ -34,10 +41,10 @@ oklab ベースのパレットを提供している。既存のセマンティ�
 |---|---:|---|
 | gold / bg | 9.85 | AA 以上 |
 | gold2 / bg | 15.51 | AA 以上 |
-| green / row | 11.94 | AA 以上 |
+| green / row | 5.50 | AA 以上 |
 | red / row | 9.13 | AA 以上 |
-| purple / derived bg | 5.32 | AA 以上 |
-| purple / bg | 10.08 | AA 以上 |
+| purple / derived bg | 6.49 | AA 以上 |
+| purple / bg | 12.09 | AA 以上 |
 | gold2 / thead | 12.22 | AA 以上 |
 | gold2 / selected | 11.71 | AA 以上 |
 | button text / button bg | 8.33 | AA 以上 |
