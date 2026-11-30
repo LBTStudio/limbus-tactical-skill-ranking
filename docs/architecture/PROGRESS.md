@@ -55,7 +55,7 @@
 
 ## ラウンド7 — 単一ファイル内のドメイン境界
 - [x] 23ドメイン関数を `domain` IIFE（`index.html:186-782`）へ移し、`Object.freeze` で公開
-- [x] 監査 API の7関数だけをトップレベル別名として維持（`index.html:783`）、内部呼び出し71箇所を `domain.X()` へ変更
+- [x] 監査 API の7関数だけをトップレベル別名として維持（`index.html:783`）、内部呼び出し76箇所（43行）を `domain.X()` へ変更
 - [x] `architecture-guard.mjs` に `boundaryIssues` / `unboundedFunctions` を追加し、9配列すべてを gate が要求
 - [x] `node tools/verify.mjs` 12/12 PASS
 - [ ] 独立レビュー + コミット

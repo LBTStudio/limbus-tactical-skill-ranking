@@ -5,7 +5,7 @@
 |----|------|------|
 | 配布 | `index.html` 単体（外部通信・ビルドなし） | ADR-0002 |
 | データ | 2つの `<script type="application/json">` 埋め込み | README |
-| アプリ | vanilla JS 1,275行、手続き的。`domain` IIFE のみ（ADR-0005） | index.html:180-1454 |
+| アプリ | vanilla JS 1,279行、手続き的。`domain` IIFE のみ（ADR-0005） | index.html:180-1459 |
 | 検証 | Node ESM 12本、 `node:vm` でアプリを実行 | tools/verify.mjs |
 | 依存 | npm 依存ゼロ | package.json |
 
@@ -35,7 +35,7 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 | `records` | 184 | ロード処理 | `addPersona`, `loadDb`, `addAppendix`。VM 監査の公開 API としてトップレベルに残す |
 | `ui` | 185 | UI 状態の単一所有者 | `resultCache` / `resultCacheKey` / `currentPage` / `viewMode` / `customSortColumn` / `customSortDirection` / `inputTimer` を保持。更新は `render` / `filteredRecords` / 入力ハンドラ / タブ / ソート / 初期化 |
 | `domain` | 186-782 | 23ドメイン関数の IIFE | `Object.freeze` で公開。内部呼び出しは `domain.X()`。監査 API の7名のみトップレベル別名（L783） |
-| `settings` | 252 | `readSettings()` | `values` / `checked` / `filters` / `conditions` の4マップ。DOM 読み取りは `readSettings()` 一箇所 |
+| `settings` | 850 | `readSettings()` | `values` / `checked` / `filters` / `conditions` の4マップ。DOM 読み取りは `readSettings()` 一箇所 |
 | `critCache` | 1330 | `domain.critRateValue` | 内部のみ |
 | `flatCache` | 1332 | `domain.flatDamage` | 内部のみ |
 | `damageCache` | 1368 | `domain.damageValue` | 内部のみ（`damageVersion` は未使用のため削除済み） |

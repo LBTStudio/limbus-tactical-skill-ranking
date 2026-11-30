@@ -114,12 +114,16 @@ const domainDomLeaks = [];
 for (const name of DOM_FREE_FUNCTIONS) {
   const i = appScript.indexOf("function " + name + "(");
   if (i < 0) { domainDomLeaks.push(name + "::missing"); continue; }
-  // 括弧カウントは文字列内の波括弧で誤るため、行境界で本体を切り出す（IIFE 内は1行インデント）。
+  // 関数宣言行のインデントが本体の基準。同じインデントの `}` が関数の終わり。
+  // 入れ子ブロックの `}` はより深いインデントなので打ち切られない。
   const scriptLines = appScript.split(/\r?\n/);
   const startLine = appScript.slice(0, i).split(/\r?\n/).length - 1;
+  const indent = /^[\t ]*/.exec(scriptLines[startLine])[0];
+  const endPattern = new RegExp("^" + indent + "\\}\\s*$");
   let endLine = startLine;
   if (!/\}$/.test(scriptLines[startLine].trim())) {
-    while (endLine < scriptLines.length && scriptLines[endLine].trim() !== "}") endLine++;
+    while (endLine + 1 < scriptLines.length && !endPattern.test(scriptLines[endLine + 1])) endLine++;
+    endLine++;
   }
   const body = scriptLines.slice(startLine, endLine + 1).join("\n");
   if (!body || DOM_ACCESS.test(body)) domainDomLeaks.push(name);
@@ -128,7 +132,7 @@ for (const name of DOM_FREE_FUNCTIONS) {
 // ドメイン境界: 23関数は domain IIFE 内にのみ宣言し、7つだけを公開 API として別名化する。
 // 新しいトップレベル関数は境界外へ増やせない（意図的な追加は allowlist を更新する）。
 const AUDIT_API = ["candidateValue","conditionModifierEnabled","deferredSkillBonus","flatDamage","dieMetric","conditionalPerDie","conditionalBonus"];
-const TOP_LEVEL_ALLOW = ["evRoll","slotOf","derivedIndexOf","normalizeSkillRecord","normalizeSkillSet","derivedSkillMatches","readSettings","targetConditionDetails","resourceScalingDetails","resourceConditionDetails","resourceStatusRecords","resourceMaximumFor","resourceExpiresAfterRound","resourcePersistenceKnown","modifierRecipient","conditionClasses","targetsForModifier","diceIncreaseSupply","formatModifierReason","manualAuditNotes","damageBreakdown","uniqueEffectText","coexistingMatchPower","supplementMatchPower","normalizeDbPersona","addPersona","loadDb","recoverAppendixEmbeddedPassives","affiliationFromName","teamFromName","addAppendix","aoeLabel","targetCountValue","roundDie","weaponScore","weaponExpectedDamage","weaponExpectedCrit","attributeExpectedBonus","scopeSlotText","dieDisplayValue","compareSortValues","updateSortHeaders","filterKey","filteredRecords","render","exportCsv"];
+const TOP_LEVEL_ALLOW = ["evRoll","slotOf","derivedIndexOf","normalizeSkillRecord","normalizeSkillSet","derivedSkillMatches","readSettings","targetConditionDetails","resourceScalingDetails","resourceConditionDetails","resourceStatusRecords","resourceMaximumFor","resourceExpiresAfterRound","resourcePersistenceKnown","modifierRecipient","conditionClasses","targetsForModifier","diceIncreaseSupply","formatModifierReason","manualAuditNotes","damageBreakdown","uniqueEffectText","coexistingMatchPower","supplementMatchPower","normalizeDbPersona","addPersona","loadDb","recoverAppendixEmbeddedPassives","affiliationFromName","teamFromName","addAppendix","aoeLabel","targetCountValue","roundDie","weaponScore","weaponExpectedDamage","weaponExpectedCrit","attributeExpectedBonus","scopeSlotText","dieDisplayValue","compareSortValues","updateSortHeaders","filterKey","filteredRecords","render","exportCsv","domain","$","esc","escapeRe"];
 const boundaryIssues = [];
 const bStart = appScript.indexOf("const domain=(()=>{");
 const bEnd = appScript.indexOf("\n})();", bStart);
@@ -148,8 +152,8 @@ else {
     boundaryIssues.push("alias-mismatch:" + aliases.join(","));
   }
 }
-const unboundedFunctions = [...appScript.matchAll(/^function ([A-Za-z_$][\w$]*)\(/gm)]
-  .map(m => m[1]).filter(n => !TOP_LEVEL_ALLOW.includes(n));
+const unboundedFunctions = [...appScript.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|^const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/gm)]
+  .map(m => m[1] || m[2]).filter(n => !TOP_LEVEL_ALLOW.includes(n));
 
 const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks, boundaryIssues, unboundedFunctions };
 console.log(JSON.stringify(out));
