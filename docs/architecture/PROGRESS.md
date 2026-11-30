@@ -69,6 +69,20 @@
 - [x] `node tools/verify.mjs` 12/12 PASS
 - [x] コミット（描画性能改善）
 
+## ラウンド9 — ソート/集計のEV再計算排除
+- [x] 既定ソートの比較関数が毎回 `defaultValue()`（= `selectedValue`）を呼んでいたのを Schwartzian 化
+- [x] `render()` の全行集計（平均・最高・条件補正）を1パスに融合
+- [x] 交互A/B: `filteredRecords(cold)` 4,459ms → 303ms（14.7x）、`render(warm)` 1,168ms → 602ms（1.94x）
+- [x] 並び順30パターン・描画6モード×9フィールドの完全一致を確認
+- [x] `architecture-guard.mjs` に `sortComparatorRecompute` を追加（旧コードで検出、現行で空）
+- [x] コミット・push
+
+## ラウンド10 — ダメージEVの威力EV混入を修正
+- [x] 「『X』に変更」分岐で分岐先ダメージEVの差分を `effectCandidates` に入れていたのを削除
+- [x] 全数比較: 選択EV/全補正EV 56行、ダメージEV 22行が変化（最大 67.00）
+- [x] `power-ev-purity-audit.mjs` を追加し `npm test` の13番目のゲートに（旧コード31件検出 → 修正後0件）
+- [x] `node tools/verify.mjs` 13/13 PASS
+
 ## 収束判定
 - 孤立モジュール0、参照切れ0、ハーネス重複0、過去世代ルール0、トップレベル可変束縛は `records` のみ（すべて自動検査で固定）。
 - 同一意味の実装は `app-sandbox` / `sourceText` / リソース名 / 補正候補契約 / `ui` へ集約済み。

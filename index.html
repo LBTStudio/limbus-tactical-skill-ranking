@@ -1253,7 +1253,9 @@ for(const r of records){
    r.conditionalSkill={name:m[1],damageEV:altDamage};
    r.effectReasons.push(`条件成立時に使用するスキル「${m[1]}」のダメージEV +${altDamage.toFixed(2)}（現在 ${domain.damageValue(r).toFixed(2)} → ${delta>=0?"+":""}${delta.toFixed(2)}）`);
    const diceCount=(r.skill.dice||[]).length||1;
-   r.effectCandidates.push({label:`条件成立時に使用するスキル「${m[1]}」のダメージEV ${altDamage.toFixed(2)}`,value:delta/diceCount,conditional:true,targets:Array.from({length:diceCount},(_,i)=>i),scope:"all",source:m[0],afterResolution:false,excludedRecipient:false,recipientUnresolved:false,unresolved:false});
+   // ダメージEVはマッチ威力EVとは別の指標。差分を effectCandidates に入れると
+   // 「1体あたりのダメージ増分」が威力EVへ加算され、マッチ期待値が二重計上になる。
+   // 分岐先スキルのダメージは conditionalSkill にのみ保持し、ダメージビュー側で表示する。
   }
  }
 }
