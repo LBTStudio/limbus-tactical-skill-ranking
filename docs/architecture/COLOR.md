@@ -10,28 +10,32 @@ oklab ベースのパレットを提供している。既存のセマンティ�
 
 | CSS 変数 | 旧値 | 新値 | 参照リポジトリの名前 | 備考 |
 |---|---|---|---|---|
-| `--gold` | `#C9A96E` | `#d5be00` | `yellowdark` | Status Buff |
-| `--gold2` | `#E6C98E` | `#ffef23` | `yellowlite` | Don Quixote。選択 EV・見出し |
-| `--green` | `#9EBB9A` | `#8b9c15` | `greenlite` | Sinclair。黄緑の加算 highlight |
-| `--red` | `#D58B83` | `#f7abaf` | `magentalite` | Faust。警告・未反映 |
-| `--purple` | `#B9A4DB` | `#eccca3` | `tanlite` | Text Normal。派生スキル pill |
-| `--focus` | `#E6C98E` | `#ffef23` | `yellowlite` | フォーカスリング |
-| `--line` | `#303D49` | `#69350b` | `browndark` | Gregor。茶色の境界線 |
-| derived pill bg | `#30283D` | `#69350b` | `browndark` | 派生バッジ背景 |
-| derived pill border | `#67557F` | `#eccca3` | `tanlite` | 派生バッジ枠 |
+| `--gold` | `#C9A96E` | `#C9A96E`（維持） | — | 文字色は元の値に復元 |
+| `--gold2` | `#E6C98E` | `#E6C98E`（維持） | — | 選択 EV・見出し。元の値に復元 |
+| `--green` | `#9EBB9A` | `#9EBB9A`（維持） | — | 加算 highlight。元の値に復元 |
+| `--red` | `#D58B83` | `#D58B83`（維持） | — | 警告。元の値に復元 |
+| `--purple` | `#B9A4DB` | `#B9A4DB`（維持） | — | 派生スキル pill 文字。元の値に復元 |
+| `--focus` | `#E6C98E` | `#E6C98E`（維持） | — | 元の値に復元 |
+| `--line` | `#303D49` | `#69350b` | `browndark` | Gregor。茶色の境界線（非文字） |
+| derived pill bg | `#30283D` | `#30283D`（復元） | — | 文字色復元に合わせて元の背景へ |
+| derived pill border | `#67557F` | `#67557F`（復元） | — | 同上 |
 | button bg | `#3A3327` | `#69350b` | `browndark` | Gregor |
 | button border | `#8B744C` | `#a86f3c` | `tandark` | Text Special |
 | button hover | `#4A4030` | `#9f6a3a` | `brownlite` | Status Neutral |
 
-## 暖色寄りの再構成
+## 文字色の復元（最終）
 
-初期割り当ては `bluelite` / `magentadark` を含み、寒色が残っていた。
-利用者から「全体が暖色になってほしい」との要望があり、寒色を参照リポジトリの
-暖色(Thread: `browndark` / `tanlite` / `greenlite`)へ置き換えた。
-`--red` は `magentalite`（赤みのあるピンク）を維持し、警告と派生を区別する。
+暖色への再構成時に文字色まで明るく変更したところ、
+利用者から「文字色は前のバージョンの方が良かった／きもちわるい」との指摘があった。
+文字色（`--gold` / `--gold2` / `--green` / `--red` / `--purple` / `--focus` と
+派生 pill の背景・枠）はすべて元の値へ復元した。
 
-主役は `yellowlite`（選択 EV・見出し・フォーカス）で、
-ボーダーとボタンは `browndark`、加算値は黄緑 `greenlite`、派生は `tanlite`。
+暖色は非文字の面にのみ残した: 境界線 `--line:#69350b`、
+ボタン背景 `#69350b` / 枠 `#a86f3c` / hover `#9f6a3a`。
+これにより可読性は元の水準を保ちつつ、UI のアクセントは Limbus 由来の茶色系になる。
+
+教訓: 利用者の「暖色にして」は、文字色まで明るく変えろという意味ではなかった。
+可読性に関わる文字色は変更せず、装飾面だけを変えるのが安全である。
 
 ## コントラスト検証
 
