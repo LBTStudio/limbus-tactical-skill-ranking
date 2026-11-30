@@ -847,8 +847,8 @@ function derivedSkillMatches(skill,filter){
 const CONDITION_FILTER_IDS={status:"condStatus",resource:"condResource",stats:"condStats",team:"condTeam",targetStatus:"condTargetStatus",targetStat:"condTargetStats",targetType:"condTargetType",targetAffiliation:"condTargetAffiliation",trigger:"condTrigger",other:"condOther",deferred:"condDeferred"};
 const FILTER_INPUT_IDS=["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"];
 const CHECKBOX_INPUT_IDS=["includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","condTrigger","condOther","condDeferred"];
-const settings={filters:{q:"",source:"",kind:"",slot:"",derived:"",type:"",sin:"",sort:"",includePassive:true,includeEffect:true,includeExtra:true,excludeCounter:true,excludeDefense:true,excludeNormal:true,includeConditional:true,condStatus:true,condResource:true,condStats:true,condTeam:true,condTargetStatus:true,condTargetStats:true,condTargetType:true,condTargetAffiliation:true,targetConditionFilter:"",resourceSupportPassiveNames:"",condTrigger:true,condOther:true,condDeferred:true,critRate:"",targetCount:""},values:{q:"",source:"",kind:"",slot:"",derived:"",type:"",sin:"",sort:"",includePassive:"",includeEffect:"",includeExtra:"",excludeCounter:"",excludeDefense:"",excludeNormal:"",includeConditional:"",condStatus:"",condResource:"",condStats:"",condTeam:"",condTargetStatus:"",condTargetStats:"",condTargetType:"",condTargetAffiliation:"",targetConditionFilter:"",resourceSupportPassiveNames:"",condTrigger:"",condOther:"",condDeferred:""},checked:{includePassive:true,includeEffect:true,includeExtra:true,excludeCounter:true,excludeDefense:true,excludeNormal:true,includeConditional:true,condStatus:true,condResource:true,condStats:true,condTeam:true,condTargetStatus:true,condTargetStats:true,condTargetType:true,condTargetAffiliation:true,condTrigger:true,condOther:true,condDeferred:true},conditions:{}};
-function readSettings(){for(const id of FILTER_INPUT_IDS){const el=$(id);settings.values[id]=String(el?.value??"");settings.checked[id]=el?!!el.checked:true;settings.filters[id]=CHECKBOX_INPUT_IDS.includes(id)?settings.checked[id]:settings.values[id];}for(const [k,id] of Object.entries(CONDITION_FILTER_IDS))settings.conditions[k]=settings.checked[id];for(const id of ["critRate","targetCount"])settings.filters[id]=String($(id)?.value??"");return settings;}
+const settings={filters:{q:"",source:"",kind:"",slot:"",derived:"",type:"",sin:"",sort:"",includePassive:true,includeEffect:true,includeExtra:true,excludeCounter:true,excludeDefense:true,excludeNormal:true,includeConditional:true,condStatus:true,condResource:true,condStats:true,condTeam:true,condTargetStatus:true,condTargetStats:true,condTargetType:true,condTargetAffiliation:true,targetConditionFilter:"",resourceSupportPassiveNames:"",condTrigger:true,condOther:true,condDeferred:true},values:{q:"",source:"",kind:"",slot:"",derived:"",type:"",sin:"",sort:"",includePassive:"",includeEffect:"",includeExtra:"",excludeCounter:"",excludeDefense:"",excludeNormal:"",includeConditional:"",condStatus:"",condResource:"",condStats:"",condTeam:"",condTargetStatus:"",condTargetStats:"",condTargetType:"",condTargetAffiliation:"",targetConditionFilter:"",resourceSupportPassiveNames:"",condTrigger:"",condOther:"",condDeferred:""},checked:{includePassive:true,includeEffect:true,includeExtra:true,excludeCounter:true,excludeDefense:true,excludeNormal:true,includeConditional:true,condStatus:true,condResource:true,condStats:true,condTeam:true,condTargetStatus:true,condTargetStats:true,condTargetType:true,condTargetAffiliation:true,condTrigger:true,condOther:true,condDeferred:true},conditions:{}};
+function readSettings(){for(const id of FILTER_INPUT_IDS){const el=$(id);settings.values[id]=String(el?.value??"");settings.checked[id]=el?!!el.checked:true;settings.filters[id]=CHECKBOX_INPUT_IDS.includes(id)?settings.checked[id]:settings.values[id];}for(const [k,id] of Object.entries(CONDITION_FILTER_IDS))settings.conditions[k]=settings.checked[id];return settings;}
 function targetConditionDetails(context){
  const s=String(context||"").replace(/\r\n?/g,"\n").replace(/([^\n。！？])\n/g,"$1"),items=[];
  const add=(kind,value)=>{const clean=String(value||"").replace(/\s+/g," ").trim().replace(kind==="targetStatus"?/^保有(?:する|した)/:"","").replace(kind==="targetStatus"?/の数$/:"","").replace(kind==="targetStatus"?/\s*\/\s*\d+$/:"","");if(clean)items.push({kind,value:clean});};
@@ -1328,7 +1328,6 @@ function addAppendix(){
 }
 function aoeLabel(r){const t=String(r.skill?.effect||"").replace(/\n/g,"");const kind=/広域乱射/.test(t)?"広域乱射":/広域指定人数|広域：対象/.test(t)?"広域指定":/\[広域\]|広域に変化/.test(t)?"広域":r.skill?.aoe?"広域":"";const n=String(r.skill?.aoe||"").trim();return kind?(n&&!n.includes(kind)?kind+" "+n:kind):n;}
 const critCache=new Map();
-function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
 function weaponScore(option,plus=0,minus=0,attr=""){return Number(option.match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0)+(attr&&option.includes(attr)?plus:-minus);}
@@ -1379,7 +1378,7 @@ function updateSortHeaders(){
   const btn=th.querySelector("button");if(btn)btn.setAttribute("aria-label",`${btn.textContent.replace(/[▲▼]/g,"").trim()}で並べ替え${active?"。再クリックで順序反転":""}`);
  });
 }
-function filterKey(){readSettings();return FILTER_INPUT_IDS.map(id=>settings.filters[id]).join("|")+"|column:"+ui.customSortColumn+"|direction:"+ui.customSortDirection+"|view:"+(typeof ui.viewMode==="string"?ui.viewMode:"match")+"|crit:"+settings.filters.critRate+"|targets:"+settings.filters.targetCount;}
+function filterKey(){readSettings();return FILTER_INPUT_IDS.map(id=>settings.filters[id]).join("|")+"|column:"+ui.customSortColumn+"|direction:"+ui.customSortDirection+"|view:"+(typeof ui.viewMode==="string"?ui.viewMode:"match");}
 function filteredRecords(){
  const key=filterKey();if(ui.resultCache&&ui.resultCacheKey===key)return ui.resultCache;
  const q=String(settings.values.q||"").trim().toLowerCase(),src=settings.values.source,kind=settings.values.kind,slot=settings.values.slot,derived=settings.values.derived,typ=settings.values.type,sin=settings.values.sin;
@@ -1390,7 +1389,7 @@ function filteredRecords(){
  const defaultValue=r=>individual?r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex):sortFn(r);
  const defaultRows=rows.slice().sort((a,b)=>defaultValue(b)-defaultValue(a)||a._sourceOrder-b._sourceOrder||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));
  const defaultRank=new Map(defaultRows.map((r,i)=>[r,i]));defaultRows.forEach(r=>r._defaultRank=defaultRank.get(r));
- if(ui.customSortColumn){const sign=ui.customSortDirection==="asc"?1:-1;rows.sort((a,b)=>sign*compareSortValues(domain.sortValue(a,ui.customSortColumn,individual),domain.sortValue(b,ui.customSortColumn,individual))||a._defaultRank-b._defaultRank||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));}
+  if(ui.customSortColumn){const sign=ui.customSortDirection==="asc"?1:-1;rows=rows.map(r=>({r,k:domain.sortValue(r,ui.customSortColumn,individual)})).sort((a,b)=>sign*compareSortValues(a.k,b.k)||a.r._defaultRank-b.r._defaultRank||((a.r.rankDieIndex??-1)-(b.r.rankDieIndex??-1))).map(x=>x.r);}
  else rows=defaultRows;
  ui.resultCache=rows;ui.resultCacheKey=key;return rows;
 }
@@ -1402,7 +1401,7 @@ function render(){
  const pageCount=Math.max(1,Math.ceil(n/PAGE_SIZE));ui.currentPage=Math.min(ui.currentPage,pageCount);const pageRows=rows.slice((ui.currentPage-1)*PAGE_SIZE,ui.currentPage*PAGE_SIZE);
  $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const cand=rows.reduce((a,r)=>a+domain.conditionalBonus(r,"all"),0),applied=rows.reduce((a,r)=>a+domain.conditionalBonus(r,"selected"),0),same=Math.abs(cand-applied)<0.05;el.textContent=same?"条件補正 "+cand.toFixed(1):"候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=domain.targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+cand.toFixed(1)+" 適用中":"対象条件 候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
   $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
- const valueForRow=r=>ui.viewMode==="damage"?individualMode?domain.dieDamage(r,r.rankDieIndex)*targetCountValue():domain.damageValue(r):individualMode?(r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex)):domain.selectedValue(r);
+ const valueForRow=r=>ui.viewMode==="damage"?individualMode?domain.dieDamage(r,r.rankDieIndex)*1:domain.damageValue(r):individualMode?(r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex)):domain.selectedValue(r);
  $("mMean").textContent=n?(rows.reduce((a,r)=>a+valueForRow(r),0)/n).toFixed(2):"—";
  $("mMax").textContent=n?rows.reduce((max,r)=>Math.max(max,valueForRow(r)),Number.NEGATIVE_INFINITY).toFixed(2):"—";
  updateSortHeaders();
@@ -1430,13 +1429,14 @@ function exportCsv(){
  expanded.forEach((x,i)=>{
   const r=x.r,m=individualMode?domain.dieMetric(r,x.j):{base:r.base,passive:r.passive,effect:r.effect,conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:r.all+domain.conditionalBonus(r,"all"),selected:domain.selectedValue(r)};
   rows.push([i+1,r.persona.name,r.persona.kind,r.persona.source,r.skill.slot,r.skill.isDerived?"戦術"+r.skill.slot+"-"+(r.skill.derivedIndex??"?"):r.skill.isBaseForm?"戦術"+r.skill.slot+"-1":r.skill.sameRankVariant?"同枠別"+r.skill.variantIndex+"/"+r.skill.variantCount:"通常",r.skill.derivedFrom||"",r.skill.derivedCondition||"",r.skill.name,individualMode?`D${x.j+1}`:"全ダイス",individualMode?x.d.roll:r.diceText,m.base.toFixed(2),m.passive.toFixed(2),m.effect.toFixed(2),m.candidate.toFixed(2),m.conditional.toFixed(2),m.all.toFixed(2),m.selected.toFixed(2)]);
-  if(ui.viewMode==="damage")rows[rows.length-1].push((individualMode?domain.dieDamage(r,x.j)*targetCountValue():domain.damageValue(r)).toFixed(2));
+  if(ui.viewMode==="damage")rows[rows.length-1].push((individualMode?domain.dieDamage(r,x.j)*1:domain.damageValue(r)).toFixed(2));
  });
  const csv="\ufeff"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 FILTER_INPUT_IDS.forEach(id=>$(id).addEventListener("input",()=>{
-  if(id==="q"||id==="targetConditionFilter"||id==="resourceSupportPassiveNames"){
+  const type=$(id)?.type, isText=type!=="checkbox"&&type!=="select-one";
+  if(isText){
    if(typeof clearTimeout==="function")clearTimeout(ui.inputTimer);
    ui.inputTimer=setTimeout(()=>{ui.currentPage=1;ui.resultCache=null;render();},120);
    return;

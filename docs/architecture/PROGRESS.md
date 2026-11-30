@@ -60,6 +60,15 @@
 - [x] `node tools/verify.mjs` 12/12 PASS
 - [ ] 独立レビュー + コミット
 
+## ラウンド8 — 描画性能の改善
+- [x] `readSettings` / `filterKey` / `filteredRecords` / `render` を実測し、ボトルネックがソートの比較内 EV 再計算であることを特定
+- [x] Schwartzian transform で `filteredRecords(cold)` を 13,180ms → 3,273ms（−75%）
+- [x] `render(warm)` を 3,049ms → 1,194ms（−61%）
+- [x] デバウンスをテキスト入力へ拡大（チェックボックスと select は即時維持）
+- [x] 死にキー `critRate` / `targetCount` と `targetCountValue()` を削除（数値不変）
+- [x] `node tools/verify.mjs` 12/12 PASS
+- [x] コミット（描画性能改善）
+
 ## 収束判定
 - 孤立モジュール0、参照切れ0、ハーネス重複0、過去世代ルール0、トップレベル可変束縛は `records` のみ（すべて自動検査で固定）。
 - 同一意味の実装は `app-sandbox` / `sourceText` / リソース名 / 補正候補契約 / `ui` へ集約済み。
