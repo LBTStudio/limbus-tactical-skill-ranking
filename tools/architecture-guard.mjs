@@ -155,6 +155,28 @@ else {
 const unboundedFunctions = [...appScript.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|^const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/gm)]
   .map(m => m[1] || m[2]).filter(n => !TOP_LEVEL_ALLOW.includes(n));
 
-const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks, boundaryIssues, unboundedFunctions };
+// ソート比較関数は EV を再計算しない。比較ごとの再計算は O(n log n) 回の EV 計算になり、
+// 2,467行で数秒規模の遅延を生む（sort-value の事前計算に統一する）。
+// 発火条件: `.sort(` の比較引数内で `defaultValue(` / `domain.` 呼び出しを書いたとき。
+const sortComparatorRecompute = [];
+{
+  const fStart = appScript.indexOf("function filteredRecords(");
+  const fBody = fStart < 0 ? "" : appScript.slice(fStart, appScript.indexOf("\nfunction render(", fStart));
+  for (const m of fBody.matchAll(/\.sort\(\s*\(([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\)\s*=>/g)) {
+    const from = m.index + m[0].length;
+    let depth = 0, end = from;
+    for (let i = from; i < fBody.length; i++) {
+      const ch = fBody[i];
+      if (ch === "(") depth++;
+      else if (ch === ")") { if (depth === 0) break; depth--; }
+      else if (ch === "," && depth === 0) break;
+      end = i;
+    }
+    const comparator = fBody.slice(from, end);
+    if (/defaultValue\s*\(|domain\./.test(comparator)) sortComparatorRecompute.push(comparator.slice(0, 80));
+  }
+}
+
+const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks, boundaryIssues, unboundedFunctions, sortComparatorRecompute };
 console.log(JSON.stringify(out));
 process.exit(Object.values(out).some(v => v.length) ? 1 : 0);

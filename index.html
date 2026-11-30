@@ -1387,7 +1387,7 @@ function filteredRecords(){
  rows=rows.map((r,i)=>({...r,_sourceOrder:i}));
  if(individual)rows=rows.flatMap(r=>r.dieRows.map((d,j)=>({...r,rankDie:d,rankDieIndex:j})));
  const defaultValue=r=>individual?r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex):sortFn(r);
- const defaultRows=rows.slice().sort((a,b)=>defaultValue(b)-defaultValue(a)||a._sourceOrder-b._sourceOrder||((a.rankDieIndex??-1)-(b.rankDieIndex??-1)));
+ const defaultRows=rows.map(r=>({r,k:defaultValue(r)})).sort((a,b)=>b.k-a.k||a.r._sourceOrder-b.r._sourceOrder||((a.r.rankDieIndex??-1)-(b.r.rankDieIndex??-1))).map(x=>x.r);
  const defaultRank=new Map(defaultRows.map((r,i)=>[r,i]));defaultRows.forEach(r=>r._defaultRank=defaultRank.get(r));
   if(ui.customSortColumn){const sign=ui.customSortDirection==="asc"?1:-1;rows=rows.map(r=>({r,k:domain.sortValue(r,ui.customSortColumn,individual)})).sort((a,b)=>sign*compareSortValues(a.k,b.k)||a.r._defaultRank-b.r._defaultRank||((a.r.rankDieIndex??-1)-(b.r.rankDieIndex??-1))).map(x=>x.r);}
  else rows=defaultRows;
@@ -1399,11 +1399,23 @@ function render(){
  const individualMode=settings.filters.sort==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
  const pageCount=Math.max(1,Math.ceil(n/PAGE_SIZE));ui.currentPage=Math.min(ui.currentPage,pageCount);const pageRows=rows.slice((ui.currentPage-1)*PAGE_SIZE,ui.currentPage*PAGE_SIZE);
- $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const cand=rows.reduce((a,r)=>a+domain.conditionalBonus(r,"all"),0),applied=rows.reduce((a,r)=>a+domain.conditionalBonus(r,"selected"),0),same=Math.abs(cand-applied)<0.05;el.textContent=same?"条件補正 "+cand.toFixed(1):"候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=domain.targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+cand.toFixed(1)+" 適用中":"対象条件 候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
+ // 平均・最高・条件補正の集計は全行の EV 計算を共有する（1パス）。
+ const agg=(()=>{let sum=0,max=Number.NEGATIVE_INFINITY,cand=0,applied=0;
+  for(const r of rows){
+   const c=domain.conditionalBonus(r,"selected","both"),a=domain.conditionalBonus(r,"all","both");applied+=c;cand+=a;
+   let v;
+   if(ui.viewMode==="damage")v=individualMode?domain.dieDamage(r,r.rankDieIndex)*1:domain.damageValue(r);
+   else if(individualMode)v=r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex);
+   else v=r.base+(settings.checked.includePassive?r.passive:0)+(settings.checked.includeEffect?r.effect:0)+c;
+   sum+=v;if(v>max)max=v;
+  }
+  return {sum,max,cand,applied};
+ })();
+ $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const same=Math.abs(agg.cand-agg.applied)<0.05;el.textContent=same?"条件補正 "+agg.cand.toFixed(1):"候補 "+agg.cand.toFixed(1)+" / 適用 "+agg.applied.toFixed(1);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=domain.targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+cand.toFixed(1)+" 適用中":"対象条件 候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
   $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
  const valueForRow=r=>ui.viewMode==="damage"?individualMode?domain.dieDamage(r,r.rankDieIndex)*1:domain.damageValue(r):individualMode?(r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex)):domain.selectedValue(r);
- $("mMean").textContent=n?(rows.reduce((a,r)=>a+valueForRow(r),0)/n).toFixed(2):"—";
- $("mMax").textContent=n?rows.reduce((max,r)=>Math.max(max,valueForRow(r)),Number.NEGATIVE_INFINITY).toFixed(2):"—";
+  $("mMean").textContent=n?(agg.sum/n).toFixed(2):"—";
+  $("mMax").textContent=n?agg.max.toFixed(2):"—";
  updateSortHeaders();
  if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。</td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
  $("rows").innerHTML=pageRows.map((r,i)=>{
