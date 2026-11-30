@@ -53,6 +53,13 @@
 - [x] `node tools/verify.mjs` 12/12 PASS
 - [ ] 独立レビュー + コミット
 
+## ラウンド7 — 単一ファイル内のドメイン境界
+- [x] 23ドメイン関数を `domain` IIFE（`index.html:186-782`）へ移し、`Object.freeze` で公開
+- [x] 監査 API の7関数だけをトップレベル別名として維持（`index.html:783`）、内部呼び出し71箇所を `domain.X()` へ変更
+- [x] `architecture-guard.mjs` に `boundaryIssues` / `unboundedFunctions` を追加し、9配列すべてを gate が要求
+- [x] `node tools/verify.mjs` 12/12 PASS
+- [ ] 独立レビュー + コミット
+
 ## 収束判定
 - 孤立モジュール0、参照切れ0、ハーネス重複0、過去世代ルール0、トップレベル可変束縛は `records` のみ（すべて自動検査で固定）。
 - 同一意味の実装は `app-sandbox` / `sourceText` / リソース名 / 補正候補契約 / `ui` へ集約済み。
@@ -64,3 +71,4 @@
 - ADR-0002: 単一ファイル配布契約の維持（index.html を分割しない）
 - ADR-0003: UI 状態を単一 `ui` オブジェクトへ集約（4案比較・案A採択）
 - ADR-0004: EV 計算と DOM の疎結合化（4案比較・案A採択、既知のトレードオフを記録）
+- ADR-0005: 単一ファイル内のドメイン境界（4案比較・案A採択、Deletion Test とallowlist規範）

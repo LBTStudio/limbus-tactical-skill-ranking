@@ -114,16 +114,43 @@ const domainDomLeaks = [];
 for (const name of DOM_FREE_FUNCTIONS) {
   const i = appScript.indexOf("function " + name + "(");
   if (i < 0) { domainDomLeaks.push(name + "::missing"); continue; }
-  // このコードベースの関数はすべて行頭で始まり行頭の } で終わる（1行関数も同じ行で閉じる）。
-  // 括弧カウントは文字列内の波括弧で誤るため、行境界で本体を切り出す。
-  const lineEnd = appScript.indexOf("\n", i);
-  const firstLine = appScript.slice(i, lineEnd < 0 ? appScript.length : lineEnd);
-  const end = /\}$/.test(firstLine)
-    ? (lineEnd < 0 ? appScript.length : lineEnd)
-    : appScript.indexOf("\n}", lineEnd) + 2;
-  if (end < 2 || DOM_ACCESS.test(appScript.slice(i, end))) domainDomLeaks.push(name);
+  // 括弧カウントは文字列内の波括弧で誤るため、行境界で本体を切り出す（IIFE 内は1行インデント）。
+  const scriptLines = appScript.split(/\r?\n/);
+  const startLine = appScript.slice(0, i).split(/\r?\n/).length - 1;
+  let endLine = startLine;
+  if (!/\}$/.test(scriptLines[startLine].trim())) {
+    while (endLine < scriptLines.length && scriptLines[endLine].trim() !== "}") endLine++;
+  }
+  const body = scriptLines.slice(startLine, endLine + 1).join("\n");
+  if (!body || DOM_ACCESS.test(body)) domainDomLeaks.push(name);
 }
 
-const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks };
+// ドメイン境界: 23関数は domain IIFE 内にのみ宣言し、7つだけを公開 API として別名化する。
+// 新しいトップレベル関数は境界外へ増やせない（意図的な追加は allowlist を更新する）。
+const AUDIT_API = ["candidateValue","conditionModifierEnabled","deferredSkillBonus","flatDamage","dieMetric","conditionalPerDie","conditionalBonus"];
+const TOP_LEVEL_ALLOW = ["evRoll","slotOf","derivedIndexOf","normalizeSkillRecord","normalizeSkillSet","derivedSkillMatches","readSettings","targetConditionDetails","resourceScalingDetails","resourceConditionDetails","resourceStatusRecords","resourceMaximumFor","resourceExpiresAfterRound","resourcePersistenceKnown","modifierRecipient","conditionClasses","targetsForModifier","diceIncreaseSupply","formatModifierReason","manualAuditNotes","damageBreakdown","uniqueEffectText","coexistingMatchPower","supplementMatchPower","normalizeDbPersona","addPersona","loadDb","recoverAppendixEmbeddedPassives","affiliationFromName","teamFromName","addAppendix","aoeLabel","targetCountValue","roundDie","weaponScore","weaponExpectedDamage","weaponExpectedCrit","attributeExpectedBonus","scopeSlotText","dieDisplayValue","compareSortValues","updateSortHeaders","filterKey","filteredRecords","render","exportCsv"];
+const boundaryIssues = [];
+const bStart = appScript.indexOf("const domain=(()=>{");
+const bEnd = appScript.indexOf("\n})();", bStart);
+if (bStart < 0 || bEnd < 0) boundaryIssues.push("missing-IIFE");
+else {
+  const block = appScript.slice(bStart, bEnd);
+  const exported = (block.match(/return Object\.freeze\(\{([^}]*)\}\)/) || [])[1] || "";
+  const exportedNames = exported.split(",").map(x => x.trim()).filter(Boolean);
+  for (const n of DOM_FREE_FUNCTIONS) {
+    const decl = appScript.indexOf("function " + n + "(");
+    if (decl < bStart || decl > bEnd) boundaryIssues.push("outside:" + n);
+    if (!exportedNames.includes(n)) boundaryIssues.push("not-returned:" + n);
+  }
+  const aliases = [...appScript.matchAll(/^const ([A-Za-z_$][\w$]*=domain\.[A-Za-z_$][\w$]*(?:,[A-Za-z_$][\w$]*=domain\.[A-Za-z_$][\w$]*)*);/gm)]
+    .flatMap(m => m[1].split(",").map(x => x.split("=")[0].trim()));
+  if (aliases.length !== AUDIT_API.length || AUDIT_API.some(n => !aliases.includes(n))) {
+    boundaryIssues.push("alias-mismatch:" + aliases.join(","));
+  }
+}
+const unboundedFunctions = [...appScript.matchAll(/^function ([A-Za-z_$][\w$]*)\(/gm)]
+  .map(m => m[1]).filter(n => !TOP_LEVEL_ALLOW.includes(n));
+
+const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks, boundaryIssues, unboundedFunctions };
 console.log(JSON.stringify(out));
 process.exit(Object.values(out).some(v => v.length) ? 1 : 0);
