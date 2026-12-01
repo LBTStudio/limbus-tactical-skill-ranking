@@ -422,13 +422,19 @@ const domain=(()=>{
    return {candidates,reasons};
  }
  function kindMods(text,skillType,dice=[],persona=null,skill=null){
-  const src=String(text||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"").replace(/(^|[。\n])[-・](?=[^\d\s])/g,"$1").replace(/(?<=[\d、。])[-−]+(?=[^\d\s])/g,"")).join("\n");
+  const src=String(text||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"").replace(/(^|[。\n])[-・](?=[^\d\s])/g,"$1").replace(/(?<=[\d、。])[-−]+(?=[^\d\s])/g,"")).join("\n").replace(/マ\nッチ威力/g,"マッチ威力");
   const reasons=[],occupied=[];
-  const applies=prefix=>!prefix||(prefix==="攻撃"?!/防御|回避/.test(skillType):String(skillType||"").includes(prefix));
+  const applies=prefix=>{
+   if(!prefix)return true;
+   if(prefix==="攻撃")return !/防御|回避/.test(skillType);
+   const parts=String(prefix).split(/[・、／\/]/).map(x=>x.trim()).filter(Boolean);
+   return parts.some(part=>String(skillType||"").includes(part));
+  };
   const patterns=[
    {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最初の|1番目の|一番目の)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"first",label:"最初のダイス威力",kind:"signed",range:true},
    {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:全ての|すべての|全)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"全ダイス威力",kind:"signed",range:true},
    {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最後の|最終)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"last",label:"最後のダイス威力",kind:"signed",range:true},
+   {re:/((?:斬撃|貫通|打撃|銃撃)(?:\s*[・、／\/]\s*(?:斬撃|貫通|打撃|銃撃))*)(?:スキル)?のダイス威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"属性ダイス威力",kind:"signed",range:true},
    {re:/((?:斬撃|貫通|打撃|銃撃))ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"matching",label:"属性ダイス威力",kind:"signed",targetGroup:1,range:true},
    {re:/(マッチ)威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"マッチ威力",kind:"signed",range:true,matchPower:true,forceAll:true},
    {re:/(マッチ)威力(?:を|が|は)?(?:増加|上昇)\s*(\d+)(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"マッチ威力増加",kind:"postfix",matchPower:true,forceAll:true},
@@ -474,6 +480,8 @@ const domain=(()=>{
     const after=src.slice(end,afterEnd);
  const grantExcluded=/^[、。]?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名)/.test(before))); // doc 裁定: 明確な他者付与
     if((/対象の(?:スキル|ダイス)?\s*$/.test(before)&&/(?:スキル|ダイス)?威力/.test(m[0]))||/対象の(?:スキル|ダイス)威力\s*$/.test(before)||(!p.matchPower&&/マッチ(?:の)?\s*$/.test(before)))continue;
+    // 属性を明示した「〜スキルのダイス威力±N」は属性一致時のみ計上し、不一致分を素の威力として拾わない。
+    if(!p.targetGroup&&/(?:斬撃|貫通|打撃|銃撃)(?:\s*[・、／\/]\s*(?:斬撃|貫通|打撃|銃撃))*\s*(?:スキル)?(?:の)?(?:ダイス)?\s*$/.test(before)&&!/(?:斬撃|貫通|打撃|銃撃)/.test(String(prefix||"")))continue;
     if(p.matchPower&&/(?:対象|相手|敵|味方)の$/.test(before))continue;
     if(p.matchPower&&before.trim()&&!/^[^\s、。]{1,8}$/.test(before.trim())&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差|攻撃スキルの|との|時|なら|場合|以上|以下|未満|高ければ|低ければ|最大|消費|超過|\d+d\d+に変更|\d+：)/.test(before))continue;
   if(p.matchPower&&!before.trim()&&src.indexOf("。")<0)continue;
@@ -483,7 +491,8 @@ const domain=(()=>{
     if(recipientMatch&&!/(?:時|たび|ご\s*と)に(?:次のR|次R)?に?$/.test(recipientMatch[0]))continue;
     const context=(before+after).trim();
     const priorContext=perUnitContext;
-    const perUnit=/(?:ご\s*とに|につき|数だけ|数の|人数だけ|数値.{0,8}だけ|\/\d+だけ|.{1,10}だけ|\d+ご\s*とに|\d+につき)/.test(priorContext);
+    // OCR の行折り返し（「SAN15ごと\nに」）で単位句が割れても資源スケーリングとして扱う。
+    const perUnit=/(?:ごとに|につき|数だけ|数の|人数だけ|数値.{0,8}だけ|\/\d+だけ|.{1,10}だけ|\d+ごとに|\d+につき)/.test(priorContext.replace(/\s/g,""));
     const resourceScaling=resourceScalingDetails(context);
     const resourceCondition=resourceConditionDetails(context);
     // Match power does not use resource conditions/scaling or resonance; those remain separate from skill-power modifiers.
@@ -522,12 +531,13 @@ const domain=(()=>{
      if(resourceSupply.unresolved){value=null;unresolved=true;}
      else if(resourceSupply.total<resourceCondition.minimum){value=0;unresolved=false;}
     }
-    const event=/戦闘開始時|R開始時|次のRに|使用前|使用時|攻撃前|攻撃後|攻撃時|的中時|マッチ敗北時|マッチ勝利時|マッチ開始時|マッチ進行時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|被攻撃時|被攻撃前|守備成功時|回避成功時/.test(context);
+     const event=/戦闘開始時|舞台開始時|R開始時|次のRに|使用前|使用時|攻撃前|攻撃後|攻撃時|的中時|マッチ敗北時|マッチ勝利時|マッチ開始時|マッチ進行時|一方攻撃時|R終了時|ターン終了時|相殺時|クリティカル|敵討伐時|被攻撃時|被攻撃前|守備成功時|回避成功時|戦線離脱(?:から)?復帰(?:した)?時|復帰(?:した)?時|破壊された時|破壊時/.test(context);
     // Outcome/post-resolution triggers cannot change the skill power that already produced this attack.
     // OCR の折り返し（「次のダイス\nの威力+4」）は同一句節として扱う。
-     const wrapped=/^の(?:威力|ダメージ量|マッチ威力)/.test(src.slice(lineStart,start))&&/ダイス$/.test(previousLine);
-     const segStart=wrapped?clauseStart:lineStart;
-      const timingRe=/マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|使用時|使用前|攻撃前|マッチ開始時|戦闘開始時|R開始時/g;
+     const ocrMatchWrap=/^(?:ッチ)?威力(?:[+\-＋−]\d+)?/.test(src.slice(lineStart,start))&&/マ$/.test(previousLine);
+     const wrapped=ocrMatchWrap||(/^の(?:威力|ダメージ量|マッチ威力)/.test(src.slice(lineStart,start))&&/ダイス$/.test(previousLine));
+     const segStart=wrapped?(ocrMatchWrap?previousLineStart:clauseStart):lineStart;
+      const timingRe=/マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|使用時|使用前|攻撃前|マッチ開始時|戦闘開始時|舞台開始時|R開始時|戦線離脱(?:から)?復帰(?:した)?時|復帰(?:した)?時|破壊された時|破壊時/g;
       let timingStart=segStart;
       for(const tm of src.slice(segStart,start).matchAll(timingRe))timingStart=Math.max(timingStart,segStart+tm.index);
       const effectiveStart=Math.max(timingStart,clauseStart);
@@ -568,8 +578,8 @@ const domain=(()=>{
       }
      }
     }
-    const excludedRecipient=!recipient.applies||grantExcluded;
-    const conditional=/代わりに/.test(context)||unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
+     const excludedRecipient=!recipient.applies||grantExcluded;
+     const conditional=/代わりに/.test(context)||unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|なければ|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|最初のR|舞台開始時|時[、,：:]|とき[、,：:]/.test(context)||event||afterResolution;
     const targetType=p.targetGroup?m[p.targetGroup]:null;
     const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
     reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context).concat(/次のR|次R/.test(context)?["deferred"]:[]),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
@@ -922,7 +932,7 @@ const SELF_SCALING_RESOURCE_NAMES=new Set(["呼吸","充電","電圧","狂信","
 const CONDITION_RESOURCE_RE=new RegExp("^(?:"+CONDITION_RESOURCE_NAMES.map(escapeRe).join("|")+")$");
 const SELF_SCALING_RESOURCE_RE=new RegExp("^(?:"+CONDITION_RESOURCE_NAMES.filter(n=>SELF_SCALING_RESOURCE_NAMES.has(n)).map(escapeRe).join("|")+")$");
 function resourceScalingDetails(context){
- const s=String(context||"");
+ const s=String(context||"").replace(/\s/g,"");
  const re=/(?:(?:自分|自身|本人)の)?([一-龥ぁ-んァ-ヶーA-ZＡ-Ｚ]+?)\s*(\d+)\s*ごとに/g;
  const common=SELF_SCALING_RESOURCE_RE;
  for(const match of s.matchAll(re)){
@@ -936,7 +946,7 @@ function resourceScalingDetails(context){
  return null;
 }
 function resourceConditionDetails(context){
- const s=String(context||"");
+ const s=String(context||"").replace(/\s/g,"");
  const names=CONDITION_RESOURCE_NAMES.slice();
  const pattern=names.sort((a,b)=>b.length-a.length).map(escapeRe).join("|");
  const numeric=new RegExp("(?:(自分|自身|本人|対象|敵|相手|味方)(?:の|に|が))?("+pattern+")(?:が)?\\s*(\\d+)\\s*(以上|超|より多い|より高い)","g");

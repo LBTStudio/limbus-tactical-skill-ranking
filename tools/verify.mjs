@@ -9,6 +9,7 @@ const checks = [
   ["conditional-gate-independent-audit.mjs", /"mismatch":\s*0/],
   ["ui-filter-consistency-audit.mjs", /"mismatch":\s*0/],
   ["power-ev-purity-audit.mjs", /"leaks":0,"conditionalSkillCandidates":0/],
+  ["power-gate-purity-audit.mjs", /"leaks":0/],
   ["recipient-audit.mjs", /"outsourcedLeaks":\s*0/],
   ["candidate-gate-verifier.mjs", /"valueMismatch":\s*0,"gateMismatch":\s*0,"deferredTotal":\s*43,"deferredAttrBad":\s*0/],
   ["independent-boundary-audit.mjs", /"ruleHash":"[0-9a-f]{12}","split":\{"dev":\{"checked":\d+,"mismatch":0\},"holdout":\{"checked":\d+,"mismatch":0\}\},"afterMismatch":\s*0,"excludedMismatch":\s*0,"unresolvedMismatch":\s*0,"unmatched":\s*0/],

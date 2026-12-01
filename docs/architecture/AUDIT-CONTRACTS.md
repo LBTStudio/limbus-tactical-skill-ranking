@@ -22,6 +22,7 @@
 | `conditional-gate-independent-audit.mjs` | `records,conditionModifierEnabled,candidateValue` | 生 JSON の条件句（doc 37/38/69/188-193） | `mismatch:0` |
 | `ui-filter-consistency-audit.mjs` | `records,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled` | 各条件フィルタを切り替えたときの選択 EV 変化量 | `mismatch:0` |
 | `power-ev-purity-audit.mjs` | `records,candidateValue,conditionModifierEnabled` | 威力EVに入る候補は「威力 / d値 / d数」由来のみ。ダメージ・固定HP・クリティカル・回復量だけの候補は不可 | `leaks:0`、`conditionalSkillCandidates:0` |
+| `power-gate-purity-audit.mjs` | `records` | 無条件（`conditional=false`）で加算される威力候補の直前原文が条件・契機・資源判定になっていないこと | `leaks:0` |
 | `recipient-audit.mjs` | `records,conditionModifierEnabled,candidateValue` | 明示的自我除外／他者付与の原典句 | `outsourcedLeaks:0` |
 | `candidate-gate-verifier.mjs` | `records,candidateValue,conditionModifierEnabled,deferredSkillBonus` | ref 164-193 と 75-91 | `valueMismatch:0,gateMismatch:0,deferredTotal:43,deferredAttrBad:0` |
 | `independent-boundary-audit.mjs` | `records` | `clean-room-rules-v3.mjs` + `raw-adjudications.mjs` + `frozen-config.mjs` | `ruleHash` 固定、dev/holdout 各 `mismatch:0` |
