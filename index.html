@@ -407,6 +407,9 @@ const domain=(()=>{
      if(!/(?:次のR|次R)/.test(seg)||!/威力/.test(seg))continue;
      if(/(?:味方|対象).{0,12}(?:威力増加|威力\+)/.test(seg))continue;
      const attrs=Array.from(new Set(Array.from(seg.matchAll(/((?:斬撃|貫通|打撃|銃撃))(?:スキル)?威力(?:が|を)?(?:増加|上昇)\s*\d+/g),m=>m[1])));
+      // 属性を明示した付与は、受け手スキルの属性が一致するときだけ伝播する。
+      // 「見極め / 使用されなければ次のRに貫通威力増加2」は打撃スキル「次へ」には乗らない。
+      if(attrs.length&&!attrs.some(attr=>String(skill.type||"").includes(attr)))continue;
       const parsed={reasons:(attrs.length?attrs:[skill.type||""]).flatMap(attr=>domain.kindMods(seg,attr,dice,persona).reasons)};
      for(const x of parsed.reasons){
       if(!/(?:斬撃|貫通|打撃|銃撃)(?:スキル)?威力/.test(String(x.source||"")+" "+String(x.context||"")))continue;

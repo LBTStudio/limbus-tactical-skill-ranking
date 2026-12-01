@@ -111,7 +111,9 @@ for(const r of ctx.api.records){
     baseChecked++;
     if(Math.abs(expected-Number(r.base))>1e-9)bad.push({kind:"base",p:r.persona.name,s:r.skill.name,expected,actual:r.base,rolls:(skill.dice||[]).map(d=>d.roll),toolSkill:r.skill.name,toolRolls:(r.dieRows||[]).map(d=>d.roll)});
   }else skipUnparsedRoll++, (globalThis.__unparsed ||= []).push({p:r.persona.name,s:r.skill.name,rolls:(skill.dice||[]).map(d=>d.roll)});
-  const deferred=deferredByPersona(p).filter(x=>x.origin!==(skill.name||skill.rank));
+  // doc 88 の付与は属性付き（「貫通威力増加2」）。受け手スキルの属性が一致しない
+  // 付与は乗らない（打撃スキルに貫通威力増加は乗らない）。
+  const deferred=deferredByPersona(p).filter(x=>x.origin!==(skill.name||skill.rank)&&String(skill.type||"").includes(x.attr));
   const toolDeferred=(r.effectCandidates||[]).filter(x=>String(x.origin||"").startsWith("他スキル:"));
   for(const d of deferred){
     deferredChecked++;
