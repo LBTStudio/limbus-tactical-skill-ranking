@@ -593,6 +593,18 @@ const domain=(()=>{
     // 発動条件は「EVに加算され得る候補」の抑止にだけ効く。他者付与で既に除外された
     // 候補には条件フラグを足さない（EV は 0 のままで、境界監査の対象を増やさない）。
     const headerGate=gatedByHeader&&!excludedRecipient;
+    // 大罪属性を指定した効果（「[組札-松に鶴] 憤怒スキルを使用するならスキル威力+2」
+    // 「[爆発する憤怒] 憤怒スキルならスキル威力+2」）は、スキル自身の大罪属性が
+    // 一致する分岐だけを計上する。1スキルが持つ大罪属性は1つなので、全分岐の加算は多重計上。
+    const sinGate=(()=>{
+     const own=String(skill?.sin||"");
+     if(!own)return true;
+     const re=/(憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)(?:属性を指定|属性(?:の)?スキル|スキル(?:を)?(?:使用する|使用した)?(?:なら|場合は|時))/g;
+     let last=null;
+     for(const hit of context.matchAll(re))last=hit[1];
+     return !last||last===own;
+    })();
+    if(!sinGate)continue;
     const conditional=/代わりに/.test(context)||unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|なければ|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|最初のR|舞台開始時|時[、,：:]|とき[、,：:]/.test(context)||/^[0-9０-９]+[：:]/.test(context)||headerGate||event||afterResolution;
     const targetType=p.targetGroup?m[p.targetGroup]:null;
     const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
@@ -612,6 +624,10 @@ const domain=(()=>{
    const esc=String(u.name||"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
    const outsourced=esc&&new RegExp("(?:自分を除く|自分以外|自分を含まない)[^。]{0,60}味方[^。]{0,80}"+esc+"[^。]{0,20}付与").test(selfText);
    if(outsourced)continue;
+   // バフ説明が常時パッシブ/別冊パッシブの本文に丸ごと書かれている場合は、
+   // 同じ威力句をパッシブと固有バフで二重に計上しない（剣契頭目「斬撃補正」）。
+   const desc=String(u.desc||"").replace(/\s/g,"");
+   if(desc.length>=4&&selfText.includes(desc))continue;
    chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:scopeSlotText(uniqueEffectText(u),skill),forceConditional:true});
   }
   const count=(skill.dice||[]).length,perDie=Array(count).fill(0),reasons=[],candidates=[],text=chunks.map(c=>`${c.label}\n${c.text}`).join("\n");
