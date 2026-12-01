@@ -581,7 +581,16 @@ const domain=(()=>{
      }
     }
      const excludedRecipient=!recipient.applies||grantExcluded;
-     const conditional=/代わりに/.test(context)||unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|なければ|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|最初のR|舞台開始時|時[、,：:]|とき[、,：:]/.test(context)||/^[0-9０-９]+[：:]/.test(context)||event||afterResolution;
+     // 別冊パッシブは「名称 / 傲慢x3 共鳴 / 効果文」の並びで、効果文の句だけを
+    // 見ると発動条件（共鳴・保有・所属N名以上）が落ちる。同一ブロックの手前まで遡る。
+    // 呼び出し側で改行が畳まれるため、行ではなくブロック内の文字列で判定する。
+    const gateRe=/[^\n。]{0,40}?x\s*[0-9０-９]+(?:\s+[^\n。]{0,20}?x\s*[0-9０-９]+)*\s*(?:共鳴|保有)|[^\n。]{0,24}[0-9０-９]+\s*(?:名|人)以上/;
+    const blockStart=src.lastIndexOf("パッシブ",start);
+    const gatedByHeader=gateRe.test(src.slice(Math.max(0,blockStart),start));
+    // 発動条件は「EVに加算され得る候補」の抑止にだけ効く。他者付与で既に除外された
+    // 候補には条件フラグを足さない（EV は 0 のままで、境界監査の対象を増やさない）。
+    const headerGate=gatedByHeader&&!excludedRecipient;
+    const conditional=/代わりに/.test(context)||unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|なければ|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|最初のR|舞台開始時|時[、,：:]|とき[、,：:]/.test(context)||/^[0-9０-９]+[：:]/.test(context)||headerGate||event||afterResolution;
     const targetType=p.targetGroup?m[p.targetGroup]:null;
     const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
     reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context).concat(/次のR|次R/.test(context)?["deferred"]:[]),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
