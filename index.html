@@ -478,7 +478,9 @@ const domain=(()=>{
     const lineEnd=src.indexOf("\n",end),clauseEnd=src.indexOf("。",end);
     const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((a,b)=>Math.min(a,b),Math.min(src.length,end+35));
     const after=src.slice(end,afterEnd);
- const grantExcluded=/^[、。]?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名)/.test(before))); // doc 裁定: 明確な他者付与
+ // OCR の折り返し（「…斬撃威力増加1を\n付与」）で付与の述語が次行に落ちても他者付与として扱う。
+ const nextLine=(()=>{const n=src.indexOf("\n",end);return n<0?"":src.slice(n+1,Math.min(src.length,n+9)).replace(/\s/g,"");})();
+ const grantExcluded=(/^[、。]?を付与/.test(after)||/^[、。]?を付与/.test(after.replace(/\s/g,""))||/^[、。]?付与/.test(nextLine))&&(/(?:自分を除く|自分以外|自分を含まない)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名)/.test(before))); // doc 裁定: 明確な他者付与
     if((/対象の(?:スキル|ダイス)?\s*$/.test(before)&&/(?:スキル|ダイス)?威力/.test(m[0]))||/対象の(?:スキル|ダイス)威力\s*$/.test(before)||(!p.matchPower&&/マッチ(?:の)?\s*$/.test(before)))continue;
     // 属性を明示した「〜スキルのダイス威力±N」は属性一致時のみ計上し、不一致分を素の威力として拾わない。
     if(!p.targetGroup&&/(?:斬撃|貫通|打撃|銃撃)(?:\s*[・、／\/]\s*(?:斬撃|貫通|打撃|銃撃))*\s*(?:スキル)?(?:の)?(?:ダイス)?\s*$/.test(before)&&!/(?:斬撃|貫通|打撃|銃撃)/.test(String(prefix||"")))continue;
