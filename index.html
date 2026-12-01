@@ -581,7 +581,7 @@ const domain=(()=>{
      }
     }
      const excludedRecipient=!recipient.applies||grantExcluded;
-     const conditional=/代わりに/.test(context)||unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|なければ|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|最初のR|舞台開始時|時[、,：:]|とき[、,：:]/.test(context)||event||afterResolution;
+     const conditional=/代わりに/.test(context)||unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|なければ|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|最初のR|舞台開始時|時[、,：:]|とき[、,：:]/.test(context)||/^[0-9０-９]+[：:]/.test(context)||event||afterResolution;
     const targetType=p.targetGroup?m[p.targetGroup]:null;
     const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
     reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context).concat(/次のR|次R/.test(context)?["deferred"]:[]),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
