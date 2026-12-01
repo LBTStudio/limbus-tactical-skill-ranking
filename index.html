@@ -663,7 +663,7 @@ const domain=(()=>{
    const m=domain.kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill);
    for(const x of m.reasons){
     if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
-    const nextDie=x.diceCount&&/次のダイス/.test(String(x.context||""));
+    const nextDie=/次のダイス/.test(String(x.context||""))&&!/このダイス/.test(String(x.source||""));
     const targets=x.scope==="all"?(nextDie?[Math.min(i+1,dice.length-1)]:[i]):x.targets;
     const candidate={...x,targets};
     candidates.push(candidate);
