@@ -488,6 +488,9 @@ const domain=(()=>{
     // 属性を明示した「〜スキルのダイス威力±N」は属性一致時のみ計上し、不一致分を素の威力として拾わない。
     if(!p.targetGroup&&/(?:斬撃|貫通|打撃|銃撃)(?:\s*[・、／\/]\s*(?:斬撃|貫通|打撃|銃撃))*\s*(?:スキル)?(?:の)?(?:ダイス)?\s*$/.test(before)&&!/(?:斬撃|貫通|打撃|銃撃)/.test(String(prefix||"")))continue;
     if(p.matchPower&&/(?:対象|相手|敵|味方)の$/.test(before))continue;
+    // 「対象のダイスが防御ダイスなら対象のダイス威力-5」は相手のダイスを下げる
+    // マッチ補正で、こちらの威力EVには入らない（夜明事務所フィクサー ロンド「射出」）。
+    if(/(?:対象|相手|敵)のダイス/.test(before+after)&&/威力/.test(m[0]))continue;
     if(p.matchPower&&before.trim()&&!/^[^\s、。]{1,8}$/.test(before.trim())&&!/(?:自分|自身|本人|マッチ進行時|マッチ開始時|戦闘開始時|使用時|使用前|攻撃時|攻撃前|なら|場合|ご\s*とに|につき|数だけ|数の|速度差|攻撃スキルの|との|時|なら|場合|以上|以下|未満|高ければ|低ければ|最大|消費|超過|\d+d\d+に変更|\d+：)/.test(before))continue;
   if(p.matchPower&&!before.trim()&&src.indexOf("。")<0)continue;
     if(p.matchPower&&/対象が味方(?:なら|であれば)/.test(before))continue;
@@ -1215,7 +1218,7 @@ function addPersona(p){
   const normSrc=x=>String(x.source||"").replace(/\s/g,"");
   pass.candidates=pass.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&x.value===y.value));
   effect.candidates=effect.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&y.unresolved&&!x.unresolved));
-  effect.candidates=effect.candidates.filter((x,i,arr)=>arr.findIndex(y=>normSrc(x)===normSrc(y))===i);
+  effect.candidates=effect.candidates.filter((x,i,arr)=>arr.findIndex(y=>normSrc(x)===normSrc(y)&&String(y.targets)===String(x.targets))===i);
   effect.candidates.push(...deferred.candidates);effect.reasons.push(...deferred.reasons);
   for(const m of MANUAL_DICE_CANDIDATES){
     if(p.name!==m.persona||skill.name!==m.skill)continue;
