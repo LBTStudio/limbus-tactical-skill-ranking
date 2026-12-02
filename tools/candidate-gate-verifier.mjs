@@ -39,9 +39,23 @@ function refValue(x){
   return 0;
 }
 
-function refGate(x){
+// ref 285: 「N未満ならX。M以上なら代わりにY」「N以上ならX。M以上ならX'へ変更」は
+// 排他分岐で、前件の威力補正は EV に入れない。変更先が威力・d値の場合だけが分岐。
+const BRANCH_COND=/\d+(?:以上かつ\d+未満|以上|未満|以下|超)なら/;
+const isPowerChange=c=>/代わりに[^。]{0,24}(?:威力|d値|d数)/.test(c)||/(?:マッチ威力|スキル威力|威力|d値|d数)[^。]{0,6}(?:へ変更|に変更)/.test(c);
+function branchExcluded(skill,src){
+  if(!skill||!src)return false;
+  const clauses=String(skill.effect||"").replace(/\s/g,"").split("。").filter(Boolean);
+  if(!clauses.some(isPowerChange))return false;
+  const idx=clauses.findIndex(c=>{const ci=c.search(BRANCH_COND),si=c.indexOf(src);return si>=0&&ci>=0&&si>ci;});
+  if(idx<0)return false;
+  const rest=clauses.slice(idx+1);
+  return rest.some(isPowerChange)&&rest.some(c=>BRANCH_COND.test(c)||isPowerChange(c));
+}
+function refGate(x,skill){
   // ref 193: 事後効果・他者付与・受け手未確定は除外
   if(x.afterResolution||x.excludedRecipient||x.recipientUnresolved)return false;
+  if(branchExcluded(skill,x.source))return false;
   const v=refValue(x);
   // ref 172: 負の記述は負のまま（正に転換しない）。加算は正の候補だけ（ref 190）
   // ref 170: 数値確定は負でもそのまま。ref 172: 未解決の負は加算しない
@@ -54,7 +68,7 @@ for(const r of ctx.api.records){
     total++;
     const tv=ctx.api.candidateValue(x),rv=refValue(x);
     if(tv!==rv&&badV.length<30)badV.push({p:r.persona.name,s:r.skill.name,src:x.source,label:x.label,tv,rv,unresolved:x.unresolved,ctx:String(x.context||"").slice(0,100)});
-    const tg=ctx.api.conditionModifierEnabled(x),rg=refGate(x);
+    const tg=ctx.api.conditionModifierEnabled(x),rg=refGate(x,r.skill);
     if(tg!==rg&&badG.length<30)badG.push({p:r.persona.name,s:r.skill.name,src:x.source,label:x.label,tg,rg,after:x.afterResolution,excl:x.excludedRecipient,unres:x.recipientUnresolved,cats:x.conditionCategories});
   }
 }

@@ -56,7 +56,7 @@ function rawClause(p,x){
   }
   return flatField(best);
 }
-function expectedGate(raw,x,persona){
+function expectedGate(raw,x,persona,skill){
   if((x.conditionCategories||[]).includes("deferred")){globalThis.__gr='deferred';return !x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved;}
   if(x.afterResolution||x.excludedRecipient||x.recipientUnresolved){globalThis.__gr='toolgate';return false;}
   const src=String(x.source||"").replace(/\s/g,"");
@@ -67,6 +67,21 @@ function expectedGate(raw,x,persona){
   const at=clause.indexOf(src),before=at<0?clause:clause.slice(0,at),after=at<0?"":clause.slice(at+src.length);
   // doc 184: 条件成立時に使用するスキルは攻撃後イベントでも条件付き候補として有効
   if(/条件成立時に使用するスキル|(?:に|へ)変更/.test(String(x.label||"")+src)){globalThis.__gr='conditional-skill';return !x.excludedRecipient&&!x.recipientUnresolved;}
+  // doc 285「代わりに」は排他分岐。原典のスキル効果を句（。区切り）に分け、
+  // src を含む句が「N以上/未満/以下/超なら」の前件で、後続の句が威力・d値への
+  // 変更なら EV から外す（内訳には残す）。
+  const isPowerChange=c=>/代わりに[^。]{0,24}(?:威力|d値|d数)/.test(c)||/(?:マッチ威力|スキル威力|威力|d値|d数)[^。]{0,6}(?:へ変更|に変更)/.test(c);
+  const BRANCH=/\d+(?:以上かつ\d+未満|以上|未満|以下|超)なら/;
+  if(at>=0&&skill){
+   const clauses=String(skill.effect||"").replace(/\s/g,"").split("。").filter(Boolean);
+   // 原典は改行で句が切れており、タイミング見出し（使用時：等）も句の境界。
+   // src が分岐条件より後ろにある句だけが前件側。OCR で同じ句に別効果が
+   // 併記されている場合（対象の振動が6ごとに…15未満なら）は対象外。
+   const idx=clauses.findIndex(c=>{const ci=c.search(BRANCH),si=c.indexOf(src);return si>=0&&ci>=0&&si>ci;});
+   if(idx>=0&&BRANCH.test(clauses[idx])&&clauses.slice(idx+1).some(isPowerChange)&&clauses.slice(idx+1).some(c=>BRANCH.test(c)||isPowerChange(c))){
+    globalThis.__gr='alt-branch';return false;
+   }
+  }
   if(at>=0&&AFTER.test(before)){globalThis.__gr='after';return false;}
   if(at>=0&&/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before)){globalThis.__gr='target';return false;}
   globalThis.__gr='ok';return true;
@@ -82,7 +97,7 @@ for(const r of ctx.api.records){
   for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
     if(!x.conditional)continue;
     checked++;
-    globalThis.__gr='';const want=expectedGate(raw,x,r.persona);const reason=globalThis.__gr;
+    globalThis.__gr='';const want=expectedGate(raw,x,r.persona,r.skill);const reason=globalThis.__gr;
     const got=!!ctx.api.conditionModifierEnabled(x);
     // candidates with non-finite non-positive value are never applied (ref 190/193)
     const valueOk=ctx.api.candidateValue(x)>0;

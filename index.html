@@ -190,7 +190,7 @@ const domain=(()=>{
  function conditionModifierEnabled(x,requireMaster=true){readSettings();
   const targetFilter=String(settings.values.targetConditionFilter||"").trim().toLocaleLowerCase("ja");
   const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>domain.targetConditionMatches(item,targetFilter));
-  return (!requireMaster||!!settings.checked.includeConditional)&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||domain.candidateValue(x)>0)&&targetMatches&&
+  return (!requireMaster||!!settings.checked.includeConditional)&&!x.afterResolution&&!x.excludedRecipient&&!x.branchExcluded&&!x.recipientUnresolved&&(Number.isFinite(x.value)||domain.candidateValue(x)>0)&&targetMatches&&
    (x.conditionCategories||["other"]).every(k=>settings.conditions[k]??true);
  }
  function conditionalPerDie(r,index,mode="selected",source="both"){readSettings();
@@ -1261,24 +1261,29 @@ function addPersona(p){
    r.manualMatchOffset=(r.manualMatchOffset||0)+(Number(x.value)||0);
   }
  }
- // 同一スキル内の「N以上ならX。M以上ならYへ変更／代わりにY」は排他分岐。
-// 前件の補正は内訳に残すが EV から除外し、マッチ威力は offset でダメージ側の減算を維持する。
-for(const r of records){
+ // 「15未満なら+2。15以上なら代わりに+3」「3以上なら+3。5以上なら+5へ変更」は
+ // 排他分岐（reference.md:285）。前件の補正は内訳に残すが EV から外し、
+ // マッチ威力は offset でダメージ側の減算を維持する。
+ // 変更先が威力・d値でない「破壊不能ダイスに変更」などは別効果なので対象外。
+ const isPowerChange=c=>/代わりに[^。]{0,24}(?:威力|d値|d数)/.test(c)||/(?:マッチ威力|スキル威力|威力|d値|d数)[^。]{0,6}(?:へ変更|に変更)/.test(c);
+ const BRANCH_COND=/\d+(?:以上かつ\d+未満|以上|未満|以下|超)なら/;
+ for(const r of records){
   if(r.persona!==p)continue;
-  if(!/代わりに|へ変更|に変更/.test([String(r.skill?.effect||""),String(r.persona?.passives||""),String(r.persona?.passive_effect||"")].join("\n")))continue;
-  const clauses=String(r.skill?.effect||"").replace(/\s/g,"").split("。");
-  for(let i=0;i<clauses.length-1;i++){
-   const later=clauses.slice(i+1).find(c=>/代わりに|へ変更|に変更/.test(c)&&!/追加で|さらに/.test(c));
-   if(!later||!/\d+以上/.test(clauses[i]))continue;
-   const cond=clauses[i].match(/([^。]{0,30}?\d+以上なら)/)?.[1]||"";
-   if(!cond)continue;
-   const prefix=cond;
+  const clauses=String(r.skill?.effect||"").replace(/\s/g,"").split("。").filter(Boolean);
+  if(!clauses.some(isPowerChange))continue;
+  for(let i=0;i<clauses.length;i++){
+   if(!BRANCH_COND.test(clauses[i]))continue;
+   if(!clauses.slice(i+1).some(c=>BRANCH_COND.test(c)||isPowerChange(c)))continue;
+   if(!clauses.slice(i+1).some(isPowerChange))continue;
+   const seg=clauses[i].split(/[。、：\n]/).find(s2=>BRANCH_COND.test(s2))||"";
+   const prefix=seg.match(/(\d+(?:以上かつ\d+未満|以上|未満|以下|超)なら)/)?.[1]||"";
+   if(!prefix)continue;
    for(const field of CANDIDATE_FIELDS)for(const x of (r[field]||[])){
-    if(x.manualExcluded)continue;
+    if(x.manualExcluded||x.branchExcluded)continue;
     const label=String(x.label||"");
     if(!/マッチ威力|威力|d値|d数/.test(label))continue;
     if(!String(x.context||"").replace(/\s/g,"").includes(prefix))continue;
-    x.manualExcluded=true;
+    x.branchExcluded=true;
     if(/マッチ威力/.test(label))r.manualMatchOffset=(r.manualMatchOffset||0)+(Number.isFinite(x.value)?x.value:domain.candidateValue(x));
    }
   }
