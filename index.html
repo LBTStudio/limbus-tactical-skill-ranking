@@ -666,8 +666,11 @@ const domain=(()=>{
    const m=domain.kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill);
    for(const x of m.reasons){
     if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
-    const nextDie=/次のダイス/.test(String(x.context||""))&&!/このダイス/.test(String(x.source||""));
-    const targets=x.scope==="all"?(nextDie?[Math.min(i+1,dice.length-1)]:[i]):x.targets;
+    // 「次のダイス」「最後のダイス」「最初のダイス」は現在のダイスではない。
+    const lastDie=/最後のダイス/.test(String(x.context||""));
+    const firstDie=/最初のダイス/.test(String(x.context||""));
+    const nextDie=lastDie||(/次のダイス/.test(String(x.context||""))&&!/このダイス/.test(String(x.source||"")));
+    const targets=x.scope==="all"?(lastDie?[dice.length-1]:firstDie?[0]:nextDie?[Math.min(i+1,dice.length-1)]:[i]):x.targets;
     const candidate={...x,targets};
     candidates.push(candidate);
     if(!candidate.excludedRecipient&&!candidate.conditional&&!candidate.unresolved&&Number.isFinite(candidate.value))for(const target of targets)if(target>=0&&target<perDie.length)perDie[target]+=candidate.value;
