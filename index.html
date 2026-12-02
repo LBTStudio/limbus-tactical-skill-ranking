@@ -556,7 +556,10 @@ const domain=(()=>{
      const afterResolutionRaw=/(?:マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時|死亡時|退却時)/.test(src.slice(effectiveStart,start))||(/^の威力/.test(String(m[0]))&&/次のダイス/.test(before)&&/的中時/.test(before));
      // deferred 別枠は「次のRに…威力…を得る」（自分の獲得）だけ（reference.md:264,278）。
      // 付与・与えるは他者への受け渡しで、時制が次のRでもこの攻撃の事後判定は変わらない。
-     const deferredPower=/次のR|次R/.test(src.slice(lineStart,Math.min(src.length,end+20)))&&/威力|マッチ威力/.test(String(m[0]))&&/得る|獲得/.test(src.slice(end,Math.min(src.length,end+20)));
+     // 「次のRに〈威力句〉を得る」の3要素が同一句に揃うときだけ deferred。
+     // 行全体を走査すると後続句の「次のRに…ダメージ量増加…を得る」を拾い、
+     // 「マッチ敗北時：スキル威力+2」まで deferred（=事後判定の取消）にしてしまう。
+     const deferredPower=/次のR|次R/.test(src.slice(Math.max(0,start-160),start))&&/威力|マッチ威力/.test(String(m[0]))&&/^[^。\n]*?(?:得る|獲得)/.test(src.slice(end,Math.min(src.length,end+40)));
      const afterResolution=deferredPower?false:afterResolutionRaw;
     const targetConditions=targetConditionDetails(context);
     const previousClauseStart=Math.max(src.lastIndexOf("。",clauseStart-2)+1,src.lastIndexOf("\n",clauseStart-2)+1);
@@ -660,14 +663,16 @@ const domain=(()=>{
   const dice=skill.dice||[],perDie=Array(dice.length).fill(0),reasons=[],candidates=[];
   const wholeText=String(skill.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力");
   const whole=domain.kindMods(wholeText,skill.type||"",dice,persona,skill);
-  coexistingMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
-   supplementMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
   for(const x of whole.reasons){
    if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
    candidates.push(x);
    if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<perDie.length)perDie[i]+=x.value;
    reasons.push(formatModifierReason(x));
   }
+  // 補完は kindMods の結果を candidates に入れた後に走らせる。先に走らせると
+  // 重複判定が空集合を見て同じ句を二重に追加する。
+  coexistingMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
+   supplementMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
   dice.forEach((d,i)=>{
    const m=domain.kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill);
    for(const x of m.reasons){
@@ -1265,7 +1270,9 @@ function addPersona(p){
   const normSrc=x=>String(x.source||"").replace(/\s/g,"");
   pass.candidates=pass.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&x.value===y.value));
   effect.candidates=effect.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&y.unresolved&&!x.unresolved));
-  effect.candidates=effect.candidates.filter((x,i,arr)=>arr.findIndex(y=>normSrc(x)===normSrc(y)&&String(y.targets)===String(x.targets))===i);
+  // 同一 source でも句が違えば別の条件付き補正（「破裂5以上なら+1」「出血5以上なら+1」）。
+  // 句の本文まで一致するときだけ重複として畳む。
+  effect.candidates=effect.candidates.filter((x,i,arr)=>arr.findIndex(y=>normSrc(x)===normSrc(y)&&String(y.targets)===String(x.targets)&&String(y.context||"").replace(/\s/g,"")===String(x.context||"").replace(/\s/g,""))===i);
   effect.candidates.push(...deferred.candidates);effect.reasons.push(...deferred.reasons);
   for(const m of MANUAL_DICE_CANDIDATES){
     if(p.name!==m.persona||skill.name!==m.skill)continue;
