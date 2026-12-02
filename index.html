@@ -1230,13 +1230,16 @@ function supplementMatchPower(text,candidates,targets,origin,format){
    if(/次のR|次R/.test(before))continue;
    if(MP_RESOURCE.test(before))continue;
    if(after.includes("を付与"))continue;
-   if(candidates.some(x=>String(x.source||"").replace(/\s/g,"")===m[0]))continue;
+   // 段階表の行番号は威力句に連結する（「マッチ威力+11Rに」「マッチ威力+12：基本…」）。
+   // 数字境界の切出しを重複判定より先に行う。後段だと m[0] が「+11」のまま
+   // 既存候補「+1」と別物と判定され、同じ句を二重に追加する。
    if(m[1]&&/^\d*：/.test(clause.slice(m.index+m[0].length,m.index+m[0].length+6))&&String(m[1]).length>1){
     m[1]=String(m[1])[0];m[0]="マッチ威力+"+m[1];
    }
    if(m[1]&&/^\d*R/.test(clause.slice(m.index+m[0].length,m.index+m[0].length+6))&&String(m[1]).length>1){
     m[1]=String(m[1])[0];m[0]="マッチ威力+"+m[1];
    }
+   if(candidates.some(x=>String(x.source||"").replace(/\s/g,"")===m[0]))continue;
    const stated=Number(m[1]||m[3]||0),neg=Number(m[2]||0),cap=Number(m[4]||0);
    if(neg||(!stated&&!cap))continue;
    const value=cap>stated?cap:stated;
