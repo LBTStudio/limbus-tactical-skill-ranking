@@ -483,6 +483,10 @@ const domain=(()=>{
     const after=src.slice(end,afterEnd);
  // OCR の折り返し（「…斬撃威力増加1を\n付与」）で付与の述語が次行に落ちても他者付与として扱う。
  const nextLine=(()=>{const n=src.indexOf("\n",end);return n<0?"":src.slice(n+1,Math.min(src.length,n+9)).replace(/\s/g,"");})();
+ // 受け手判定の tail は原則その行まで。ただし OCR で述語だけが次行へ落ちた
+ // 場合（「…威力増加2を\n付与」）は、その述語までを tail に含める。
+ // 「。」まで広げると次の文の「後方の味方」を拾い、自分の威力を他者付与と誤る。
+ const afterRecipient=/^(?:[、。]?(?:を)?付与|与える|獲得)/.test(nextLine)?after+nextLine:after;
  const grantExcluded=(/^[、。]?を付与/.test(after)||/^[、。]?を付与/.test(after.replace(/\s/g,""))||/^[、。]?付与/.test(nextLine))&&(/(?:自分を除く|自分以外|自分を含まない)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名)/.test(before))); // doc 裁定: 明確な他者付与
     if((/対象の(?:守備|攻撃|防御|回避)?(?:スキル|ダイス)?\s*$/.test(before)&&/(?:スキル|ダイス)?威力/.test(m[0]))||/対象の(?:スキル|ダイス)威力\s*$/.test(before)||(!p.matchPower&&/マッチ(?:の)?\s*$/.test(before)))continue;
     // 属性を明示した「〜スキルのダイス威力±N」は属性一致時のみ計上し、不一致分を素の威力として拾わない。
@@ -545,18 +549,20 @@ const domain=(()=>{
      const ocrMatchWrap=/^(?:ッチ)?威力(?:[+\-＋−]\d+)?/.test(src.slice(lineStart,start))&&/マ$/.test(previousLine);
      const wrapped=ocrMatchWrap||(/^の(?:威力|ダメージ量|マッチ威力)/.test(src.slice(lineStart,start))&&/ダイス$/.test(previousLine));
      const segStart=wrapped?(ocrMatchWrap?previousLineStart:clauseStart):lineStart;
-      const timingRe=/マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|使用時|使用前|攻撃前|マッチ開始時|戦闘開始時|舞台開始時|R開始時|戦線離脱(?:から)?復帰(?:した)?時|復帰(?:した)?時|破壊された時|破壊時/g;
+      const timingRe=/マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|死亡時|退却時|使用時|使用前|攻撃前|マッチ開始時|戦闘開始時|舞台開始時|R開始時|戦線離脱(?:から)?復帰(?:した)?時|復帰(?:した)?時|破壊された時|破壊時/g;
       let timingStart=segStart;
       for(const tm of src.slice(segStart,start).matchAll(timingRe))timingStart=Math.max(timingStart,segStart+tm.index);
       const effectiveStart=Math.max(timingStart,clauseStart);
-     const afterResolutionRaw=/(?:マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/.test(src.slice(effectiveStart,start))||(/^の威力/.test(String(m[0]))&&/次のダイス/.test(before)&&/的中時/.test(before));
-     const deferredPower=/次のR|次R/.test(src.slice(lineStart,Math.min(src.length,end+20)))&&/威力|マッチ威力/.test(String(m[0]));
+     const afterResolutionRaw=/(?:マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時|死亡時|退却時)/.test(src.slice(effectiveStart,start))||(/^の威力/.test(String(m[0]))&&/次のダイス/.test(before)&&/的中時/.test(before));
+     // deferred 別枠は「次のRに…威力…を得る」（自分の獲得）だけ（reference.md:264,278）。
+     // 付与・与えるは他者への受け渡しで、時制が次のRでもこの攻撃の事後判定は変わらない。
+     const deferredPower=/次のR|次R/.test(src.slice(lineStart,Math.min(src.length,end+20)))&&/威力|マッチ威力/.test(String(m[0]))&&/得る|獲得/.test(src.slice(end,Math.min(src.length,end+20)));
      const afterResolution=deferredPower?false:afterResolutionRaw;
     const targetConditions=targetConditionDetails(context);
     const previousClauseStart=Math.max(src.lastIndexOf("。",clauseStart-2)+1,src.lastIndexOf("\n",clauseStart-2)+1);
     const previousClause=src.slice(previousClauseStart,clauseStart);
     const inheritedExcludedAllyGrant=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?)[^、。\n]{0,24}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?(?:に|へ)[^。\n]{0,50}(?:増加|威力\s*[+-])[^。\n]{0,24}付与/.test(previousClause)&&/(?:追加で|さらに)/.test(before)&&/(?:付与|与える)/.test(after);
-    const recipient=inheritedExcludedAllyGrant?{scope:"other",applies:false}:modifierRecipient(before,after,persona);
+    const recipient=inheritedExcludedAllyGrant?{scope:"other",applies:false}:modifierRecipient(before,afterRecipient,persona);
     const recipientUnresolved=!!recipient.unresolved;
     unresolved=unresolved||recipientUnresolved;
     // A threshold on a buff attainable at its maximum (e.g. 指令の加護が9なら) is a valid maximum candidate.
@@ -1036,16 +1042,29 @@ function resourcePersistenceKnown(persona,resource){
 }
 function modifierRecipient(before,after,persona){
  const source=String(before||""),tail=String(after||"");
- const triggerMatches=[...source.matchAll(/戦闘開始時|R開始時|R終了時|ターン終了時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|相殺時|クリティカル/g)];
- const activeSource=source.slice(triggerMatches.length?triggerMatches[triggerMatches.length-1].index:0);
+ const triggerMatches=[...source.matchAll(/戦闘開始時|舞台開始時|R開始時|R終了時|ターン終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|被攻撃前|相殺時|クリティカル|死亡時|退却時/g)];
+ let activeSource=source.slice(triggerMatches.length?triggerMatches[triggerMatches.length-1].index:0);
+ // 前の文の述語（付与・得る…）で文が終わっている場合、その前の受け手は
+ // この威力句の受益者ではない（「…本国剣術1を付与／斬撃スキル威力+2」）。
+ // 句切りは述語の直後まで。直近の述語より前は探索しない。
+ {
+  const preds=[...activeSource.matchAll(/(?:付与|与える|得る|獲得|付く|変更|消滅|変換)(?!した|する|している|して|させ|され|し、)/g)];
+  if(preds.length)activeSource=activeSource.slice(preds[preds.length-1].index+preds[preds.length-1][0].length);
+ }
  const excludesSelf=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?|を含まない|を含まず|を含めない)[^、。\n]{0,24}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?(?:に|へ|の(?!数|人数|ごと))/.test(activeSource)||/他の味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?(?:に|へ|の(?!数|人数|ごと))/.test(activeSource)||/自分が付与した[^、。\n]{0,40}味方/.test(activeSource+" "+tail);
  if(excludesSelf)return {scope:"other",applies:false};
  const teamMatch=activeSource.match(/(?:^|[\s、。\n])(ウサギチーム|トナカイチーム|サイチーム|第四群司令官)[：:]\s*$/);
  if(teamMatch){const required=teamMatch[1],own=String(persona?.team||"");return {scope:"team",team:required,applies:!!own&&own===required};}
  const ownAffiliation=String(persona?.affiliation||"").replace(/所属/g,"");
- const sharedSkillContext=activeSource+" "+tail;
- if(/(?:味方全体|味方全員|全ての味方|すべての味方)[^、。\n]{0,16}(?:の|が)使用(?:している)?スキル/.test(sharedSkillContext))return {scope:"self",applies:true};
- if(/味方[^、。\n]{0,24}(?:の使用する|が使用する|が使う|の使用している|が使用している)スキル/.test(sharedSkillContext))return {scope:"allySelection",applies:true,unresolved:true};
+ const sharedSkillContext=(activeSource+" "+tail).replace(/\n/g,"");
+ // 味方が使うスキルへの言及は3類型に分かれる（reference.md:35,38,267,280）。
+ //  (a)「…する味方が使用するスキルの威力+1」= その味方のスキルへの付与 → 他者付与
+ //  (b)「…するスキルが打撃属性なら＋2」= 味方側を条件にした自分の威力 → 自分
+ //  (c)「味方全体が使用するスキル」= 自分のEVに効かない → 他者付与
+ const allySkillUse=/味方[^、。]{0,24}(?:の使用する|が使用する|が使う|の使用している|が使用している)スキル(?:が[^、。]{0,16}?(?:なら|場合|とき|時))?/.exec(sharedSkillContext);
+ if(allySkillUse)return /(?:なら|場合|とき|時)$/.test(allySkillUse[0])?{scope:"selfOrUnspecified",applies:true}:{scope:"allySelection",applies:true,unresolved:true};
+ // 「援護攻撃を付与した味方に…を付与」は付与先の味方が受益者で、誰かは状況依存。
+ if(/(?:付与|与えた|使用)した味方[^、。]{0,16}(?:に|へ)/.test(sharedSkillContext))return {scope:"allySelection",applies:true,unresolved:true};
  if(/(?:味方全体|味方全員|全ての味方|すべての味方)[^、。\n]{0,20}の指令の印スキル/.test(activeSource))return {scope:"self",applies:true};
  if(/(?:ランダムな)?[^、。]{0,20}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?の指令\s*の印スキル/.test(activeSource))return {scope:"allySelection",applies:true,unresolved:true};
  const sameAffCondition=activeSource.match(/自分と同じ所属の(?:キャラクター|味方|フィクサー)[^、。]{0,24}(?:が|は)[^、。]{0,20}(?:スキル|攻撃)[^、。]{0,12}(?:使う|使用する)/);
@@ -1066,12 +1085,20 @@ function modifierRecipient(before,after,persona){
   return {scope:"affiliation",affiliation:required,applies:!!own&&(own===required||own.startsWith(required))};
  }
  if(/(?:自分|自身|本人)を含む/.test(activeSource))return {scope:"self",applies:true};
- const grantRecipientMatch=activeSource.match(/((?:(?:両隣|前方|後方|ランダムな|優先して|優先的に|最も[^、。]{0,20}?)の?)?味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?に)[^、。]{0,24}$/);
+ const grantRecipientMatch=activeSource.match(/((?:(?:両隣|前方|後方|ランダムな|優先して|優先的に|最も[^、。]{0,20}?)の?)?(?:全ての|すべての)?味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?に)[^、。]{0,24}$/);
  const grantRemainder=grantRecipientMatch?activeSource.slice(grantRecipientMatch.index+grantRecipientMatch[1].length):"";
  const grantSuperseded=/\n[ \t　]*(?:戦闘開始時|R開始時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|相殺時|クリティカル)/.test(grantRemainder);
+ // 「全ての味方に…を付与」は自分を含むが、死亡時・退却時の付与は本人が既に
+ // 戦線にいないので自分は受益者にならない（reference.md:25）。
+ const selfInclusiveAllies=/(?:味方全体|味方全員|全ての味方|すべての味方)/.test(grantRecipientMatch?grantRecipientMatch[1]:"")&&!/(?:死亡時|退却時)/.test(activeSource);
  if(grantRecipientMatch&&!grantSuperseded&&/(?:付与|与える|獲得)/.test(tail)){
   const recipientText=grantRecipientMatch[1];
-  if(/味方(?:全体|全員)|全ての味方|すべての味方/.test(activeSource))return {scope:"self",applies:true};
+  // 死亡時・退却時の「全ての味方に…を付与」は、本人が既に戦線にいないので
+  // 自分は受益者にならない（reference.md:25）。
+  if(/(?:死亡時|退却時)/.test(activeSource))return {scope:"other",applies:false};
+  if(selfInclusiveAllies)return {scope:"self",applies:true};
+  // 「全ての味方に…を付与」は付与先が味方全体であり、付与元スキル自身の
+  // 威力EVには足さない（reference.md:35,281）。
   if(/(?:両隣|前方|後方)/.test(recipientText))return {scope:"other",applies:false};
   return {scope:"allySelection",applies:true,unresolved:true};
  }

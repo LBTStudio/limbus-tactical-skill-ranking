@@ -19,7 +19,8 @@ const A=ctx.api;
 const norm=s=>String(s||"").replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(l=>l.replace(/[ \t　]+/g,"")).join("\n");
 const flat=s=>String(s||"").replace(/\s/g,"").replace(/＋/g,"+").replace(/[－−]/g,"-");
 const joined=s=>norm(s).replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力");
-const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/;
+// 死亡時・退却時は攻撃を解決した後にしか起きない（reference.md:37,88）。
+const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時|死亡時|退却時)/;
 
 // --- 独立な受け手判定 ---------------------------------------------------
 // 根拠は用語リファレンスの裁定: 「味方の…」は自己包含、明示的自我除外・
@@ -29,7 +30,14 @@ function deriveRecipient(before,after,persona){
   const triggers=[...head.matchAll(/戦闘開始時|R開始時|R終了時|ターン終了時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|相殺時|クリティカル/g)];
   const active=head.slice(triggers.length?triggers[triggers.length-1].index:0);
   const judged=deriveRaw({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona,source:CURRENT_SRC,context:flat(head+" "+tail)});
-  const raw=judged||deriveFromRules({head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona});
+  // ルール層は before/after/source/clauseText/context を読む。head/tail だけを渡すと
+  // 全ルールが null を返し、監査が「常に false」を検証する空回りになる。
+  const raw=judged||deriveFromRules({
+    head,tail,active,clause:active+" "+tail,all:head+" "+tail,persona,
+    before:head,after:tail,source:CURRENT_SRC,
+    clauseText:head+String(CURRENT_SRC||"")+tail,
+    context:flat(head+" "+tail),
+  });
   // v3 は applies を「他者付与か」として返す。監査側の applies（本人に適用）へ変換する。
   const result=raw.otherGrant!==undefined
     ? {rule:(raw.ids||[]).join("+")||"v3",applies:!raw.otherGrant,unresolved:!!raw.unresolved}

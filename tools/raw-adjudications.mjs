@@ -64,16 +64,21 @@ export const RAW_RULES = [
   },
   {
     id: "ally-uses-skill-condition",
-    cite: "reference.md:38 — 特定の味方が使用するスキルを条件にすると受益者はその味方",
-    quote: "使用時：前方の味方1名の使用するスキルが嫉妬スキルなら",
-    test: s => /(?:前方|後方|両隣|ランダムな)の?味方(?:1名|一名|\d+名)?の(?:使用する|使用している)スキル/.test(s),
+    cite: "reference.md:38 — 特定の味方が使用するスキルへ威力を付与する句は受益者がその味方",
+    quote: "過半数的中時、次に行動する味方が使用するスキルのスキル威力+1",
+    // 「…スキルが打撃属性なら＋2」は味方側を条件にした自分の威力で、付与ではない。
+    test: (s, ctx) => {
+      const t = String(ctx?.clause || s).replace(/\s/g, "");
+      if (/(?:なら|場合|とき|時)$/.test(t)) return false;
+      return /(?:前方|後方|両隣|ランダムな|次に行動する)?の?味方(?:1名|一名|\d+名)?(?:の使用する|の使用している|が使用する|が使用している)スキル/.test(t);
+    },
     result: { applies: true, unresolved: true },
   },
   {
     id: "reception-ally-grant",
     cite: "reference.md:38 — 援護攻撃を付与した味方へ威力増加を付与する句は受益者未確定",
-    quote: "最大共鳴数が4以上なら、援護攻撃を付与した味方に傲慢威力増加1と傲慢ダメージ量増加2を付与",
-    test: (s, ctx) => /援護攻撃を付与した味方に/.test(String(ctx?.context || s).replace(/\s/g, ""))&&/最大共鳴数が4以上/.test(String(ctx?.context || s).replace(/\s/g, "")),
+    quote: "最も多い共鳴の共鳴数が4以上かつ傲慢共鳴なら、援護攻撃を付与した味方に傲慢威力増加1とダメージ量増加2を付与",
+    test: (s, ctx) => /援護攻撃を付与した味方に/.test(String(ctx?.context || s).replace(/\s/g, "")),
     result: { applies: true, unresolved: true },
   },
   {
