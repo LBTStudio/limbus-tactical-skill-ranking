@@ -1168,12 +1168,29 @@ function manualAuditNotes(r){
  return hit?hit.notes:[];
 }
 function damageBreakdown(r){const d=domain.flatDamage(r),rate=domain.critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+domain.damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
+// 「数値によって下記の効果を得る」の段階表（原典 core.txt 3075-3077行）は、
+// 数値を引数に1行を選ぶ表であって全段の合算ではない。各段はその段の全効果を
+// 書き直している（点穴は「火傷付与量+1」を全段で繰り返す）。よって最上段だけを残す。
+// 「…の効果をすべて得る」と明記された表（蜘蛛の巣 親指の子方 決闘高潮）は合算なので触らない。
 function uniqueEffectText(u){
- const name=String(u?.name||"");
- const desc=String(u?.desc||"").replace(/数値/g,name||"数値")
-  // 段階表記「1：…2：…」が抽出時に接合された場合、境界を復元する（原典 core.txt 3075-3077行）。
-  .replace(/(\d)\s*(\d：)/g,"$1。$2");
- const text=[name,desc,u.effect].filter(Boolean).join(" ");
+ const name=String(u?.name||'');
+ const stageTableSelect=text=>{
+  const s=String(text||'');
+  const rows=[...s.matchAll(/(?:^|[。．\n/／、,])\s*([1-9１-９])\s*[：:]([^\n/／]*)/g)];
+  if(rows.length<2)return s;
+  const head=s.slice(0,rows[0].index);
+  const nums=rows.map(r=>Number(String(r[1]).replace(/[１-９]/g,c=>String('１２３４５６７８９'.indexOf(c)+1))));
+  const consecutive=nums.every((n,k)=>n===k+1);
+  // 見出し「数値によって下記の効果を得る」はグループ代表エントリ側にあり、個別人格の
+  // 固有バフには無い。連番 1：/2：/3： が揃っていれば段階表と判定する。
+  if(!consecutive&&!/数値によって下記|数値によって以下|数値に応じて下記|数値に応じて以下/.test(head))return s;
+  const val=r=>Number(String(r[1]).replace(/[１-９]/g,c=>String('１２３４５６７８９'.indexOf(c)+1)));
+  return head+' '+rows.reduce((a,r)=>val(r)>val(a)?r:a)[2];
+ };
+ // 段階表の判定は「数値」を名前に置換する前に行う（置換後は表の見出しが崩れる）。
+ // 境界修復（`+1\n2：` を `。` で繋ぐ）より先に段階選択する。逆順だと行頭の連番が消えて表を検出できない。
+ const desc=stageTableSelect(String(u?.desc||'')).replace(/(\d)\s*(\d：)/g,'$1。$2').replace(/数値/g,name||'数値');
+ const text=[name,desc,u.effect].filter(Boolean).join(' ');
  const boundary=text.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\d+SAN\d+/);
  const ownText=boundary>=0?text.slice(0,boundary):text;
  return ownText.replace(/ディエーチ協会フィクサーの特定スキル威力上昇/g,"");

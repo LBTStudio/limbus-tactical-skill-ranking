@@ -19,13 +19,23 @@ const CONDITION=/なら|ならば|であれば|あれば|の場合|ご\s*とに|
 
 // doc 162: line wraps inside terms are joined before clause parsing.
 function norm(t){return String(t||"").replace(/\s/g,"").replace(/マッ\n?チ威力/g,"マッチ威力").replace(/(\d)(\d：)/g,"$1。$2");}
+// doc 285: 固有バフの段階表（1：/2：/3：）は数値を引数に1行を選ぶ表であって、
+// 全段の合算ではない。表の行を「連番で1から並ぶ行」と定義し、最上段の内容だけを残す。
+function stageRow(text){
+  const s=String(text||"").replace(/[、,]\s*(?=[0-9０-９]{1,2}\s*[：:])/g,"/");
+  const rows=[...s.matchAll(/(?:^|[。．\n/／、,])\s*([0-9０-９]{1,2})\s*[：:]([^\n/／]*)/g)]
+    .map(m=>({n:Number(String(m[1]).replace(/[０-９]/g,c=>String("０１２３４５６７８９".indexOf(c)))),body:m[2],at:m.index}));
+  if(rows.length<2)return s;
+  for(let i=0;i<rows.length;i++)if(rows[i].n!==i+1)return s;
+  return s.slice(0,rows[0].at)+" "+rows[rows.length-1].body;
+}
 function sources(p){
   const out=[["passive_effect",norm(p.passive_effect)],["passive_always",norm(p.passive_always)],["passives",norm(p.passives)]];
   for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){
     let d=String(b.desc||"");
     const boundary=d.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\d+SAN\d+/);
     if(boundary>=0)d=d.slice(0,boundary);
-    out.push(["unique:"+b.name,norm(d)]);
+    out.push(["unique:"+b.name,norm(stageRow(d))]);
   }
   for(const s of (p.skills||[])){
     out.push(["skill:"+s.name,norm(s.effect)]);
