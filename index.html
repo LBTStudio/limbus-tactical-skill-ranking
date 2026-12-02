@@ -505,8 +505,12 @@ const domain=(()=>{
     const priorContext=perUnitContext;
     // OCR の行折り返し（「SAN15ごと\nに」）で単位句が割れても資源スケーリングとして扱う。
     const perUnit=/(?:ごとに|につき|数だけ|数の|人数だけ|数値.{0,8}だけ|\/\d+だけ|.{1,10}だけ|\d+ごとに|\d+につき)/.test(priorContext.replace(/\s/g,""));
-    const resourceScaling=resourceScalingDetails(context);
-    const resourceCondition=resourceConditionDetails(context);
+    // 資源条件は威力句と同一句節に属するものだけを見る。行全体を渡すと
+    // 直前の別タイミング句（「使用前：自分の電圧が3以上なら」）の資源を
+    // 現在の威力句（「使用時：充電が10以上なら…d値+2」）に結び付け、供給 0 で落とす。
+    const clauseBefore=(()=>{const tm=[...before.matchAll(/戦闘開始時|舞台開始時|R開始時|R終了時|ターン終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|被攻撃前|相殺時|クリティカル|死亡時|退却時/g)];return tm.length?before.slice(tm[tm.length-1].index):before;})();
+    const resourceScaling=resourceScalingDetails(clauseBefore+after);
+    const resourceCondition=resourceConditionDetails(clauseBefore+after);
     // Match power does not use resource conditions/scaling or resonance; those remain separate from skill-power modifiers.
     if(p.matchPower){const mpMarkers=["使用時：","使用時:","使用時、","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃時、","攻撃前：","攻撃前、","使用前：","的中時、","マッチ敗北時：","攻撃後：","攻撃後、","自分の","対象の","今回の戦闘の間","今回","戦闘中"];const mpStart=Math.max(clauseStart,...mpMarkers.map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));let mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);for(const t of mpMarkers){const i=src.indexOf(t,end);if(i>=0&&i<mpEnd)mpEnd=i;}if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd)))continue;}
     const rangeValue=p.range?Number(m[3]||0):0;
@@ -704,7 +708,10 @@ const domain=(()=>{
   const grants=[],selected=new Set(domain.selectedResourceSupportPassives()),unknownSources=[],unknownSupport=[],excludedRecipients=[],excludedSources=[];
   const affiliation=String(persona?.affiliation||affiliationFromName(persona?.name||""));
   const escaped=resource.replaceAll("[","\\[").replaceAll("]","\\]");
-  const grantPattern=new RegExp("(?:("+escaped+")\\s*(\\d+)\\s*を得る|("+escaped+")を\\s*(\\d+)\\s*(?:得る|回復)|("+escaped+")\\s*(\\d+)\\s*回復)","g");
+  // OCR が資源名の途中で改行する（「火\n傷4を得る」）と付与を検出できず、
+  // 条件閾値が供給 0 として落ちる。資源名の文字間だけ改行を許す。
+  const looseEscaped=[...String(resource)].map(ch=>escapeRe(ch)).join("\\s*");
+  const grantPattern=new RegExp("(?:("+looseEscaped+")\\s*(\\d+)\\s*を得る|("+looseEscaped+")を\\s*(\\d+)\\s*(?:得る|回復)|("+looseEscaped+")\\s*(\\d+)\\s*回復)","g");
   const addGrants=(text,label,mode,target=grants)=>{
    const source=String(text||"");
    for(const m of source.matchAll(grantPattern)){
@@ -747,7 +754,7 @@ const domain=(()=>{
   for(const [label,text] of ownSources){
    addGrants(text,label,"passive");
    const source=String(text||"");
-   const recipientGrant=new RegExp(escaped+"\\s*\\d+\\s*を付与","g");
+   const recipientGrant=new RegExp(looseEscaped+"\\s*\\d+\\s*を付与","g");
    for(const match of source.matchAll(recipientGrant)){
     const before=source.slice(Math.max(0,match.index-90),match.index);
     if(/自分を含めて|生存している|編成|人数|[一二三四五六七八九十\\d]+名以上|同じ所属/.test(before)){
