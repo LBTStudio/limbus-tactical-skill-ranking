@@ -5,6 +5,7 @@ const checks = [
   ["reference-derived-oracle.mjs", /"mismatch":\s*0/],
   ["clean-room-oracle.mjs", /"mismatch":\s*0/],
   ["raw-json-independent-audit.mjs", /"mismatch":\s*0/],
+  ["corpus-verify.mjs", /"misses":0/],
   ["match-power-independent-audit.mjs", /"missing":\s*0,"extra":\s*0,"valueBad":\s*0/],
   ["conditional-gate-independent-audit.mjs", /"mismatch":\s*0/],
   ["ui-filter-consistency-audit.mjs", /"mismatch":\s*0/],
