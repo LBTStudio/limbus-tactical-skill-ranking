@@ -1,7 +1,8 @@
-// 埋め込みデータの本編・E.G.Oテキストを原典PDFテキスト層コーパスと照合する。
-// コーパスは LIMBUS_BUILD_TERMINAL リポジトリの data/provenance/*.txt
-// (tools/provenance/extract_pdf_corpus.py が原典PDFから書き出したもの)。
-// 不在の環境では skip で通す。本編の文がコーパスに現れない = 原典との文字差分なので失敗させる。
+// 埋め込みデータの全テキスト(本編・E.G.O・appendix)を原典PDFテキスト層コーパスと照合する。
+// 3冊(基本・特定抽出パック・アンロックド・シンク)のコーパスは LIMBUS_BUILD_TERMINAL
+// リポジトリの data/provenance/*.txt(extract_pdf_corpus.py の出力)。別冊抽出版は
+// tools/provenance/betsatsu.txt に同梱し appendix 人格をカバーする。
+// どちらも無い環境では skip で通す。文がコーパスに現れない = 原典との文字差分なので失敗させる。
 //
 // 正規化の根拠(照合を通すために吸収する表記差):
 // - 長音記号: 原典テキスト層は ―(U+2015) を使いデータは ー(U+30FC)
@@ -16,6 +17,9 @@ import { loadApp } from "./app-sandbox.mjs";
 
 const PROV = process.env.LBT_PROVENANCE || path.resolve("..", "LIMBUS_BUILD_TERMINAL", "data", "provenance");
 const FILES = ["core.txt", "pack1.txt", "supplement.txt", "plain_full.txt", "layout_full.txt"];
+// 別冊『アンロックド・シンク』(公式Dropbox配布)の抽出テキスト。リポジトリ内に同梱し
+// appendix 人格の照合に使う。原典更新時は tools/provenance/README.md の手順で再抽出する。
+const BETSATSU = path.resolve("tools", "provenance", "betsatsu.txt");
 
 const longVowel = s => String(s || "").replace(/[\u2015\u2500\uFF0D]/g, "ー").replace(/[０-９]/g, c => String("０１２３４５６７８９".indexOf(c)));
 const content = s => longVowel(s).replace(/[^一-龥ぁ-んァ-ヶーA-Za-z0-9ａ-ｚＡ-Ｚ]/g, "");
@@ -27,18 +31,28 @@ const KNOWN_EXCEPTIONS = new Set([
   "ワザリングハイツ・ワイルドハント|skill:レクイエム|使用前：自分にデュラハンがあるなら、このスキルを「死ぬまで走れ、デュラハンよ」に変更",
 ]);
 
-if (!fs.existsSync(path.join(PROV, FILES[0]))) {
+if (!fs.existsSync(path.join(PROV, FILES[0])) && !fs.existsSync(BETSATSU)) {
   console.log(JSON.stringify({ corpus: "absent", skipped: 1, checked: 0, misses: 0, exceptions: 0 }));
   process.exit(0);
 }
 
 let corpus = "";
-for (const f of FILES) if (fs.existsSync(path.join(PROV, f))) corpus += fs.readFileSync(path.join(PROV, f), "utf8") + "\n";
+let hasBooks = false;
+for (const f of FILES) if (fs.existsSync(path.join(PROV, f))) { corpus += fs.readFileSync(path.join(PROV, f), "utf8") + "\n"; hasBooks = true; }
+let betsatsu = false;
+if (fs.existsSync(BETSATSU)) { corpus += fs.readFileSync(BETSATSU, "utf8") + "\n"; betsatsu = true; }
+if (!corpus.trim()) {
+  console.log(JSON.stringify({ corpus: "absent", skipped: 1, checked: 0, misses: 0, exceptions: 0 }));
+  process.exit(0);
+}
 const hay = content(corpus.replace(/PAGE\s*\d+/g, " "));
+// 3冊コーパスが無い(別冊のみ)環境では本編分を担保できないので、ミスは報告のみで pass。
+const strict = hasBooks;
 
 const s = loadApp();
 const data = JSON.parse(s.dataText("persona-data"));
-const P = [...(data.normal_personas || []), ...(data.tokui_personas || []), ...(data.egos || [])];
+const appendix = JSON.parse(s.dataText("appendix-data"));
+const P = [...(data.normal_personas || []), ...(data.tokui_personas || []), ...(data.egos || []), ...appendix];
 
 let checked = 0, misses = 0, exceptions = 0;
 const bad = [];
@@ -63,6 +77,6 @@ for (const p of P) {
     }
   }
 }
-const out = { corpus: "ok", checked, misses, exceptions, samples: bad };
+const out = { corpus: "ok", strict, betsatsu, checked, misses, exceptions, samples: bad };
 console.log(JSON.stringify(out));
-process.exit(misses ? 1 : 0);
+process.exit(strict && misses ? 1 : 0);
