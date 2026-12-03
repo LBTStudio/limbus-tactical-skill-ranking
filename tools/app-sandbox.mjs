@@ -12,7 +12,7 @@ export const FILTER_IDS = [
 
 // クリーンルーム・オラクルが参照する要素定義。初期値は原文どおり。
 export const APP_DEFS = {
-  sort: { type: "select-one", value: "selected" },
+  sort: { type: "select-one", value: "both" },
   critRate: { type: "number", value: "0" },
   targetCount: { type: "number", value: "1" },
   includePassive: { type: "checkbox", checked: false },
