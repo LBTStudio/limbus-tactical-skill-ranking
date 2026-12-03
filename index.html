@@ -536,11 +536,19 @@ const domain=(()=>{
     let resourceSupply=null;
     if(perUnit&&resourceScaling?.self&&persona){
      resourceSupply=domain.resourceSupplyFor(persona,skill,resourceScaling.resource);
-     if(resourceSupply.known&&!resourceSupply.unresolved){
+     // reference.md:251 — 資源スケールは既知の供給量で計算する。
+     // 未知の供給源があっても、既知分だけで算出し、上限（最大値）へは丸めない。
+     const raw=Number(String(m[2]||"0").replace(/\s/g,""));
+     if(resourceSupply.known){
       const attainable=Math.floor(resourceSupply.total/resourceScaling.per);
-      const raw=Number(String(m[2]||"0").replace(/\s/g,""));
       value=(raw<0?-1:1)*Math.min(cap>0?cap:Infinity,attainable*Math.abs(raw));
       unresolved=false;
+     }else if(resourceSupply.maximum!=null){
+      // 供給源が未検出でも、同名バフの最大値を上限にスケール値を出す。
+      // 狂信 max10 / 2ごとに+1 は最大+5 で、スキル側の（最大10）には到達しない。
+      const attainable=Math.floor(resourceSupply.maximum/resourceScaling.per);
+      value=(raw<0?-1:1)*Math.min(cap>0?cap:Infinity,attainable*Math.abs(raw));
+      unresolved=true;
      }else{value=null;unresolved=true;}
     }else if(perUnit){value=null;unresolved=true;}
     if(!perUnit&&resourceCondition?.self&&persona){
@@ -719,7 +727,7 @@ const domain=(()=>{
   // 条件閾値が供給 0 として落ちる。資源名の文字間だけ改行を許す。
   const looseEscaped=[...String(resource)].map(ch=>escapeRe(ch)).join("\\s*");
   // 「火傷3を得てダメージ量+2」のように「得て」で続く付与も同じ資源獲得。
-  const grantPattern=new RegExp("(?:("+looseEscaped+")\\s*(\\d+)\\s*を得(?:る|て)|("+looseEscaped+")を\\s*(\\d+)\\s*(?:得る|得て|回復)|("+looseEscaped+")\\s*(\\d+)\\s*回復)","g");
+  const grantPattern=new RegExp("(?:("+looseEscaped+")\\s*(\\d+)\\s*を得(?:る|て)|("+looseEscaped+")\\s*(\\d+)\\s*(?:と|、)[^。\\n]{0,40}?得(?:る|て)|("+looseEscaped+")を\\s*(\\d+)\\s*(?:得る|得て|回復)|("+looseEscaped+")\\s*(\\d+)\\s*回復)","g");
   const addGrants=(text,label,mode,target=grants)=>{
    const source=String(text||"");
    for(const m of source.matchAll(grantPattern)){
