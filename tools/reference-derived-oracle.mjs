@@ -48,6 +48,34 @@ function scopeSlot(text,skill){
   }).join("\n");
 }
 
+// doc 71+292: 「代わりに」は排他分岐。同じ指標を置き換えるときは置換前を計上しない。
+// 置換前を探す範囲は同一句節から 1 句節前まで（閃弓は同一行内、焼き尽くすは前句）。
+const branchKind=v=>/クリティカル/.test(v)?"crit":/ダメージ量/.test(v)?"dmg":/マッチ威力/.test(v)?"match":"power";
+const branchMetric=/(クリティカルダメージ量?|ダメージ量|マッチ威力|スキル威力|威力)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/;
+function dropReplaced(text,kind){
+  // tool の norm と同じ結合（数字の前の改行は残す）
+  let t=String(text||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
+  const marks=[...t.matchAll(/代わりに/g)].map(m=>m.index).reverse();
+  for(const at of marks){
+    const cur=t.slice(at,at+90);
+    const alt=cur.match(branchMetric);
+    if(!alt||branchKind(alt[1])!==kind)continue;
+    let end=at,found=null,len=0;
+    for(let hop=0;hop<2&&!found;hop++){
+      const start=Math.max(0,end-110);
+      const seg=t.slice(start,end);
+      const b=Math.max(seg.lastIndexOf("。"),seg.lastIndexOf("\n"));
+      const part=seg.slice(b+1);
+      const ms=[...part.matchAll(new RegExp(branchMetric.source,"g"))].filter(m=>branchKind(m[1])===kind);
+      if(ms.length){const m=ms[ms.length-1];found=start+b+1+m.index;len=m[0].length;}
+      end=start+b;
+      if(end<=0)break;
+    }
+    if(found!=null)t=t.slice(0,found)+t.slice(found+len);
+  }
+  return t;
+}
+
 // doc 22,26,35,57,58: 除外語（被ダメージ・受ける・与えた・付与・次R・回復・SAN・割合）
 const BAD=/被ダメージ量|受けるダメージ量|自分が受ける|与えたダメージ量|ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/;
 const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN|[%％]|得る/;
@@ -182,28 +210,41 @@ function damageForSkill(persona,skill){
   const explicitSelfExclusion=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
   const texts=[String(skill.effect||""),String(String(persona.passive_effect||"")),...buffs.map(b=>scopeSlot(b.desc||"",skill))];
   for(const [ti,text] of texts.entries()){
-   // doc 71: 「代わりに」の置換前にある上限付きダメージ句は加算しない
-   const tt=String(text||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");
-    for(const c of clauses(tt)){
-      const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
-      const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
+   // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
+   const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
+    for(const c of clauses(flatText)){
       const f=flatFromClause(c);
-      const k=critFromClause(withoutPerNumeric,allyCrit?null:buffMax(/ドッケビの火/));
       // doc 21: 最初/最後のダイス指定はスキル効果・ダイス効果のみ（ti===0）
       const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
       const first=ti===0&&/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
-      for(const i of targets){flat[i]+=f;crit[i]+=k;}
+      for(const i of targets)flat[i]+=f;
+    }
+    for(const c of clauses(critText)){
+      const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
+      const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
+      const k=critFromClause(withoutPerNumeric,allyCrit?null:buffMax(/ドッケビの火/));
+      const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
+      const first=ti===0&&/最初のダイス/.test(c);
+      const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
+      for(const i of targets)crit[i]+=k;
     }
   }
   // doc 16-21: ダイス効果は当該ダイスにのみ適用
   for(let i=0;i<diceCount;i++){
     const text=scopeSlot(String(skill.dice[i].effect||""),skill);
-    for(const c of clauses(text)){
-      const f=flatFromClause(c),k=critFromClause(c,buffMax(/ドッケビの火/));
+    const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
+    for(const c of clauses(flatText)){
+      const f=flatFromClause(c);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:[i];
-      for(const j of targets){flat[j]+=f;crit[j]+=k;}
+      for(const j of targets)flat[j]+=f;
+    }
+    for(const c of clauses(critText)){
+      const k=critFromClause(c,buffMax(/ドッケビの火/));
+      const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
+      const targets=last?[diceCount-1]:first?[0]:[i];
+      for(const j of targets)crit[j]+=k;
     }
   }
   // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算

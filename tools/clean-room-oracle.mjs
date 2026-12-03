@@ -27,6 +27,33 @@ function scopeSlot(text,skill){
   return toks.some(m=>{const n=Number(m[1]);if(n!==slot)return false;if(m[2]===undefined)return true;const v=Number(m[2]);return v===1?(dIdx==null||dIdx===1):v===dIdx;});
  }).join("\n");
 }
+// doc 71+292: 「代わりに」は排他分岐。同じ指標を置き換えるときは置換前を計上しない。
+// 置換前を探す範囲は同一句節から 1 句節前まで（閃弓は同一行内、焼き尽くすは前句）。
+const branchKind=v=>/クリティカル/.test(v)?"crit":/ダメージ量/.test(v)?"dmg":/マッチ威力/.test(v)?"match":"power";
+const branchMetric=/(クリティカルダメージ量?|ダメージ量|マッチ威力|スキル威力|威力)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/;
+function dropReplaced(text,kind){
+ // tool の norm と同じ結合（数字の前の改行は残す）
+ let t=String(text||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
+ const marks=[...t.matchAll(/代わりに/g)].map(m=>m.index).reverse();
+ for(const at of marks){
+  const cur=t.slice(at,at+90);
+  const alt=cur.match(branchMetric);
+  if(!alt||branchKind(alt[1])!==kind)continue;
+  let end=at,found=null,len=0;
+  for(let hop=0;hop<2&&!found;hop++){
+   const start=Math.max(0,end-110);
+   const seg=t.slice(start,end);
+   const b=Math.max(seg.lastIndexOf("。"),seg.lastIndexOf("\n"));
+   const part=seg.slice(b+1);
+   const ms=[...part.matchAll(new RegExp(branchMetric.source,"g"))].filter(m=>branchKind(m[1])===kind);
+   if(ms.length){const m=ms[ms.length-1];found=start+b+1+m.index;len=m[0].length;}
+   end=start+b;
+   if(end<=0)break;
+  }
+  if(found!=null)t=t.slice(0,found)+t.slice(found+len);
+ }
+ return t;
+}
 // doc 16-37, 43-57: flat damage from a clause
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
@@ -105,28 +132,41 @@ function oracleFlat(r){
  const all=[String(sk.effect||""),String(p.passive_effect||""),...buffs.map(b=>scopeSlot(b.desc||"",sk))];
  const allyText=[sk.effect||"",...(sk.dice||[]).map(d=>d.effect||""),(p.passive_effect||"")].join("\n");
  const explicitAlly=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
- for(const [ti,t] of all.entries()){
-  // doc 71: 「代わりに」の置換前にある上限付きダメージ句は加算しない
-  const tt=String(t||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");
-  for(const c of clauses(tt)){
-   const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
-   const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const fv=flatClause(c),cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
-   // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
-   const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
-   const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
-   for(const i of targets){flat[i]+=fv;crit[i]+=cv;}
+  for(const [ti,t] of all.entries()){
+   // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
+   const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
+   for(const c of clauses(flatText)){
+    const fv=flatClause(c);
+    // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
+    const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
+    const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
+    for(const i of targets)flat[i]+=fv;
+   }
+   for(const c of clauses(critText)){
+    const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
+    const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
+    const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
+    const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
+    for(const i of targets)crit[i]+=cv;
+   }
   }
- }
- // doc 16-25: die-effect damage and crit apply to that die only
- for(let i=0;i<n;i++){
-  const t=scopeSlot(String(sk.dice[i].effect||""),sk);
-  for(const c of clauses(t)){
-   const fv=flatClause(c),cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
-   const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
-   const targets=last?[n-1]:first?[0]:[i];
-   for(const k of targets){flat[k]+=fv;crit[k]+=cv;}
+  // doc 16-25: die-effect damage and crit apply to that die only
+  for(let i=0;i<n;i++){
+   const t=scopeSlot(String(sk.dice[i].effect||""),sk);
+   const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
+   for(const c of clauses(flatText)){
+    const fv=flatClause(c);
+    const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
+    const targets=last?[n-1]:first?[0]:[i];
+    for(const k of targets)flat[k]+=fv;
+   }
+   for(const c of clauses(critText)){
+    const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
+    const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
+    const targets=last?[n-1]:first?[0]:[i];
+    for(const k of targets)crit[k]+=cv;
+   }
   }
- }
  // doc 28: lost HP proportional
  const hp=hpOf(p);
  for(const t of all)for(const m of t.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g)){const v=Math.floor(hp/Number(m[1]))*Number(m[2]);for(let i=0;i<n;i++)flat[i]+=v;}
