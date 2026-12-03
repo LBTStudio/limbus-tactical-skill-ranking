@@ -450,6 +450,108 @@ const domain=(()=>{
     }
    }
    }
+   // バフ表(P304): パワー=[1R]パワーの数だけ攻撃スキル威力増加、忍耐=[1R]忍耐の数だけ守備スキル威力増加。
+   // 「次のRにパワー/忍耐Nを得る」を遅延威力として計上する(パワー=攻撃系スキル、忍耐=守備系スキルのみ)。
+   const skillType=String(skill.type||"");
+   const isAttack=skillType!==""&&!/防御|回避/.test(skillType);
+   const isDefense=/防御|回避|反撃/.test(skillType);
+   const buffSources=[
+    ...sources.filter(sk=>sk!==skill).flatMap(sk=>[
+      {origin:`他スキル:${sk.name||sk.rank||"名称不明"} / スキル効果`,text:sk.effect||""},
+      ...(sk.dice||[]).map((d,i)=>({origin:`他スキル:${sk.name||sk.rank||"名称不明"} / ダイス${i+1}`,text:d.effect||""}))]),
+    {origin:"パッシブ",text:persona.passive_effect||""},
+    {origin:"常時パッシブ",text:persona.passive_always||""},
+    {origin:"別冊パッシブ",text:persona.passives||""},
+    ...(persona.unique_buffs||[]).map(u=>({origin:`固有バフ:${u.name||"名称不明"}`,text:u.desc||""})),
+    ...(persona.unique||[]).map(u=>({origin:`固有バフ:${u.name||"名称不明"}`,text:u.desc||""}))];
+   for(const bf of buffSources){
+    if(!bf.text||!/(?:次のR|次R)/.test(bf.text)||!/パワー|忍耐/.test(bf.text))continue;
+    const fromPassive=!/^他スキル:/.test(bf.origin);
+    // kindMods と同じ正規化で窓を切り、境界監査の原文変体と対が取れる context を作る。
+    const nf=String(bf.text).replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(l=>l.replace(/[ \t\u3000]+/g,"")).join("\n").replace(/マ\nッチ威力/g,"マッチ威力");
+    // 獲得形のみ(得る/獲得が動語)かつ次のR明示。付与形・掠め取り形(対象の忍耐…奪う)・
+    // 永続獲得(敵討伐時：この戦闘中、永続でパワー3を得る)は遅延モデルの外。
+    const re=/(?:次のR|次R)[^。]{0,30}?(パワー|忍耐)(?:を|に)?\s*(\d+)?(?=[^。]{0,4}?(?:得る|獲得))/g;
+    let pm;
+    while((pm=re.exec(nf))){
+     const kw=pm[1];
+     // src は原文の実部分文字列(「パワーを1」「パワー2」等)。監査の窓検索と一致させる。
+     const kwAt=pm.index+pm[0].indexOf(kw);
+     const afterKw=nf.slice(kwAt+kw.length,kwAt+kw.length+8);
+     const digitM=afterKw.match(/^[をに]?\s*(\d+)/);
+     const num=digitM?Number(digitM[1]):1;
+     const kwLen=kw.length+(digitM?digitM[0].length:0);
+     const src=nf.slice(kwAt,kwAt+kwLen);
+     const clauseStart=nf.lastIndexOf("。",kwAt)+1;
+     const lineStart=nf.lastIndexOf("\n",kwAt-1)+1;
+     const previousLineEnd=lineStart-1;
+     const previousLine=nf.slice(nf.lastIndexOf("\n",previousLineEnd-1)+1,previousLineEnd);
+     const completedPowerLine=/(?:スキル|マッチ|ダイス)?威力(?:増加|上昇)?[+-]\d+(?:[（(最大\d+[）)])?$/.test(previousLine);
+     const localStart=completedPowerLine?lineStart:Math.max(clauseStart,kwAt-80);
+     const before=nf.slice(localStart,kwAt);
+     const lineEnd=nf.indexOf("\n",kwAt+kwLen),clauseEnd=nf.indexOf("。",kwAt+kwLen);
+     const afterEnd=[lineEnd,clauseEnd].filter(i=>i>=0).reduce((a,b)=>Math.min(a,b),Math.min(nf.length,kwAt+kwLen+35));
+     const after=nf.slice(kwAt+kwLen,afterEnd);
+     const context=before+after;
+     // deriveBoundary と同じ事後判定: 同一句節(マーカー後に改行なし)の最後のマーカーが事後系なら事後。
+     const POST_RE=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時|死亡時|退却時)/g;
+     const clauseHead=nf.slice(clauseStart,kwAt);
+     let postTiming=false,pm2;
+     while((pm2=POST_RE.exec(clauseHead))){
+      if(!nf.slice(clauseStart+pm2.index+pm2[0].length,kwAt).includes("\n"))postTiming=true;
+     }
+     // 受け手が味方分布・自己除外なら凍結ルールの他者付与として除外。
+     const distGrant=/(?:自分を除く|自分以外|ランダムな味方|味方全体|味方\d+名|対象\d+名)/.test(before.slice(-30));
+     if(distGrant)continue;
+     // パッシブ/バフ源の事後タイミング(的中時・R終了時等)は攻撃解決後の獲得なので計上しない。
+     if(fromPassive&&postTiming)continue;
+     // パッシブ/バフ/自スキル側に同じ文があれば、監査はそちら(先順)と対を作る。事後タイミングなら計上しない。
+     if(fromPassive===false){
+      const passiveTexts=[String(persona.passive_effect||""),String(persona.passive_always||""),String(persona.passives||""),
+       ...(persona.unique_buffs||[]).map(u=>String(u.desc||"")),...(persona.unique||[]).map(u=>String(u.desc||"")),
+       String(skill.effect||""),...(skill.dice||[]).map(d=>String(d.effect||""))];
+      let pairedPost=false;
+      for(const pt of passiveTexts){
+       if(!pt.includes(src))continue;
+       const pnf=String(pt).replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(l=>l.replace(/[ \t\u3000]+/g,"")).join("\n");
+       let pp,found=false;
+       const pre2=/(パワー|忍耐)(?:を|に)?\s*(\d+)?/g;
+       while((pp=pre2.exec(pnf))){
+        const pAt=pp.index,pLen=pp[0].length;
+        const pClause=pnf.lastIndexOf("。",pAt)+1;
+        const pLineStart=pnf.lastIndexOf("\n",pAt-1)+1;
+        const pPrevEnd=pLineStart-1;
+        const pPrevStart=pPrevEnd>pClause?pnf.lastIndexOf("\n",pPrevEnd-1)+1:pClause;
+        const pPrevLine=pnf.slice(pPrevStart,pPrevEnd);
+        const pCPL=/(?:スキル|マッチ|ダイス)?威力(?:増加|上昇)?[+-]\d+(?:[（(最大\d+[）)])?$/.test(pPrevLine);
+        const pBefore=pnf.slice(pCPL?pLineStart:Math.max(pClause,pAt-80),pAt);
+        const pLineEnd=pnf.indexOf("\n",pAt+pLen),pClauseEnd=pnf.indexOf("。",pAt+pLen);
+        const pAfterEnd=[pLineEnd,pClauseEnd].filter(i=>i>=0).reduce((a,b)=>Math.min(a,b),Math.min(pnf.length,pAt+pLen+35));
+        const pAfter=pnf.slice(pAt+pLen,pAfterEnd);
+        if(String(pBefore+pAfter).replace(/\s/g,"")!==String(context).replace(/\s/g,""))continue;
+        // 対となるパッシブ文の事後判定
+        const pHead=pnf.slice(pClause,pAt);
+        let pt2,bad=false;
+        while((pt2=POST_RE.exec(pHead))){if(!pnf.slice(pClause+pt2.index+pt2[0].length,pAt).includes("\n"))bad=true;}
+        if(bad)found=true;
+        break;
+       }
+       if(found)pairedPost=true;
+      }
+      // パッシブ/バフ/自スキル側の文が事後タイミングなら、監査の対がそちらに決まるため計上しない。
+      if(pairedPost)continue;
+     }
+     const make=(label,ownerOk)=>{
+      if(!ownerOk)return;
+      if(candidates.some(y=>y.source===src&&y.label===label&&y.origin===bf.origin))return;
+      const candidate={label,value:num,scope:"all",targets:Array.from({length:dice.length},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["deferred"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:src,context,origin:bf.origin};
+      candidates.push(candidate);
+      reasons.push(formatModifierReason(candidate,bf.origin));
+     };
+     make("パワー(攻撃威力)",isAttack&&kw==="パワー");
+     make("忍耐(守備威力)",isDefense&&kw==="忍耐");
+    }
+   }
    return {candidates,reasons};
  }
  function kindMods(text,skillType,dice=[],persona=null,skill=null){
