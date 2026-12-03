@@ -110,7 +110,7 @@ button:hover{background:#9f6a3a}
    <div class="field"><label for="source">出典</label><select id="source"><option value="">すべて</option><option value="基本">基本ルールブック</option><option value="パック">特定抽出パック</option><option value="別冊">別冊</option></select></div>
    <div class="field"><label for="kind">人格区分</label><select id="kind"><option value="">すべて</option><option value="通常人格">通常人格</option><option value="特異人格">特異人格</option><option value="別冊・同期化">別冊・同期化</option><option value="別冊・同期MAX">別冊・同期MAX</option></select></div>
    <div class="field"><label for="slot">戦術枠</label><select id="slot"><option value="">すべて</option><option value="0">戦術0</option><option value="1">戦術1</option><option value="2">戦術2</option><option value="3">戦術3</option><option value="4">戦術4</option><option value="5">追加枠5</option><option value="unknown">枠未確定</option></select></div>
-   <div class="field"><label for="derived">派生識別子</label><select id="derived"><option value="">すべて</option><option value="base">通常のみ</option><option value="derived">〜-2 以降</option><option value="index:1">〜-1（基底）</option><option value="index:2">〜-2</option><option value="index:3">〜-3</option><option value="same">同枠別</option><option value="same:1">同枠別 1</option><option value="same:2">同枠別 2</option><option value="same:3">同枠別 3</option></select></div>
+   <div class="field"><label for="derived">派生識別子</label><select id="derived"><option value="">すべて</option><option value="-1">-1（基底）</option><option value="-2">-2</option><option value="-3+">-3以降</option><option value="none">接尾なし</option></select></div>
    <div class="field"><label for="type">戦術区分</label><select id="type"><option value="">すべて</option><option value="counter">マッチ可能反撃</option><option value="defense">防御</option><option value="normal">通常戦術（反撃・防御以外）</option></select></div>
    <div class="field"><label for="diceCount">ダイス数</label><select id="diceCount"><option value="">すべて</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5+">5以上</option></select></div>
    <div class="field"><label for="sin">大罪属性</label><select id="sin"><option value="">すべて</option><option>憤怒</option><option>色欲</option><option>暴食</option><option>怠惰</option><option>憂鬱</option><option>傲慢</option><option>嫉妬</option></select></div>
@@ -1052,13 +1052,12 @@ function normalizeSkillSet(skills){
 }
 function derivedSkillMatches(skill,filter){
  if(!filter)return true;
- if(filter==="base")return !skill.isDerived&&!skill.sameRankVariant;
- if(filter==="derived")return !!skill.isDerived||!!skill.sameRankVariant;
- if(filter==="same")return !!skill.sameRankVariant;
- if(filter==="unknown")return !!skill.isDerived&&skill.derivedIndex===null;
- if(filter.startsWith("same:"))return !!skill.sameRankVariant&&String(skill.variantIndex)===filter.slice(5);
- if(filter.startsWith("index:"))return String(skill.formIndex??"")===filter.slice(6);
- return true;
+ // 実効フォーム番号: ランク接尾(スキルN-M の M)、なければ同枠別の variantIndex。
+ const eff=skill.formIndex??(skill.sameRankVariant?skill.variantIndex:null);
+ if(filter==="none")return eff===null;
+ if(filter==="-3+")return eff!==null&&eff>=3;
+ const n=Number(filter.slice(1));
+ return Number.isFinite(n)?eff===n:true;
 }
 const CONDITION_FILTER_IDS={status:"condStatus",resource:"condResource",stats:"condStats",team:"condTeam",targetStatus:"condTargetStatus",targetStat:"condTargetStats",targetType:"condTargetType",targetAffiliation:"condTargetAffiliation",trigger:"condTrigger",other:"condOther",deferred:"condDeferred"};
 const FILTER_INPUT_IDS=["q","source","kind","slot","derived","type","diceCount","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"];
