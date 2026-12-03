@@ -110,15 +110,15 @@ button:hover{background:#9f6a3a}
    <div class="field"><label for="source">出典</label><select id="source"><option value="">すべて</option><option value="基本">基本ルールブック</option><option value="パック">特定抽出パック</option><option value="別冊">別冊</option></select></div>
    <div class="field"><label for="kind">人格区分</label><select id="kind"><option value="">すべて</option><option value="通常人格">通常人格</option><option value="特異人格">特異人格</option><option value="別冊・同期化">別冊・同期化</option><option value="別冊・同期MAX">別冊・同期MAX</option></select></div>
    <div class="field"><label for="slot">戦術枠</label><select id="slot"><option value="">すべて</option><option value="0">戦術0</option><option value="1">戦術1</option><option value="2">戦術2</option><option value="3">戦術3</option><option value="4">戦術4</option><option value="5">追加枠5</option><option value="unknown">枠未確定</option></select></div>
-   <div class="field"><label for="derived">派生識別子</label><select id="derived"><option value="">すべて</option><option value="base">通常のみ</option><option value="derived">〜-2 以降</option><option value="index:1">〜-1（基底）</option><option value="index:2">〜-2</option><option value="index:3">〜-3</option><option value="unknown">末尾なし</option><option value="same">同枠別</option><option value="same:1">同枠別 1</option><option value="same:2">同枠別 2</option><option value="same:3">同枠別 3</option></select></div>
+   <div class="field"><label for="derived">派生識別子</label><select id="derived"><option value="">すべて</option><option value="base">通常のみ</option><option value="derived">〜-2 以降</option><option value="index:1">〜-1（基底）</option><option value="index:2">〜-2</option><option value="index:3">〜-3</option><option value="same">同枠別</option><option value="same:1">同枠別 1</option><option value="same:2">同枠別 2</option><option value="same:3">同枠別 3</option></select></div>
    <div class="field"><label for="type">戦術区分</label><select id="type"><option value="">すべて</option><option value="counter">マッチ可能反撃</option><option value="defense">防御</option><option value="normal">通常戦術（反撃・防御以外）</option></select></div>
    <div class="field"><label for="diceCount">ダイス数</label><select id="diceCount"><option value="">すべて</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5+">5以上</option></select></div>
    <div class="field"><label for="sin">大罪属性</label><select id="sin"><option value="">すべて</option><option>憤怒</option><option>色欲</option><option>暴食</option><option>怠惰</option><option>憂鬱</option><option>傲慢</option><option>嫉妬</option></select></div>
    <div class="field"><label for="sort">並び順</label><select id="sort"><option value="both">全補正込み（合計）</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="single">単一ダイス</option></select></div>
   </div>
   <div class="checks">
-   <span class="check-group-label">加算元:</span><label class="check" title="無条件分を加算。対象条件などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includePassive"> 固有/パッシブ</label>
-   <label class="check" title="無条件分を加算。対象の状態異常・数値などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeEffect"> スキル効果</label>
+   <span class="check-group-label">加算元:</span><label class="check" title="無条件分を加算。対象条件などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includePassive" checked> 固有/パッシブ</label>
+   <label class="check" title="無条件分を加算。対象の状態異常・数値などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeEffect" checked> スキル効果</label>
    <label class="check"><input type="checkbox" id="includeExtra" checked> 追加枠を表示</label>
    <span class="check-group-label">除外:</span>
    <label class="check"><input type="checkbox" id="excludeCounter"> マッチ可能反撃</label>
@@ -128,7 +128,7 @@ button:hover{background:#9f6a3a}
   </div>
   <div class="conditional-panel" id="conditionalPanel">
    <div class="conditional-head">
-    <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional"> 条件付き補正も加算（対象条件含む）</label><span id="conditionalState" class="conditional-state"></span>
+    <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional" checked> 条件付き補正も加算（対象条件含む）</label><span id="conditionalState" class="conditional-state"></span>
        </div>
    <div class="conditional-filters">
     <div class="filter-group">
