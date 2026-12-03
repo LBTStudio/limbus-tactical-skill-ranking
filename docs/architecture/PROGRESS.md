@@ -93,6 +93,19 @@
 - [x] `power-gate-purity-audit.mjs` を14番目のゲートに登録（`orphans` 解消）
 - [x] `node tools/verify.mjs` 14/14 PASS
 
+## ラウンド12 — 計上監査（残バケット）
+- [x] 同一句節内の複数威力句を位置（context）で保持し、`kindMods` 後の補完と二重計上を解消
+- [x] `deferredPower` の「次のR」判定を句内に限定（`次のR` が威力句より前・`得る/獲得` が同一句内）
+- [x] 固有バフの段階表（`1：/2：/3：`）は数値を引数に1行を選び、全段合算を停止
+- [x] `supplementMatchPower` の段階表数字境界切出しを重複判定より前に移動（`マッチ威力+11R`→`+1`）
+- [x] 資源条件・資源スケールを威力句の直近タイミング句以降に限定（LCE AEDD 高圧電流放電 31→37）
+- [x] OCR が資源名を改行する付与（`火\n傷4を得る`）を供給として検出
+- [x] 対象所有の資源条件（`メインターゲットの沈潜が6以上`）を自己資源と誤認しない（開花E.G.O:壇香梅 27→30）
+- [x] 自己破棄条件（`このスキルが捨てられたなら…威力`）を自己EVから除外（10行が減算、例: フロル 無限大の弾丸 46→42）
+- [x] 残バケットの結論: `negativeWordPositiveValue` 127件は検出器の偽陽性、`overlap` 49組は別条件、`large` 3件は上限最大値の仕様、`otherRecipient`/`afterResolutionLeak` は0
+- [x] `match-power-independent-audit.mjs` に自己破棄条件の除外を追加、`architecture-guard.mjs` のトップレベル許可へ `selfDiscardCondition` を追加
+- [x] `node tools/verify.mjs` 14/14 PASS
+
 ## 収束判定
 - 孤立モジュール0、参照切れ0、ハーネス重複0、過去世代ルール0、トップレベル可変束縛は `records` のみ（すべて自動検査で固定）。
 - 同一意味の実装は `app-sandbox` / `sourceText` / リソース名 / 補正候補契約 / `ui` へ集約済み。

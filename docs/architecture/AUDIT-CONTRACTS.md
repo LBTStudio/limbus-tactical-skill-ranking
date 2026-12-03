@@ -18,13 +18,13 @@
 | `reference-derived-oracle.mjs` | `records,flatDamage` | reference.md の条文番号＋埋め込み JSON | `mismatch:0` |
 | `clean-room-oracle.mjs` | `records,flatDamage` | reference.md のみ（ツール出力は最後の比較だけ） | `mismatch:0` |
 | `raw-json-independent-audit.mjs` | `records` | 生 JSON と reference の行番号 | `mismatch:0`、スキップ件数は記録のみ |
-| `match-power-independent-audit.mjs` | `records` | 生 JSON と doc 19/35/37/38/84/89-91/162/164-193 | `missing:0,extra:0,valueBad:0` |
+| `match-power-independent-audit.mjs` | `records` | 生 JSON と doc 19/35/37/38/84/89-91/162/164-193。自己破棄条件（`このスキルが捨てられたなら`）の威力句は除外 | `missing:0,extra:0,valueBad:0` |
 | `conditional-gate-independent-audit.mjs` | `records,conditionModifierEnabled,candidateValue` | 生 JSON の条件句（doc 37/38/69/188-193） | `mismatch:0` |
 | `ui-filter-consistency-audit.mjs` | `records,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled` | 各条件フィルタを切り替えたときの選択 EV 変化量 | `mismatch:0` |
 | `power-ev-purity-audit.mjs` | `records,candidateValue,conditionModifierEnabled` | 威力EVに入る候補は「威力 / d値 / d数」由来のみ。ダメージ・固定HP・クリティカル・回復量だけの候補は不可 | `leaks:0`、`conditionalSkillCandidates:0` |
 | `power-gate-purity-audit.mjs` | `records` | 無条件（`conditional=false`）で加算される威力候補の直前原文が条件・契機・資源判定になっていないこと | `leaks:0` |
 | `recipient-audit.mjs` | `records,conditionModifierEnabled,candidateValue` | 明示的自我除外／他者付与の原典句 | `outsourcedLeaks:0` |
-| `candidate-gate-verifier.mjs` | `records,candidateValue,conditionModifierEnabled,deferredSkillBonus` | ref 164-193 と 75-91 | `valueMismatch:0,gateMismatch:0,deferredTotal:43,deferredAttrBad:0` |
+| `candidate-gate-verifier.mjs` | `records,candidateValue,conditionModifierEnabled,deferredSkillBonus` | ref 164-193 と 75-91 | `valueMismatch:0,gateMismatch:0,deferredTotal:38,deferredAttrBad:0` |
 | `independent-boundary-audit.mjs` | `records` | `clean-room-rules-v3.mjs` + `raw-adjudications.mjs` + `frozen-config.mjs` | `ruleHash` 固定、dev/holdout 各 `mismatch:0` |
 | `uncovered-classes-audit.mjs` | `records` | 「代わりに」／「味方の…」／d値・d数 の原文引用 | 4種の violation が 0 |
 | `all-classes-audit.mjs` | `records` | 原典 JSON の全文字列を75クラスへ分類（各クラスに引用と条文） | `unclassified:0`、証拠欠損0、違反クラス0 |

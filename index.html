@@ -511,6 +511,7 @@ const domain=(()=>{
     const clauseBefore=(()=>{const tm=[...before.matchAll(/戦闘開始時|舞台開始時|R開始時|R終了時|ターン終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|敵討伐時|被攻撃時|被攻撃前|相殺時|クリティカル|死亡時|退却時/g)];return tm.length?before.slice(tm[tm.length-1].index):before;})();
     const resourceScaling=resourceScalingDetails(clauseBefore+after);
     const resourceCondition=resourceConditionDetails(clauseBefore+after);
+    if(selfDiscardCondition(clauseBefore))continue;
     // Match power does not use resource conditions/scaling or resonance; those remain separate from skill-power modifiers.
     if(p.matchPower){const mpMarkers=["使用時：","使用時:","使用時、","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃時、","攻撃前：","攻撃前、","使用前：","的中時、","マッチ敗北時：","攻撃後：","攻撃後、","自分の","対象の","今回の戦闘の間","今回","戦闘中"];const mpStart=Math.max(clauseStart,...mpMarkers.map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));let mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);for(const t of mpMarkers){const i=src.indexOf(t,end);if(i>=0&&i<mpEnd)mpEnd=i;}if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd)))continue;}
     const rangeValue=p.range?Number(m[3]||0):0;
@@ -993,7 +994,7 @@ function resourceScalingDetails(context){
   const before=s.slice(Math.max(0,match.index-18),match.index);
   const resource=match[1];
   const explicitSelf=/(?:自分|自身|本人)の$/.test(before);
-  if(/(?:対象|敵|相手|味方|前方|後方)の/.test(before)||/(?:対象|敵|相手|味方)/.test(resource))continue;
+  if(/(?:対象|敵|相手|味方|前方|後方|メインターゲット|ターゲット)の/.test(before)||/(?:対象|敵|相手|味方)/.test(resource))continue;
   if(!explicitSelf&&!common.test(resource))continue;
   return {resource,per:Number(match[2]),self:true};
  }
@@ -1008,7 +1009,7 @@ function resourceConditionDetails(context){
   const owner=match[1]||"",resource=match[2],number=Number(match[3]),operator=match[4];
   const before=s.slice(Math.max(0,match.index-12),match.index);
   const tailAfter=s.slice(match.index+match[0].length,match.index+match[0].length+8);
-  const target=/対象|敵|相手|味方/.test(owner)||/(?:対象|敵|相手|味方)(?:の|に)$/.test(before)||/^の(?:敵|対象|相手|味方)/.test(tailAfter);
+  const target=/対象|敵|相手|味方/.test(owner)||/(?:対象|敵|相手|味方|メインターゲット|ターゲット)(?:の|に)$/.test(before)||/^の(?:敵|対象|相手|味方|メインターゲット|ターゲット)/.test(tailAfter);
   const self=/自分|自身|本人/.test(owner)||/(?:自分|自身|本人)(?:の|に)$/.test(before);
   if(target)return null;
   if(self||CONDITION_RESOURCE_RE.test(resource))
@@ -1019,7 +1020,7 @@ function resourceConditionDetails(context){
  if(match){
   const owner=match[1]||"",resource=match[2];
   const tailAfter=s.slice(match.index+match[0].length,match.index+match[0].length+8);
-  const target=/対象|敵|相手|味方/.test(owner)||/^の(?:敵|対象|相手|味方)/.test(tailAfter);
+  const target=/対象|敵|相手|味方/.test(owner)||/^の(?:敵|対象|相手|味方|メインターゲット|ターゲット)/.test(tailAfter);
   const self=/自分|自身|本人/.test(owner);
   if(target)return null;
   if(self||CONDITION_RESOURCE_RE.test(resource))
@@ -1216,6 +1217,8 @@ function coexistingMatchPower(text,candidates,targets,origin,format){
  const found=[...src.matchAll(re)];
  if(found.length<2)return;
  for(const m of found){
+   const before=src.slice(Math.max(0,m.index-80),m.index);
+   if(selfDiscardCondition(before))continue;
   if(candidates.some(x=>norm(x.source)===norm(m[0])))continue;
   const value=m[2]?Math.max(Number(m[1]),Number(m[2])):Number(m[1]);
   const candidate={label:"マッチ威力",value,scope:"all",targets:[...targets],diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientAffiliation:null,recipientTeam:null,recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m[0],context:src.slice(0,90),origin};
@@ -1226,6 +1229,16 @@ function coexistingMatchPower(text,candidates,targets,origin,format){
 // doc 19/34/69/88/89: 句節中のマッチ威力句を原文から直接候補化する。
 // kindMods がリソース漏れ等でこぼした分を補完する（内訳には残す）。
 const MP_RESOURCE=/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/;
+// 「このスキルが捨てられたなら」は、捨てられたスキル自身の使用時には発動しない。
+// ただし同じ行に別の効果（「…を回復し」「…を得る」）が続く場合は、その後の
+// 威力句は別条件なので除外しない。
+function selfDiscardCondition(text){
+ const s=String(text||"");
+ const m=/このスキル(?:が|を)(?:捨てられた|捨てた|破棄された|破棄した)/.exec(s);
+ if(!m)return false;
+ const tail=s.slice(m.index+m[0].length);
+ return !/(?:得る|獲得|回復|付与|与える|捨てる|使用時|使用前|マッチ開始時|戦闘開始時|対象の)/.test(tail);
+}
 function supplementMatchPower(text,candidates,targets,origin,format){
  if(/HPSAN速度\d+d\d+/.test(String(text||"")))return; // OCR混入ステータス欄は根拠にしない
  const src=String(text||"").replace(/\s/g,"");
@@ -1237,6 +1250,7 @@ function supplementMatchPower(text,candidates,targets,origin,format){
    if(/次のR|次R/.test(before))continue;
    if(MP_RESOURCE.test(before))continue;
    if(after.includes("を付与"))continue;
+    if(selfDiscardCondition(before))continue;
    // 段階表の行番号は威力句に連結する（「マッチ威力+11Rに」「マッチ威力+12：基本…」）。
    // 数字境界の切出しを重複判定より先に行う。後段だと m[0] が「+11」のまま
    // 既存候補「+1」と別物と判定され、同じ句を二重に追加する。

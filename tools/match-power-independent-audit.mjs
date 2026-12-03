@@ -59,6 +59,8 @@ function derive(p,skill){
       const re=/マッチ威力(?:が|を)?(?:\+\s*(\d+)|-\s*(\d+)|増加\s*(\d+))(?:\s*[~～〜]\s*(\d+))?(?:\s*[（(]最大\s*(\d+)\s*[）)])?/g;
       for(const m of clause.matchAll(re)){
         const before=clause.slice(0,m.index);
+        // 捨てられたスキルはそのRに使用されないため、自己破棄条件の威力は自己EVに入らない。
+        if(/このスキル(?:が|を)(?:捨てられた|捨てた|破棄された|破棄した)/.test(before)){globalThis.__skip.push({why:"selfDiscard",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         const after=clause.slice(m.index+m[0].length,m.index+m[0].length+20);
         if(/(?:対象|相手|敵|味方)の$/.test(before)||/\d$/.test(before.slice(-1)))continue; // doc 84: direct recipient only
         const marks=[...clause.slice(0,m.index).matchAll(/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R終了時|R開始時|戦闘開始時|次のR|次R|自分の|対象の)[:：、]?/g)].map(x=>x[0]);
