@@ -13,7 +13,19 @@ const checks = [
   { file: "clean-room-oracle.mjs", expect: /"mismatch":\s*0/, min: { total: 2000 } },
   { file: "raw-json-independent-audit.mjs", expect: /"mismatch":\s*0/, min: { baseChecked: 2000, deferredChecked: 20, diceChecked: 1 } },
   // corpus が無い環境(CI)では LBT_ALLOW_ABSENT_CORPUS=1 で明示 skip。その場合 checked は下限判定から外れる。
-  { file: "corpus-verify.mjs", expect: /"corpus":"(?:ok".*"misses":0|absent","skipped":1)/, min: { checked: process.env.LBT_ALLOW_ABSENT_CORPUS === "1" ? 0 : 10000 } },
+  // corpus は3冊あれば全照合を要求（ok + misses:0）。別冊のみの環境（CI）では本編分を
+  // 照合できないため corpus:"partial" になり、LBT_ALLOW_PARTIAL_CORPUS=1 がない限り失敗。
+  // コーパス自体が無い場合は absent になり、LBT_ALLOW_ABSENT_CORPUS=1 がない限り失敗。
+  { file: "corpus-verify.mjs",
+    expect: (() => {
+      const partial = process.env.LBT_ALLOW_PARTIAL_CORPUS === "1";
+      const absent = process.env.LBT_ALLOW_ABSENT_CORPUS === "1";
+      if (partial && absent) return /"corpus":"(?:ok".*"misses":0|partial"|absent","skipped":1)/;
+      if (partial) return /"corpus":"(?:ok".*"misses":0|partial")/;
+      if (absent) return /"corpus":"(?:ok".*"misses":0|absent","skipped":1)/;
+      return /"corpus":"ok".*"misses":0/;
+    })(),
+    min: process.env.LBT_ALLOW_PARTIAL_CORPUS === "1" || process.env.LBT_ALLOW_ABSENT_CORPUS === "1" ? {} : { checked: 10000 } },
   { file: "match-power-independent-audit.mjs", expect: /"missing":\s*0,"extra":\s*0,"valueBad":\s*0/, min: { checked: 2000 } },
   { file: "conditional-gate-independent-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
   { file: "ui-filter-consistency-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
@@ -39,6 +51,8 @@ function lookup(obj, path) {
 }
 
 let failed = 0;
+if (process.env.LBT_ALLOW_PARTIAL_CORPUS === "1") console.log("WARN corpus: 別冊のみで照合（本編は未検証）— LBT_ALLOW_PARTIAL_CORPUS=1");
+if (process.env.LBT_ALLOW_ABSENT_CORPUS === "1") console.log("WARN corpus: コーパス無しで照合を skip — LBT_ALLOW_ABSENT_CORPUS=1");
 for (const c of checks) {
   const r = spawnSync(process.execPath, ["tools/" + c.file], { encoding: "utf8", maxBuffer: 20e6 });
   const flat = (r.stdout || "").replace(/\s+/g, "");

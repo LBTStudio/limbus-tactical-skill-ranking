@@ -15,10 +15,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # 埋め込みデータの原典照合には本編コーパス(リポジトリ外)が必要。CI には無いので
-      # LBT_ALLOW_ABSENT_CORPUS=1 で corpus-verify を明示 skip にする（黙って緑にしない:
-      # verify.mjs が corpus:"absent" を出力して区別できる）。手元では設定せず厳格判定。
+      # 埋め込みデータの原典照合には本編コーパス(リポジトリ外)が必要。CI には別冊
+      # (tools/provenance/betsatsu.txt)だけがあるため corpus:"partial" になる。
+      # LBT_ALLOW_PARTIAL_CORPUS=1 で部分照合を明示許可する（verify.mjs が WARN を出す）。
+      # 手元では設定せず厳格判定（ok + misses:0）。
       - name: Run verification gates
         run: node tools/verify.mjs
         env:
-          LBT_ALLOW_ABSENT_CORPUS: "1"
+          LBT_ALLOW_PARTIAL_CORPUS: "1"

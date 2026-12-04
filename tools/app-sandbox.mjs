@@ -1,6 +1,6 @@
 // 監査が index.html のアプリ本体を実行するための環境構築の唯一の権威。
 // 判定ロジックは持たない。各監査の独立性は期待値の導出側で担保する。
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
 export const FILTER_IDS = [
@@ -23,6 +23,9 @@ export const APP_DEFS = {
 
 export function loadApp(options = {}) {
   const { defs = {}, checkedIds = [], defaultChecked = false, defaultType = "text" } = options;
+  // 監査の多くが tmp/*.json に証跡を書く。CI のクリーン環境では tmp/ が無いので
+  // ここで一度だけ作る（各監査に mkdirSync を散らさない）。
+  mkdirSync("tmp", { recursive: true });
   const html = readFileSync("index.html", "utf8");
   const script = html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
   const dataText = id =>

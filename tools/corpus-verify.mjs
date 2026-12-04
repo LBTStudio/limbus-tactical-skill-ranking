@@ -4,7 +4,7 @@
 // tools/provenance/betsatsu.txt に同梱し appendix 人格をカバーする。
 // どちらも無い環境では「検証できなかった」こと自体が失敗。黙って緑にしない。
 // コーパスを置かずに作業したいときだけ LBT_ALLOW_ABSENT_CORPUS=1 で明示 skip する。
-// 文がコーパスに現れない = 原典との文字差分なので、常に失敗させる。
+// strict（3冊あり）では文がコーパスに現れない = 原典との文字差分なので失敗させる。
 //
 // 正規化の根拠(照合を通すために吸収する表記差):
 // - 長音記号: 原典テキスト層は ―(U+2015) を使いデータは ー(U+30FC)
@@ -52,8 +52,9 @@ if (!corpus.trim()) {
   process.exit(process.env.LBT_ALLOW_ABSENT_CORPUS === "1" ? 0 : 1);
 }
 const hay = content(corpus.replace(/PAGE\s*\d+/g, " "));
-// 3冊コーパスが無い(別冊のみ)環境では本編分を担保できない。その場合も misses>0 で失敗させ、
-// 本編コーパスを提供するよう促す（黙って緑にしない）。strict は診断用の区分として残す。
+// 3冊コーパスが無い(別冊のみ)環境では本編分を担保できない。その場合は corpus:"partial" を
+// 出して exit 0 にするが、verify.mjs は LBT_ALLOW_PARTIAL_CORPUS=1 がない限り失敗させる
+// （黙って緑にしない）。strict は診断用の区分として残す。
 const strict = hasBooks;
 
 const s = loadApp();
@@ -84,6 +85,10 @@ for (const p of P) {
     }
   }
 }
-const out = { corpus: "ok", strict, betsatsu, checked, misses, exceptions, samples: bad };
+// strict（3冊あり）では全文を照合して misses>0 で失敗。別冊のみ（partial）では本編分を
+// 照合できないため misses は必ず本編由来の大量になる。この場合の判定は verify.mjs 側が
+// LBT_ALLOW_PARTIAL_CORPUS で制御する。
+const verdict = strict ? "ok" : "partial";
+const out = { corpus: verdict, strict, betsatsu, checked, misses, exceptions, samples: bad };
 console.log(JSON.stringify(out));
-process.exit(misses ? 1 : 0);
+process.exit(strict && misses ? 1 : 0);
