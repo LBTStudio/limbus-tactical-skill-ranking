@@ -2,7 +2,9 @@
 // 3冊(基本・特定抽出パック・アンロックド・シンク)のコーパスは LIMBUS_BUILD_TERMINAL
 // リポジトリの data/provenance/*.txt(extract_pdf_corpus.py の出力)。別冊抽出版は
 // tools/provenance/betsatsu.txt に同梱し appendix 人格をカバーする。
-// どちらも無い環境では skip で通す。文がコーパスに現れない = 原典との文字差分なので失敗させる。
+// どちらも無い環境では「検証できなかった」こと自体が失敗。黙って緑にしない。
+// コーパスを置かずに作業したいときだけ LBT_ALLOW_ABSENT_CORPUS=1 で明示 skip する。
+// 文がコーパスに現れない = 原典との文字差分なので、常に失敗させる。
 //
 // 正規化の根拠(照合を通すために吸収する表記差):
 // - 長音記号: 原典テキスト層は ―(U+2015) を使いデータは ー(U+30FC)
@@ -32,8 +34,10 @@ const KNOWN_EXCEPTIONS = new Set([
 ]);
 
 if (!fs.existsSync(path.join(PROV, FILES[0])) && !fs.existsSync(BETSATSU)) {
-  console.log(JSON.stringify({ corpus: "absent", skipped: 1, checked: 0, misses: 0, exceptions: 0 }));
-  process.exit(0);
+  const msg = { corpus: "absent", skipped: 1, checked: 0, misses: 0, exceptions: 0,
+    how: "LBT_PROVENANCE=<dir with core.txt...> or tools/provenance/betsatsu.txt" };
+  console.log(JSON.stringify(msg));
+  process.exit(process.env.LBT_ALLOW_ABSENT_CORPUS === "1" ? 0 : 1);
 }
 
 let corpus = "";
@@ -42,11 +46,14 @@ for (const f of FILES) if (fs.existsSync(path.join(PROV, f))) { corpus += fs.rea
 let betsatsu = false;
 if (fs.existsSync(BETSATSU)) { corpus += fs.readFileSync(BETSATSU, "utf8") + "\n"; betsatsu = true; }
 if (!corpus.trim()) {
-  console.log(JSON.stringify({ corpus: "absent", skipped: 1, checked: 0, misses: 0, exceptions: 0 }));
-  process.exit(0);
+  const msg = { corpus: "absent", skipped: 1, checked: 0, misses: 0, exceptions: 0,
+    how: "LBT_PROVENANCE=<dir with core.txt...> or tools/provenance/betsatsu.txt" };
+  console.log(JSON.stringify(msg));
+  process.exit(process.env.LBT_ALLOW_ABSENT_CORPUS === "1" ? 0 : 1);
 }
 const hay = content(corpus.replace(/PAGE\s*\d+/g, " "));
-// 3冊コーパスが無い(別冊のみ)環境では本編分を担保できないので、ミスは報告のみで pass。
+// 3冊コーパスが無い(別冊のみ)環境では本編分を担保できない。その場合も misses>0 で失敗させ、
+// 本編コーパスを提供するよう促す（黙って緑にしない）。strict は診断用の区分として残す。
 const strict = hasBooks;
 
 const s = loadApp();
@@ -79,4 +86,4 @@ for (const p of P) {
 }
 const out = { corpus: "ok", strict, betsatsu, checked, misses, exceptions, samples: bad };
 console.log(JSON.stringify(out));
-process.exit(strict && misses ? 1 : 0);
+process.exit(misses ? 1 : 0);

@@ -103,7 +103,7 @@ for (const line of appScript.split(/\r?\n/)) {
 // settings へ集約し、render/filterKey 境界で同期する（ADR-0004）。
 const DOM_FREE_FUNCTIONS = [
   "sourceText", "friendFoe", "critRateValue", "conditionModifierEnabled",
-  "conditionalPerDie", "conditionalBonus", "targetConditionalStats",
+  "conditionalPerDie", "conditionalBonus", "rowEv", "targetConditionalStats",
   "matchPowerPerDie", "dieDamage", "damageValue", "selectedValue", "sortValue",
   "flatDamage", "dieMetric", "candidateValue", "deferredSkillBonus", "kindMods",
   "passiveBonus", "skillBonus", "targetConditionMatches",
@@ -131,7 +131,7 @@ for (const name of DOM_FREE_FUNCTIONS) {
 
 // ドメイン境界: 23関数は domain IIFE 内にのみ宣言し、7つだけを公開 API として別名化する。
 // 新しいトップレベル関数は境界外へ増やせない（意図的な追加は allowlist を更新する）。
-const AUDIT_API = ["candidateValue","conditionModifierEnabled","deferredSkillBonus","flatDamage","dieMetric","conditionalPerDie","conditionalBonus"];
+const AUDIT_API = ["candidateValue","conditionModifierEnabled","deferredSkillBonus","flatDamage","dieMetric","conditionalPerDie","conditionalBonus","rowEv"];
 const TOP_LEVEL_ALLOW = ["evRoll","slotOf","derivedIndexOf","normalizeSkillRecord","normalizeSkillSet","derivedSkillMatches","readSettings","targetConditionDetails","resourceScalingDetails","resourceConditionDetails","resourceStatusRecords","resourceMaximumFor","resourceExpiresAfterRound","resourcePersistenceKnown","modifierRecipient","conditionClasses","targetsForModifier","diceIncreaseSupply","formatModifierReason","manualAuditNotes","damageBreakdown","uniqueEffectText","coexistingMatchPower","supplementMatchPower","selfDiscardCondition","normalizeDbPersona","addPersona","loadDb","recoverAppendixEmbeddedPassives","affiliationFromName","teamFromName","addAppendix","aoeLabel","roundDie","weaponScore","weaponExpectedDamage","weaponExpectedCrit","attributeExpectedBonus","scopeSlotText","dieDisplayValue","compareSortValues","updateSortHeaders","filterKey","filteredRecords","render","exportCsv","domain","$","esc","escapeRe"];
 const boundaryIssues = [];
 const bStart = appScript.indexOf("const domain=(()=>{");
@@ -177,6 +177,8 @@ const sortComparatorRecompute = [];
   }
 }
 
-const out = { orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks, boundaryIssues, unboundedFunctions, sortComparatorRecompute };
+// 被覆件数。全項目が空配列でも「何も走査していない」空振り緑を防ぐために出力する。
+const out = { files: tools.length, domFreeChecked: DOM_FREE_FUNCTIONS.length, orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks, boundaryIssues, unboundedFunctions, sortComparatorRecompute };
+const problems = [orphans, missingGate, brokenRefs, harnessLeaks, topLevelMutable, cycles, domainDomLeaks, boundaryIssues, unboundedFunctions, sortComparatorRecompute];
 console.log(JSON.stringify(out));
-process.exit(Object.values(out).some(v => v.length) ? 1 : 0);
+process.exit(problems.some(v => v.length) ? 1 : 0);

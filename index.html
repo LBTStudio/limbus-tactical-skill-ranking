@@ -261,7 +261,7 @@ const domain=(()=>{
    case "passive":return individual?d.base+domain.conditionalPerDie(row,row.rankDieIndex,"all","passive"):row.base+domain.conditionalBonus(row,"all","passive");
    case "effect":return individual?d.base+domain.conditionalPerDie(row,row.rankDieIndex,"all","effect"):row.base+domain.conditionalBonus(row,"all","effect");
    case "conditional":return individual?domain.conditionalPerDie(row,row.rankDieIndex,"all"):domain.conditionalBonus(row,"all");
-   case "all":if(typeof ui.viewMode==="string"&&ui.viewMode==="damage")return individual?domain.dieDamage(row,row.rankDieIndex):domain.damageValue(row);return individual?d.base+d.passive+d.effect+domain.conditionalPerDie(row,row.rankDieIndex,"all"):row.all+domain.conditionalBonus(row,"all");
+   case "all":if(typeof ui.viewMode==="string"&&ui.viewMode==="damage")return individual?domain.dieDamage(row,row.rankDieIndex):domain.damageValue(row);return individual?d.base+d.passive+d.effect+domain.conditionalPerDie(row,row.rankDieIndex,"all"):domain.rowEv(row);
    case "die":if(typeof ui.viewMode==="string"&&ui.viewMode==="damage")return individual?domain.dieDamage(row,row.rankDieIndex):domain.damageValue(row);return individual?d.base+(settings.checked.includePassive?d.passive:0)+(settings.checked.includeEffect?d.effect:0)+domain.conditionalPerDie(row,row.rankDieIndex):Math.max(0,...row.dieRows.map((x,i)=>x.base+(settings.checked.includePassive?x.passive:0)+(settings.checked.includeEffect?x.effect:0)+domain.conditionalPerDie(row,i)));
    case "selected":if(typeof ui.viewMode==="string"&&ui.viewMode==="damage")return individual?domain.dieDamage(row,row.rankDieIndex):domain.damageValue(row);return individual?d.base+(settings.checked.includePassive?d.passive:0)+(settings.checked.includeEffect?d.effect:0)+domain.conditionalPerDie(row,row.rankDieIndex):domain.selectedValue(row);
    default:return 0;
@@ -411,6 +411,9 @@ const domain=(()=>{
   const d=r.dieRows[index],conditional=domain.conditionalPerDie(r,index,"all"),candidate=domain.conditionalPerDie(r,index,"potential");
   const manual=r.manualMatchOffset||0;return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manual,selected:d.base+(settings.checked.includePassive?d.passive:0)+(settings.checked.includeEffect?d.effect:0)+domain.conditionalPerDie(r,index,"selected")-manual};
  }
+ // 行レベルの全補正EV。per-die の all と同じ控除規則（manualMatchOffset）を適用する。
+ // 以前は行だけが -manual を欠き、per-die 合計と n*manual だけ食い違っていた（7333a1c の退行）。
+ function rowEv(r){return r.all+conditionalBonus(r,"all")-(r.manualMatchOffset||0)*r.dieRows.length;}
  function candidateValue(x){
   if(Number.isFinite(x.value))return x.value;
   // doc 35: source 直後に を付与 は他者への付与。自分のEVには加算しない。
@@ -992,12 +995,12 @@ const domain=(()=>{
   if(s==="base")return r=>r.base;
   if(s==="passive")return r=>r.base+r.passive+domain.conditionalBonus(r,"all","passive");
   if(s==="effect")return r=>r.base+r.effect+domain.conditionalBonus(r,"all","effect");
-  if(s==="both")return r=>r.all+domain.conditionalBonus(r,"all","both");
+  if(s==="both")return r=>rowEv(r);
   return selectedValue;
  }
- return Object.freeze({sourceText,friendFoe,critRateValue,conditionModifierEnabled,conditionalPerDie,conditionalBonus,targetConditionalStats,matchPowerPerDie,dieDamage,damageValue,selectedValue,sortValue,flatDamage,dieMetric,candidateValue,deferredSkillBonus,kindMods,passiveBonus,skillBonus,targetConditionMatches,selectedResourceSupportPassives,resourceSupplyFor,activeSort});
+ return Object.freeze({sourceText,friendFoe,critRateValue,conditionModifierEnabled,conditionalPerDie,conditionalBonus,rowEv,targetConditionalStats,matchPowerPerDie,dieDamage,damageValue,selectedValue,sortValue,flatDamage,dieMetric,candidateValue,deferredSkillBonus,kindMods,passiveBonus,skillBonus,targetConditionMatches,selectedResourceSupportPassives,resourceSupplyFor,activeSort});
 })();
-const candidateValue=domain.candidateValue,conditionModifierEnabled=domain.conditionModifierEnabled,deferredSkillBonus=domain.deferredSkillBonus,flatDamage=domain.flatDamage,dieMetric=domain.dieMetric,conditionalPerDie=domain.conditionalPerDie,conditionalBonus=domain.conditionalBonus;
+const candidateValue=domain.candidateValue,conditionModifierEnabled=domain.conditionModifierEnabled,deferredSkillBonus=domain.deferredSkillBonus,flatDamage=domain.flatDamage,dieMetric=domain.dieMetric,conditionalPerDie=domain.conditionalPerDie,conditionalBonus=domain.conditionalBonus,rowEv=domain.rowEv;
 const PAGE_SIZE=100;
 const CANDIDATE_SOURCES=[["passCandidates","includePassive"],["effectCandidates","includeEffect"]];
 const CANDIDATE_FIELDS=CANDIDATE_SOURCES.map(([field])=>field);
@@ -1711,7 +1714,7 @@ function render(){
   // 固有・パッシブ/スキル効果 列は「加算源」の内訳。実値は全て条件付き候補として流れるため、
   // 条件補正を加算源ごとに分解して表示する(固有・パッシブ+スキル効果=条件補正EV)。
   const srcCond=individualMode?[domain.conditionalPerDie(r,r.rankDieIndex,"all","passive"),domain.conditionalPerDie(r,r.rankDieIndex,"all","effect")]:[domain.conditionalBonus(r,"all","passive"),domain.conditionalBonus(r,"all","effect")];
-  const metric=individualMode?(()=>{const dm=domain.dieMetric(r,r.rankDieIndex);return {base:dm.base,passCond:srcCond[0],effCond:srcCond[1],conditional:dm.conditional,candidate:dm.candidate,all:dm.base+dm.passive+dm.effect+dm.conditional,selected:dm.selected};})():{base:r.base,passCond:srcCond[0],effCond:srcCond[1],conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:r.all+domain.conditionalBonus(r,"all"),selected:domain.selectedValue(r)};
+  const metric=individualMode?(()=>{const dm=domain.dieMetric(r,r.rankDieIndex);return {base:dm.base,passCond:srcCond[0],effCond:srcCond[1],conditional:dm.conditional,candidate:dm.candidate,all:dm.base+dm.passive+dm.effect+dm.conditional,selected:dm.selected};})():{base:r.base,passCond:srcCond[0],effCond:srcCond[1],conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:domain.rowEv(r),selected:domain.selectedValue(r)};
   return `<tr><td class="num">${(ui.currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${esc(p.name)}</span><span class="sub">${esc(p.kind)} · ${esc(p.affiliation||"")}<br>${esc(source)}</span></td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${domain.friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td>${esc(s.name||s.rank||"名称不明")}${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${ui.viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${esc(detail)}</p></details>`:""}</td><td class="diceconf">${individualMode?`<span class="dierow"><strong>D${r.rankDieIndex+1} ${esc(r.rankDie.roll)}</strong></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><span>${esc(d.roll)}</span></span>`).join("")}</td><td class="diceev">${individualMode?`<span class="dierow"><b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${dieDisplayValue(r,j).toFixed(2)}</b></span>`).join("")}</td><td class="num base">${individualMode?metric.base.toFixed(2):r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${d.base.toFixed(2)}</b></span>`).join("")+(r.dieRows.length>1?`<span class="sub">計 ${metric.base.toFixed(2)}</span>`:"")}</td><td class="num pass">${(metric.base+metric.passCond).toFixed(2)}<span class="sub">+${metric.passCond.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effCond).toFixed(2)}<span class="sub">+${metric.effCond.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected col-selected">${valueForRow(r).toFixed(2)}</td></tr>`;
  }).join("");
  $("pageInfo").textContent=`${ui.currentPage} / ${pageCount} ページ · 全${n}件（1ページ${PAGE_SIZE}件）`;$("prevPage").disabled=ui.currentPage<=1;$("nextPage").disabled=ui.currentPage>=pageCount;
@@ -1723,7 +1726,7 @@ function exportCsv(){
  const rows=[["順位","人格","区分","出典","戦術枠","派生識別","派生元枠","派生条件","スキル","対象ダイス","ダイス式","基礎EV(合計)","条件補正(固有・パッシブ源)","条件補正(スキル効果源)","条件補正候補EV","条件補正加算EV","全補正EV(合計)","選択EV(合計)"]];
   if(ui.viewMode==="damage")rows[0].push("ダメージEV");
  expanded.forEach((x,i)=>{
-  const r=x.r,pc=individualMode?domain.conditionalPerDie(r,x.j,"all","passive"):domain.conditionalBonus(r,"all","passive"),ec=individualMode?domain.conditionalPerDie(r,x.j,"all","effect"):domain.conditionalBonus(r,"all","effect"),m=individualMode?domain.dieMetric(r,x.j):{base:r.base,passive:pc,effect:ec,conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:r.all+domain.conditionalBonus(r,"all"),selected:domain.selectedValue(r)};
+  const r=x.r,pc=individualMode?domain.conditionalPerDie(r,x.j,"all","passive"):domain.conditionalBonus(r,"all","passive"),ec=individualMode?domain.conditionalPerDie(r,x.j,"all","effect"):domain.conditionalBonus(r,"all","effect"),m=individualMode?domain.dieMetric(r,x.j):{base:r.base,passive:pc,effect:ec,conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:domain.rowEv(r),selected:domain.selectedValue(r)};
   rows.push([i+1,r.persona.name,r.persona.kind,r.persona.source,r.skill.slot,r.skill.isDerived?"戦術"+r.skill.slot+"-"+(r.skill.derivedIndex??"?"):r.skill.isBaseForm?"戦術"+r.skill.slot+"-1":r.skill.sameRankVariant?"同枠別"+r.skill.variantIndex+"/"+r.skill.variantCount:"通常",r.skill.derivedFrom||"",r.skill.derivedCondition||"",r.skill.name,individualMode?`D${x.j+1}`:"全ダイス",individualMode?x.d.roll:r.diceText,m.base.toFixed(2),m.passive.toFixed(2),m.effect.toFixed(2),m.candidate.toFixed(2),m.conditional.toFixed(2),m.all.toFixed(2),m.selected.toFixed(2)]);
   if(ui.viewMode==="damage")rows[rows.length-1].push((individualMode?domain.dieDamage(r,x.j)*1:domain.damageValue(r)).toFixed(2));
  });

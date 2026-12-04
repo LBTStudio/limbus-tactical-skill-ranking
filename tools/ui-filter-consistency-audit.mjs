@@ -7,7 +7,7 @@ import { loadApp } from "./app-sandbox.mjs";
 const FILTERS={status:"condStatus",resource:"condResource",stats:"condStats",team:"condTeam",targetStatus:"condTargetStatus",targetStat:"condTargetStats",targetType:"condTargetType",targetAffiliation:"condTargetAffiliation",trigger:"condTrigger",other:"condOther",deferred:"condDeferred"};
 const sandbox = loadApp({ checkedIds: ["includePassive","includeEffect","includeConditional",...Object.values(FILTERS)] });
 const { el, run } = sandbox;
-const A = run("records,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled");
+const A = run("records,conditionalPerDie,conditionalBonus,rowEv,dieMetric,candidateValue,conditionModifierEnabled");
 
 let checked=0,mismatch=0;const bad=[];
 for(const r of A.records){
@@ -42,6 +42,15 @@ for(const r of A.records){
  // 全ON時の selected は base+passive+effect+conditional と一致するはず
  const d0=r.dieRows[0];const want=d0.base+d0.passive+d0.effect+all-(r.manualMatchOffset||0);
  if(Math.abs(first-want)>0.051){mismatch++;if(bad.length<40)bad.push({p:r.persona.name,s:r.skill.name,cat:"all-on",delta:first-want});}
+ // 行レベルの全補正EV(rowEv)は per-die の all 合計と一致するはず。
+ // 7333a1c で per-die にだけ -manual を入れたため、行が n*manual だけ食い違う退行があった。
+ let dieAllSum=0;
+ for(let j=0;j<r.dieRows.length;j++)dieAllSum+=A.dieMetric(r,j).all;
+ const rowAll=A.rowEv(r);
+ if(Math.abs(rowAll-dieAllSum)>0.051){
+  mismatch++;
+  if(bad.length<40)bad.push({p:r.persona.name,s:r.skill.name,cat:"row-vs-die-all",delta:rowAll-dieAllSum,rowAll,dieAllSum,manual:r.manualMatchOffset||0});
+ }
 }
 const out={checked,mismatch,samples:bad};
 writeFileSync("tmp/ui-filter-consistency.json",JSON.stringify(out,null,1),"utf8");

@@ -6,7 +6,7 @@
 | 配布 | `index.html` 単体（外部通信・ビルドなし） | ADR-0002 |
 | データ | 2つの `<script type="application/json">` 埋め込み | README |
 | アプリ | vanilla JS 1,279行、手続き的。`domain` IIFE のみ（ADR-0005） | index.html:180-1459 |
-| 検証 | Node ESM 12本、 `node:vm` でアプリを実行 | tools/verify.mjs |
+| 検証 | Node ESM 15本、 `node:vm` でアプリを実行。各ゲートは差分0に加えて被覆件数の下限(`min`)を要求 | tools/verify.mjs |
 | 依存 | npm 依存ゼロ | package.json |
 
 ## ファイルと依存
@@ -16,7 +16,10 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
             ├─ raw-json-independent-audit.mjs ┤
             ├─ match-power-independent-audit.mjs
             ├─ conditional-gate-independent-audit.mjs
+            ├─ corpus-verify.mjs
             ├─ ui-filter-consistency-audit.mjs
+            ├─ power-ev-purity-audit.mjs
+            ├─ power-gate-purity-audit.mjs
             ├─ recipient-audit.mjs
             ├─ candidate-gate-verifier.mjs
             ├─ independent-boundary-audit.mjs ─┬─ clean-room-rules-v3.mjs
@@ -25,7 +28,7 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
             ├─ uncovered-classes-audit.mjs
             ├─ all-classes-audit.mjs
             └─ architecture-guard.mjs
-全11監査 ──> app-sandbox.mjs（環境構築の単一権威）
+全15監査 ──> app-sandbox.mjs（環境構築の単一権威）
 ```
 孤立モジュール0。gate 参照切れ0。
 
@@ -34,7 +37,7 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 |------|----|------|----------|
 | `records` | 184 | ロード処理 | `addPersona`, `loadDb`, `addAppendix`。VM 監査の公開 API としてトップレベルに残す |
 | `ui` | 185 | UI 状態の単一所有者 | `resultCache` / `resultCacheKey` / `currentPage` / `viewMode` / `customSortColumn` / `customSortDirection` / `inputTimer` を保持。更新は `render` / `filteredRecords` / 入力ハンドラ / タブ / ソート / 初期化 |
-| `domain` | 186-782 | 23ドメイン関数の IIFE | `Object.freeze` で公開。内部呼び出しは `domain.X()`。監査 API の7名のみトップレベル別名（L783） |
+| `domain` | 189-1002 | 24ドメイン関数の IIFE | `Object.freeze` で公開（L1001）。内部呼び出しは `domain.X()`。監査 API の8名のみトップレベル別名（L1003） |
 | `settings` | 850 | `readSettings()` | `values` / `checked` / `filters` / `conditions` の4マップ。DOM 読み取りは `readSettings()` 一箇所 |
 | `critCache` | 1330 | `domain.critRateValue` | 内部のみ |
 | `flatCache` | 1332 | `domain.flatDamage` | 内部のみ |
@@ -42,7 +45,7 @@ verify.mjs ─┬─ reference-derived-oracle.mjs ─┐
 
 キャッシュ3つは所有者が明確（関数内に閉じている）。
 `records` は VM 監査の公開 API としてトップレベルに残り、UI 状態は `ui` へ集約済み。
-EV 計算の23関数は `$()` を持たず、`readSettings()` 経由の `settings` だけを読む。
+EV 計算の24関数は `$()` を持たず、`readSettings()` 経由の `settings` だけを読む。
 `architecture-guard.mjs` が `topLevelMutable` と `domainDomLeaks` を検査する。
 
 ## 重複実装の一覧と処理
@@ -64,4 +67,4 @@ EV 計算の23関数は `$()` を持たず、`readSettings()` 経由の `setting
 ## 自動検査
 `tools/architecture-guard.mjs`: 孤立モジュール、gate 参照切れ、docs 参照切れ、
 ハーネス再重複、トップレベル可変束縛、循環依存を検出し、
-verify.mjs の第12チェックとして動作する。現状はいずれも0件。
+verify.mjs の第15チェックとして動作する。現状はいずれも0件。被覆件数(`files`/`domFreeChecked`)も出力する。
