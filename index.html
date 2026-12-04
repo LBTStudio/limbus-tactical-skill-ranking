@@ -115,7 +115,7 @@ button:hover{background:#9f6a3a}
    <div class="field"><label for="type">戦術区分</label><select id="type"><option value="">すべて</option><option value="counter">マッチ可能反撃</option><option value="defense">防御</option><option value="normal">通常戦術（反撃・防御以外）</option></select></div>
    <div class="field"><label for="diceCount">ダイス数</label><select id="diceCount"><option value="">すべて</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5+">5以上</option></select></div>
    <div class="field"><label for="sin">大罪属性</label><select id="sin"><option value="">すべて</option><option>憤怒</option><option>色欲</option><option>暴食</option><option>怠惰</option><option>憂鬱</option><option>傲慢</option><option>嫉妬</option></select></div>
-   <div class="field"><label for="sort">並び順</label><select id="sort"><option value="both">全補正込み（合計）</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="single">単一ダイス</option></select></div>
+   <div class="field"><label for="sort">並び順</label><select id="sort"><option value="both">全補正込み（合計）</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="single">単一ダイス（1ダイス1行）</option></select></div>
   </div>
   <div class="checks">
    <span class="check-group-label">加算元:</span><label class="check" title="無条件分を加算。対象条件などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includePassive" checked> 固有/パッシブ</label>
@@ -1720,7 +1720,7 @@ function exportCsv(){
  const individualMode=settings.filters.sort==="single";
  const visible=filteredRecords();
  let expanded=individualMode?visible.map(r=>({r,d:r.rankDie,j:r.rankDieIndex})):visible.map(r=>({r,d:null,j:null}));
- const rows=[["順位","人格","区分","出典","戦術枠","派生識別","派生元枠","派生条件","スキル","対象ダイス","ダイス式","基礎EV","条件補正(固有・パッシブ源)","条件補正(スキル効果源)","条件補正候補EV","条件補正加算EV","全補正EV","選択EV"]];
+ const rows=[["順位","人格","区分","出典","戦術枠","派生識別","派生元枠","派生条件","スキル","対象ダイス","ダイス式","基礎EV(合計)","条件補正(固有・パッシブ源)","条件補正(スキル効果源)","条件補正候補EV","条件補正加算EV","全補正EV(合計)","選択EV(合計)"]];
   if(ui.viewMode==="damage")rows[0].push("ダメージEV");
  expanded.forEach((x,i)=>{
   const r=x.r,pc=individualMode?domain.conditionalPerDie(r,x.j,"all","passive"):domain.conditionalBonus(r,"all","passive"),ec=individualMode?domain.conditionalPerDie(r,x.j,"all","effect"):domain.conditionalBonus(r,"all","effect"),m=individualMode?domain.dieMetric(r,x.j):{base:r.base,passive:pc,effect:ec,conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:r.all+domain.conditionalBonus(r,"all"),selected:domain.selectedValue(r)};
