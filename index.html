@@ -1410,9 +1410,9 @@ function formatModifierReason(x,origin=""){
  const amount=(resolved>=0?"+":"")+resolved;
  const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":"対象ダイス";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
- const recipient=x.recipientUnresolved?"（受け手未確定 +"+resolved+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
- const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 +"+resolved:"")+"）":"";
- const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（条件成立時 +"+resolved+"）":"（条件付き +"+resolved+"）"):"";
+ const recipient=x.recipientUnresolved?"（受け手は味方から選択 +"+amount+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
+ const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 既知供給のみで "+amount:"")+"）":"";
+ const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（条件成立時 "+amount+"）":"（条件付き "+amount+"）"):"";
  return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"").replace(/^d数$/,"d値")+" "+amount+" / "+scope+target+recipient+supply+status;
 }
 // 目視監査の結果、内訳だけでは理由が読めないケースに根拠を添える。
@@ -1820,6 +1820,8 @@ function render(){
  // 結果セットの入替（タブ・絞り込み・並び替え・ページング）に薄いフェードで応答する。
  const tw=document.querySelector(".tablewrap");if(tw){tw.classList.remove("is-swap");void tw.offsetWidth;tw.classList.add("is-swap");}
  const fmt=v=>v.toLocaleString("ja-JP",{maximumFractionDigits:1});
+ // 全人格の固有バフ定義を名前で引けるようにする（表示用。EV 計算には使わない）。
+ const buffDesc=(()=>{const m=new Map();const db=[...(typeof EMBEDDED_DB!=="undefined"?[...(EMBEDDED_DB.normal_personas||[]),...(EMBEDDED_DB.tokui_personas||[])]:[]),...(typeof APPENDIX!=="undefined"&&Array.isArray(APPENDIX)?APPENDIX:[])];for(const q of db)for(const u of [...(q.unique_buffs||[]),...(q.unique||[])])if(u.name&&u.desc&&!m.has(String(u.name)))m.set(String(u.name),String(u.desc));return m;})();
  let rows=filteredRecords();
  const individualMode=settings.filters.sort==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
@@ -1866,8 +1868,12 @@ function render(){
   const srcCond=individualMode?[domain.conditionalPerDie(r,r.rankDieIndex,"all","passive"),domain.conditionalPerDie(r,r.rankDieIndex,"all","effect")]:[domain.conditionalBonus(r,"all","passive"),domain.conditionalBonus(r,"all","effect")];
   const metric=individualMode?(()=>{const dm=domain.dieMetric(r,r.rankDieIndex);return {base:dm.base,passCond:srcCond[0],effCond:srcCond[1],conditional:dm.conditional,candidate:dm.candidate,all:dm.base+dm.passive+dm.effect+dm.conditional,selected:dm.selected};})():{base:r.base,passCond:srcCond[0],effCond:srcCond[1],conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:domain.rowEv(r),selected:domain.selectedValue(r)};
   // スキル効果・固有バフの本文は表には出ないため、hover で参照できるようにする（脚力【卯】等）。
-  const skillTip=[s.effect?"効果: "+s.effect:"",...(s.dice||[]).map((d,j)=>d.effect?`D${j+1}: ${d.effect}`:"")].filter(Boolean).join("\n");
-  const terms=[...(p.unique_buffs||[]),...(p.unique||[])].filter(u=>u.name&&u.desc).sort((a,b)=>b.name.length-a.name.length);
+  const skillText=[s.effect||"",...(s.dice||[]).map(d=>d.effect||"")].join("\n");
+  const buffDefs=[...new Map([...(p.unique_buffs||[]),...(p.unique||[])].filter(u=>u.name&&skillText.includes(String(u.name))).map(u=>[String(u.name),String(u.desc||buffDesc.get(String(u.name))||"")])).entries()].filter(([,d])=>d);
+  const skillTip=[s.effect?"効果: "+s.effect:"",...(s.dice||[]).map((d,j)=>d.effect?`D${j+1}: ${d.effect}`:""),...(buffDefs.length?["── 用語 ──",...buffDefs.map(([n,d])=>n+"："+d)]:[])].filter(Boolean).join("\n");
+  // 固有バフの説明は同じ名前の定義が別人格にしか無いことがある（脚力【卯】等）。
+  // 全データ横断で補完し、どこにも無い場合も hover でその事実を返す（無反応にしない）。
+  const terms=[...(p.unique_buffs||[]),...(p.unique||[])].map(u=>({name:String(u.name||""),desc:String(u.desc||buffDesc.get(String(u.name||""))||"説明は原典に記載なし（名前のみ記録）")})).filter(u=>u.name).sort((a,b)=>b.name.length-a.name.length);
   const detailHtml=detail?detail.split("\n").map(line=>{
    // 先に対象値を分割してから用語をラップする（title 属性内を誤分割しないための順序）。
    let out=esc(line).replace(/\/ 対象:([^（]+?)(（|$)/,(_,vs,tail)=>"/ 対象:"+vs.split("・").map(v=>`<span class="cond-tag">${v}</span>`).join("")+tail);
