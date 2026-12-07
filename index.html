@@ -840,8 +840,59 @@ const domain=(()=>{
    }
    coexistingMatchPower(c.text,candidates,Array.from({length:count},(_,i)=>i),c.label,x=>reasons.push(formatModifierReason(x,c.label)));
     supplementMatchPower(c.text,candidates,Array.from({length:count},(_,i)=>i),c.label,x=>reasons.push(formatModifierReason(x,c.label)));
+    currentRoundPowerGain(c.text,String(skill.type||""),skill.dice||[],candidates,reasons,c.label,persona);
   }
   return {bonus:perDie.reduce((a,b)=>a+b,0),perDie,reasons,candidates,text};
+ }
+ // 現行R内のパワー/忍耐獲得(「次のRに」を伴わない)を条件付き候補として計上する。
+ // バフ表(P304): パワー=攻撃系スキル威力、忍耐=守備系スキル威力。捨て条件・他者付与・
+ // 永続・事後タイミング(的中時/攻撃後等)はこれまでのポリシー通り対象外。
+ function currentRoundPowerGain(text,skillType,dice,candidates,reasons,origin,persona){
+  const t=String(text||"");if(!t||!/パワー|忍耐/.test(t))return;
+  const isAttackSkill=skillType!==""&&!/防御|回避/.test(skillType);
+  const isDefenseSkill=/防御|回避|反撃/.test(skillType);
+  const nf=t.replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(l=>l.replace(/[ \t\u3000]+/g,"")).join("\n").replace(/マ\nッチ威力/g,"マッチ威力");
+  const re=/(パワー|忍耐)(?:を|に)?\s*(\d+)?(?=[^。]{0,6}?(?:得る|獲得))/g;
+  let pm;
+  while((pm=re.exec(nf))){
+   const kw=pm[1],kwAt=pm.index+pm[0].indexOf(kw);
+   const afterKw=nf.slice(kwAt+kw.length,kwAt+kw.length+8);
+   const digitM=afterKw.match(/^[をに]?\s*(\d+)/);
+   const num=digitM?Number(digitM[1]):null;
+   const kwLen=kw.length+(digitM?digitM[0].length:0);
+   const src=nf.slice(kwAt,kwAt+kwLen);
+   // 句境界は「。」と改行の両方を切る(効果文は改行区切りの原文が多い)。
+   const clauseStart=Math.max(nf.lastIndexOf("。",kwAt),nf.lastIndexOf("\n",kwAt))+1;
+   const lineStart=nf.lastIndexOf("\n",kwAt-1)+1;
+   const previousLineEnd=lineStart-1;
+   const previousLine=nf.slice(nf.lastIndexOf("\n",previousLineEnd-1)+1,previousLineEnd);
+   const completedPowerLine=/(?:スキル|マッチ|ダイス)?威力(?:増加|上昇)?[+-]\d+(?:[（(]最大\d+[）)])?$/.test(previousLine);
+   const localStart=completedPowerLine?lineStart:Math.max(clauseStart,kwAt-80);
+   const before=nf.slice(localStart,kwAt);
+   const lineEnd=nf.indexOf("\n",kwAt+kwLen),clauseEnd=nf.indexOf("。",kwAt+kwLen);
+   const afterEnd=[lineEnd,clauseEnd].filter(i=>i>=0).reduce((a,b)=>Math.min(a,b),Math.min(nf.length,kwAt+kwLen+35));
+   const after=nf.slice(kwAt+kwLen,afterEnd);
+   const context=before+after;
+   const cEnds=[lineEnd,clauseEnd,kwAt+kwLen+60].filter(i=>i>=0);
+   const clause=nf.slice(clauseStart,Math.min(...cEnds)).replace(/\n/g,"");
+   if(/次のR|次R/.test(clause))continue; // 遅延モデルの管轄
+   if(/捨てられ?た?なら|捨てられると|捨てたとき|捨てたなら|それ以外を捨てた/.test(clause))continue;
+   if(/味方[^。]{0,20}(?:に|へ)[^。]{0,30}(?:付与|与える)|自分以外|自分を除く/.test(clause)&&!/自分と|自分も/.test(clause))continue;
+   if(/永続|この戦闘中ずっと|この戦闘の間/.test(clause))continue;
+   const clauseHead=clause.split(/パワー|忍耐/)[0];
+   if(/(?:的中時|攻撃後|R終了時|マッチ勝利時|マッチ敗北時|敵討伐時|相殺時|死亡時|退却時)/.test(clauseHead))continue;
+   const hasPow=kw==="パワー",has忍=kw==="忍耐";
+   if(hasPow&&!isAttackSkill&&!has忍)continue;
+   if(has忍&&!isDefenseSkill&&!hasPow)continue;
+   if(candidates.some(y=>y.powerGain&&y.source===src))continue;
+   const recipient=modifierRecipient(before,after,persona);
+   const capm=clause.match(/最大\s*(\d+)(?![^。]{0,6}?(?:減少|軽減))/);
+   const value=num!=null?num:(capm?Number(capm[1]):null);
+   const label=kw==="パワー"?"パワー(攻撃威力)":"忍耐(守備威力)";
+   const candidate={label,value,scope:"all",targets:dice.map((_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:conditionClasses(clause),targetConditions:[],recipientScope:recipient.scope,recipientUnresolved:!!recipient.unresolved,excludedRecipient:recipient.applies===false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:value==null,powerGain:true,source:src,context,origin};
+   candidates.push(candidate);
+   reasons.push(formatModifierReason(candidate,origin));
+  }
  }
  function skillBonus(skill,persona=null){
   const dice=skill.dice||[],perDie=Array(dice.length).fill(0),reasons=[],candidates=[];
@@ -872,6 +923,10 @@ const domain=(()=>{
     reasons.push(`ダイス${i+1}: ${formatModifierReason(candidate)}`);
    }
   });
+  // 現行R内のパワー/忍耐獲得(「次のRに」を伴わない)を条件付き候補として計上する。
+  const skillTypeForGain=String(skill.type||"");
+  currentRoundPowerGain(wholeText,skillTypeForGain,dice,candidates,reasons,"スキル効果",persona);
+  dice.forEach((d,i)=>currentRoundPowerGain(String(d.effect||""),skillTypeForGain,dice,candidates,reasons,`ダイス${i+1}`,persona));
   return {bonus:perDie.reduce((a,b)=>a+b,0),perDie,reasons,candidates};
  }
  function targetConditionMatches(item,query){
