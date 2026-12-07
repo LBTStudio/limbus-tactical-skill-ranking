@@ -143,17 +143,19 @@ function flatFromClause(raw){
     const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);
     if(!/を与え|的中時|対象に|互いに与え/.test(near))continue;
     if(/自分(?:自身)?に[^。]{0,10}固定/.test(c))continue;
+    if(/を受け|軽減|無効|防ぐ|耐える/.test(near))continue; // 受ける表記の固定ダメージは自傷（ツールの dealt ガードと同一）
     const after=c.slice(m.index+m[0].length,m.index+m[0].length+30),cap=after.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);
     const tm=after.match(/^\s*を\s*(\d+)\s*回/);
     v+=(cap?Number(cap[1]):Number(m[1]))*(tm?Number(tm[1]):1);
   }
   for(const m of c.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){
     const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);
-    if(/を与え|的中時|対象に/.test(near))v+=(Number(m[2])-Number(m[1]))/2;
+    if(!/を受け|軽減|無効|防ぐ|耐える/.test(near)&&/を与え|的中時|対象に/.test(near))v+=(Number(m[2])-Number(m[1]))/2;
   }
   for(const m of c.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){
     const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);
     if(!/を与え|的中時|対象に|互いに与え/.test(near))continue;
+    if(/を受け|軽減|無効|防ぐ|耐える/.test(near))continue;
     const after=c.slice(m.index+m[0].length,m.index+m[0].length+30),cap=after.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);
     const tm=after.match(/^\s*を\s*(\d+)\s*回/);
     v+=(cap?Number(cap[1]):Number(m[1]))*(tm?Number(tm[1]):1);

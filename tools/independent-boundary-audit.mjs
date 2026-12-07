@@ -184,4 +184,6 @@ for(const r of A.records){
 }
 const out={checked,matched,ruleHash,ruleHits:RULE_HITS,split,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,samples:bad};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,matched,ruleHash,split,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,ruleHits:RULE_HITS}));
+const summary={checked,matched,ruleHash,split,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,ruleHits:RULE_HITS};
+if(summary.afterMismatch||summary.excludedMismatch||summary.unresolvedMismatch||summary.unmatched)summary.samples=bad;
+console.log(JSON.stringify(summary));

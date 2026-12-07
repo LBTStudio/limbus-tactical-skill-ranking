@@ -32,7 +32,7 @@ const checks = [
   { file: "power-ev-purity-audit.mjs", expect: /"leaks":0,"conditionalSkillCandidates":0/, min: { applied: 1800 } },
   { file: "power-gate-purity-audit.mjs", expect: /"leaks":0/, min: { conditionalSkipped: 2000 } },
   { file: "recipient-audit.mjs", expect: /"outsourcedLeaks":\s*0/, min: { clausesScanned: 50000, selfExcludeClauses: 200, targetGrantClauses: 1200, outsourcedChecked: 50 } },
-  { file: "candidate-gate-verifier.mjs", expect: /"valueMismatch":\s*0,"gateMismatch":\s*0,"deferredTotal":\s*278,"deferredAttrBad":\s*0/, min: { total: 2000 } },
+  { file: "candidate-gate-verifier.mjs", expect: /"valueMismatch":\s*0,"gateMismatch":\s*0,"deferredTotal":\s*282,"deferredAttrBad":\s*0/, min: { total: 2000 } },
   { file: "independent-boundary-audit.mjs", expect: /"ruleHash":"[0-9a-f]{12}","split":\{"dev":\{"checked":\d+,"mismatch":0\},"holdout":\{"checked":\d+,"mismatch":0\}\},"afterMismatch":\s*0,"excludedMismatch":\s*0,"unresolvedMismatch":\s*0,"unmatched":\s*0/, min: { checked: 2000, matched: 2000 } },
   { file: "uncovered-classes-audit.mjs", expect: /"insteadViolations":\s*0,"allyMarkerViolations":\s*0,"selfIncludeViolations":\s*0,"diceBucketViolations":\s*0/, min: { insteadChecked: 10, allyChecked: 100, diceChecked: 200 } },
   { file: "all-classes-audit.mjs", expect: /"unclassified":0,"clausesWithoutEvidence":0,"classesWithoutQuote":\[\],"classesWithoutCite":\[\],"violationClasses":0/, min: { clausesScanned: 20000, classes: 50 } },
