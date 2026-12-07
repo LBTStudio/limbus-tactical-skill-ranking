@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23101419'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23C9A96E'/%3E%3C/svg%3E">
 <title>リンバスTRPG｜戦術スキル期待値ランキング</title>
 <style>
 :root{color-scheme:dark;
@@ -12,7 +13,12 @@
  --gold:#C9A96E;--gold2:#E6C98E;--green:#9EBB9A;--red:#D58B83;--purple:#B9A4DB;
  --table-header:#202A34;--table-row:#171E25;--table-row-alt:#1A222B;--table-hover:#283440;--table-selected:#252D35;
  --fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-base:14px;--fs-xl:21px;--fs-title:24px;
- --radius-sm:5px;--radius-md:8px;--radius-lg:11px;--focus:#E6C98E}
+ --radius-sm:5px;--radius-md:8px;--radius-lg:11px;--focus:#E6C98E;
+ --btn-bg:#69350b;--btn-border:#a86f3c;--btn-bg-hover:#9f6a3a;
+ --purple-bg:#30283D;--purple-border:#67557F;
+ --duration-quick:150ms;--duration-fast:250ms;
+ --ease-smooth-out:cubic-bezier(0.22,1,0.36,1);
+ --transition:var(--duration-quick) var(--ease-smooth-out)}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--text);font:var(--fs-base)/1.5 "Inter","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;letter-spacing:.01em}
@@ -37,7 +43,13 @@ input:focus,select:focus,button:focus-visible,summary:focus-visible,.sort-head:f
 .metric b{display:block;color:var(--text);font-size:var(--fs-xl);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
 .metric:nth-child(n+3) b{color:var(--gold2)}
 .metric span{font-size:var(--fs-xs);color:var(--text-secondary)}
-.tablewrap{overflow:auto;max-height:calc(100vh - 290px);min-height:260px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel)}
+.tablewrap{overflow:auto;max-height:calc(100vh - 290px);min-height:260px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel);scrollbar-width:thin;scrollbar-color:var(--hover) transparent}
+.tablewrap::-webkit-scrollbar{width:10px;height:10px}
+.tablewrap::-webkit-scrollbar-thumb{background:var(--hover);border-radius:5px;border:2px solid var(--panel)}
+.tablewrap::-webkit-scrollbar-thumb:hover{background:var(--table-selected)}
+.tablewrap::-webkit-scrollbar-corner{background:transparent}
+@keyframes t-fade-in{from{opacity:0}to{opacity:1}}
+.tablewrap.is-swap tbody{animation:t-fade-in var(--duration-quick) var(--ease-smooth-out)}
 table:not(.damage-view) .col-selected{display:none}
  table{border-collapse:separate;border-spacing:0;width:100%;min-width:1120px;font-size:var(--fs-md);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 thead th{position:sticky;top:0;z-index:2;background:var(--table-header);color:var(--gold2);font-size:var(--fs-sm);font-weight:600;text-align:left;padding:7px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -46,6 +58,7 @@ thead th .sort-head:hover{background:var(--hover)}
 thead th .sort-indicator{display:inline-block;min-width:9px;font-size:10px}
 thead th[aria-sort=ascending] .sort-indicator,thead th[aria-sort=descending] .sort-indicator{color:var(--gold2)}
 tbody td{padding:6px 8px;border-bottom:1px solid var(--line-subtle);vertical-align:top}
+tbody tr{transition:background-color var(--transition)}
 tbody tr:nth-child(even){background:var(--table-row-alt)}
 tbody tr:hover{background:var(--table-hover)}
 .num{text-align:right;white-space:nowrap;font-weight:600}
@@ -54,9 +67,14 @@ tbody tr:hover{background:var(--table-hover)}
 .persona{font-weight:700;color:var(--text)}
 .sub{display:block;color:var(--text-secondary);font-size:var(--fs-xs);margin-top:2px}
 .pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:var(--fs-xs);color:var(--text-secondary);margin-right:3px}
-.pill.derived-pill{background:#30283D;border-color:#67557F;color:var(--purple)}
+.pill.derived-pill{background:var(--purple-bg);border-color:var(--purple-border);color:var(--purple)}
+.aff-pill{background:var(--panel2);border-color:var(--btn-border)}
+.skillname{cursor:help}
+.term{border-bottom:1px dotted var(--gold);cursor:help}
+.cond-tag{display:inline-block;background:var(--panel2);border:1px solid var(--line-subtle);border-radius:4px;padding:0 4px;margin-right:3px;font-size:var(--fs-xs)}
 details{margin-top:4px}summary{cursor:pointer;color:var(--text-secondary);font-size:var(--fs-xs)}details p{white-space:pre-wrap;color:var(--text-secondary);font-size:var(--fs-xs);margin:4px 0;max-width:480px}
 .empty{padding:40px;text-align:center;color:var(--muted)}
+.empty-sub{display:block;margin-top:6px;font-size:var(--fs-sm);color:var(--muted)}
 .diceconf,.diceev{white-space:nowrap;line-height:1.9;vertical-align:top;font-variant-numeric:tabular-nums}
 .diceconf .dierow,.diceev .dierow{display:block;line-height:1.9;white-space:nowrap}
 .diceconf .dierow,.diceev .dierow,.base .dierow{display:flex;align-items:baseline;gap:4px;min-height:1.9em;line-height:1.9}
@@ -69,8 +87,11 @@ tbody tr:hover td:nth-child(2){background:var(--table-hover)}
 td.selected{background:var(--table-selected);box-shadow:inset 2px 0 var(--gold)}
 thead th[data-sort=selected]{box-shadow:inset 0 -2px var(--gold)}
 .note{color:var(--text-secondary);font-size:var(--fs-sm);line-height:1.6}
-button{background:#69350b;border:1px solid #a86f3c;color:var(--gold2);border-radius:var(--radius-md);padding:7px 10px;font:inherit;font-size:var(--fs-sm);font-weight:600;cursor:pointer;white-space:nowrap;transition:background var(--transition)}
-button:hover{background:#9f6a3a}
+button{background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--gold2);border-radius:var(--radius-md);padding:7px 10px;font:inherit;font-size:var(--fs-sm);font-weight:600;cursor:pointer;white-space:nowrap;transition:background var(--transition),border-color var(--transition),transform var(--duration-quick) var(--ease-smooth-out)}
+button:hover{background:var(--btn-bg-hover)}
+button:not(:disabled):active{transform:translateY(1px)}
+#export{min-width:9em;text-align:center}
+#export.is-done{background:var(--panel2);border-color:var(--green);color:var(--green)}
 .actions{display:flex;gap:8px;align-items:end;margin-left:auto}
 .warning{color:var(--red)}
 .view-tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line);width:fit-content;max-width:100%}
@@ -82,20 +103,24 @@ button:hover{background:#9f6a3a}
 .conditional-panel{display:grid;gap:6px;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel2)}
 .conditional-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .conditional-head .check{white-space:normal}
-.conditional-filters{display:none;align-items:center;gap:7px 13px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--line-subtle)}
-.conditional-panel.active .conditional-filters{display:flex}
+.conditional-filters{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;transition:grid-template-rows var(--duration-fast) var(--ease-smooth-out),opacity var(--duration-quick) var(--ease-smooth-out)}
+.conditional-filters-inner{min-height:0;overflow:hidden;display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--line-subtle);visibility:hidden;transition:visibility 0s linear var(--duration-fast)}
+.conditional-panel.active .conditional-filters{grid-template-rows:1fr;opacity:1}
+/* 閉方向はアニメ終了まで可視を維持し、開方向は即時可視（折りたたみ中の不可視コントロールへの Tab 到達を防ぐ） */
+.conditional-panel.active .conditional-filters-inner{visibility:visible;transition-delay:0s}
 .filter-group{display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;min-width:0;width:100%;padding:4px 0}
 .filter-group+.filter-group{border-top:1px solid var(--line-subtle)}
 .filter-group-title{flex:0 0 100%;font-size:var(--fs-xs);font-weight:700;letter-spacing:.06em;color:var(--gold)}
 .conditional-filters .check{font-size:var(--fs-xs);font-weight:500;white-space:normal;color:var(--text-secondary)}
 .conditional-filters .target-filter{display:flex;align-items:center;gap:6px}
-.target-filter input{width:230px;height:28px;padding:3px 7px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-sm)}
+.target-filter input{width:230px;max-width:100%;height:28px;padding:3px 7px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-sm)}
 .pager{display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 4px;font-size:var(--fs-sm);color:var(--text-secondary)}
 .pager button:disabled{opacity:.35;cursor:default}
 .damage-controls{display:none}
 @media(max-width:1100px){.controls{grid-template-columns:repeat(4,minmax(0,1fr))}.controls .field:first-child{grid-column:span 2}}
-@media(max-width:900px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.controls .field:first-child{grid-column:span 2}.checks{align-items:flex-start}.check{white-space:normal}.actions{margin-left:0}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.metric{min-width:0}.tablewrap{max-height:65vh}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:900px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.controls .field:first-child{grid-column:span 2}.checks{align-items:flex-start}.check{white-space:normal}.actions{margin-left:0;width:100%;justify-content:flex-end}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.metric{min-width:0}.tablewrap{max-height:65vh}}
+@media(pointer:coarse){.check input[type=checkbox]{width:20px;height:20px}.check{min-height:30px;gap:10px}input,select{height:38px}button{padding:9px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -131,7 +156,7 @@ button:hover{background:#9f6a3a}
    <div class="conditional-head">
     <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional" checked> 条件付き補正も加算（対象条件含む）</label><span id="conditionalState" class="conditional-state"></span>
        </div>
-   <div class="conditional-filters">
+   <div class="conditional-filters"><div class="conditional-filters-inner">
     <div class="filter-group">
      <span class="filter-group-title">効果に含まれる条件</span>
      <label class="check"><input type="checkbox" id="condStatus" checked> 状態異常</label>
@@ -154,11 +179,11 @@ button:hover{background:#9f6a3a}
      <span class="filter-group-title">資源比例補正の供給元（スキル威力用）</span>
      <label class="check target-filter">加算するサポートパッシブ名 <input type="search" id="resourceSupportPassiveNames" placeholder="例：釘と金槌、処断の歓喜"></label>
     </div>
-       </div>
+       </div></div>
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
-    <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカルは呼吸・クリティカル関連効果を持つ人格のみ100%固定で、成功時は全ダイス+2と明記分を加算（倍化なし）。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
+    <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" aria-controls="viewPanel" data-view="match">マッチ期待値</button>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" aria-controls="viewPanel" tabindex="-1" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカルは呼吸・クリティカル関連効果を持つ人格のみ100%固定で、成功時は全ダイス+2と明記分を加算（倍化なし）。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
    </div>
   <div class="metrics">
    <div class="metric"><b id="mSkills">—</b><span>表示スキル数</span></div>
@@ -167,14 +192,14 @@ button:hover{background:#9f6a3a}
    <div class="metric"><b id="mMax">—</b><span>最高EV</span></div>
   </div>
  </section>
- <section class="panel">
+ <section class="panel" id="viewPanel" role="tabpanel" aria-label="期待値ランキング表">
   <div class="tablewrap">
    <table>
     <thead><tr><th data-sort="rank"><button class="sort-head" type="button">順位<span class="sort-indicator" aria-hidden="true"></span></button></th><th data-sort="persona"><button class="sort-head" type="button">人格 / 出典<span class="sort-indicator" aria-hidden="true"></span></button></th><th data-sort="tactic"><button class="sort-head" type="button">戦術<span class="sort-indicator" aria-hidden="true"></span></button></th><th data-sort="skill"><button class="sort-head" type="button">スキル<span class="sort-indicator" aria-hidden="true"></span></button></th><th data-sort="dice"><button class="sort-head" type="button">ダイス構成<span class="sort-indicator" aria-hidden="true"></span></button></th><th data-sort="die" title="ダイス構成の同じ行にあるダイスの期待値"><button class="sort-head" type="button">各ダイスEV<span class="sort-indicator" aria-hidden="true"></span></button></th><th class="num" data-sort="base" title="ダイスごとの出目期待値 X×(Y+1)/2。並び順は合計値"><button class="sort-head" type="button">基礎EV<span class="sort-indicator" aria-hidden="true"></span></button></th><th class="num" data-sort="passive" title="スキル合計: 基礎＋パッシブ・固有バフ源の条件補正（候補値。内訳は補正内訳を参照）"><button class="sort-head" type="button">固有・パッシブ<span class="sort-indicator" aria-hidden="true"></span></button></th><th class="num" data-sort="effect" title="スキル合計: 基礎＋スキル効果源の条件補正（候補値）"><button class="sort-head" type="button">スキル効果<span class="sort-indicator" aria-hidden="true"></span></button></th><th class="num" data-sort="conditional" title="スキル合計の候補値。加算には条件補正ONと補正元（固有/パッシブ・スキル効果）チェックの両方が必要。内訳列はチェックに依存しない"><button class="sort-head" type="button">条件補正EV<span class="sort-indicator" aria-hidden="true"></span></button></th><th class="num" data-sort="all" title="基礎＋固有/パッシブ＋スキル効果＋条件補正（チェックに関わらず加算）"><button class="sort-head" type="button">全補正EV<span class="sort-indicator" aria-hidden="true"></span></button></th><th class="num col-selected" data-sort="selected" title="条件補正・固有/パッシブ・スキル効果のチェックをすべて反映した並び順の基準値"><button class="sort-head" type="button"><span id="selectedHeadLabel">選択中EV</span><span class="sort-indicator" aria-hidden="true"></span></button></th></tr></thead>
     <tbody id="rows"><tr><td colspan="12" class="empty">データを準備しています…</td></tr></tbody>
    </table>
   </div>
-  <div class="pager"><button id="prevPage" disabled>前へ</button><span id="pageInfo">—</span><button id="nextPage" disabled>次へ</button></div>
+  <div class="pager"><button id="prevPage" disabled>前へ</button><span id="pageInfo" aria-live="polite">—</span><button id="nextPage" disabled>次へ</button></div>
   
  </section>
 </main>
@@ -1677,6 +1702,9 @@ function filteredRecords(){
 }
 
 function render(){
+ // 結果セットの入替（タブ・絞り込み・並び替え・ページング）に薄いフェードで応答する。
+ const tw=document.querySelector(".tablewrap");if(tw){tw.classList.remove("is-swap");void tw.offsetWidth;tw.classList.add("is-swap");}
+ const fmt=v=>v.toLocaleString("ja-JP",{maximumFractionDigits:1});
  let rows=filteredRecords();
  const individualMode=settings.filters.sort==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
@@ -1693,13 +1721,13 @@ function render(){
   }
   return {sum,max,cand,applied};
  })();
- $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const same=Math.abs(agg.cand-agg.applied)<0.05;el.textContent=same?"条件補正 "+agg.cand.toFixed(1):"候補 "+agg.cand.toFixed(1)+" / 適用 "+agg.applied.toFixed(1);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=domain.targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+cand.toFixed(1)+" 適用中":"対象条件 候補 "+cand.toFixed(1)+" / 適用 "+applied.toFixed(1);el.classList.toggle("pending",!same);})();
+ $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const same=Math.abs(agg.cand-agg.applied)<0.05;el.textContent=same?"条件補正 "+fmt(agg.cand):"候補 "+fmt(agg.cand)+" / 適用 "+fmt(agg.applied);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=domain.targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+fmt(cand)+" 適用中":"対象条件 候補 "+fmt(cand)+" / 適用 "+fmt(applied);el.classList.toggle("pending",!same);})();
   $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
  const valueForRow=r=>ui.viewMode==="damage"?individualMode?domain.dieDamage(r,r.rankDieIndex)*1:domain.damageValue(r):individualMode?(r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex)):domain.selectedValue(r);
   $("mMean").textContent=n?(agg.sum/n).toFixed(2):"—";
   $("mMax").textContent=n?agg.max.toFixed(2):"—";
  updateSortHeaders();
- if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。</td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
+ if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。<span class="empty-sub">検索語・出典・人格区分・『条件付き補正も加算』の各設定を見直してください。</span></td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
  $("rows").innerHTML=pageRows.map((r,i)=>{
   const p=r.persona,s=r.skill,source=p.source==="別冊"?`別冊 p.${(s.dice||[]).map(d=>d.page).filter(Boolean)[0]||p.pages?.[0]||"?"}`:`${p.source==="基本"?"基本":"パック"} No.${p.raw?.no??"—"}`;
   // 内訳は EV に加算される候補をすべて示す。未解決条件付き（条件成立時 +N）も
@@ -1715,7 +1743,16 @@ function render(){
   // 条件補正を加算源ごとに分解して表示する(固有・パッシブ+スキル効果=条件補正EV)。
   const srcCond=individualMode?[domain.conditionalPerDie(r,r.rankDieIndex,"all","passive"),domain.conditionalPerDie(r,r.rankDieIndex,"all","effect")]:[domain.conditionalBonus(r,"all","passive"),domain.conditionalBonus(r,"all","effect")];
   const metric=individualMode?(()=>{const dm=domain.dieMetric(r,r.rankDieIndex);return {base:dm.base,passCond:srcCond[0],effCond:srcCond[1],conditional:dm.conditional,candidate:dm.candidate,all:dm.base+dm.passive+dm.effect+dm.conditional,selected:dm.selected};})():{base:r.base,passCond:srcCond[0],effCond:srcCond[1],conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:domain.rowEv(r),selected:domain.selectedValue(r)};
-  return `<tr><td class="num">${(ui.currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${esc(p.name)}</span><span class="sub">${esc(p.kind)} · ${esc(p.affiliation||"")}<br>${esc(source)}</span></td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${domain.friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td>${esc(s.name||s.rank||"名称不明")}${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${ui.viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${esc(detail)}</p></details>`:""}</td><td class="diceconf">${individualMode?`<span class="dierow"><strong>D${r.rankDieIndex+1} ${esc(r.rankDie.roll)}</strong></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><span>${esc(d.roll)}</span></span>`).join("")}</td><td class="diceev">${individualMode?`<span class="dierow"><b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${dieDisplayValue(r,j).toFixed(2)}</b></span>`).join("")}</td><td class="num base">${individualMode?metric.base.toFixed(2):r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${d.base.toFixed(2)}</b></span>`).join("")+(r.dieRows.length>1?`<span class="sub">計 ${metric.base.toFixed(2)}</span>`:"")}</td><td class="num pass">${(metric.base+metric.passCond).toFixed(2)}<span class="sub">+${metric.passCond.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effCond).toFixed(2)}<span class="sub">+${metric.effCond.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected col-selected">${valueForRow(r).toFixed(2)}</td></tr>`;
+  // スキル効果・固有バフの本文は表には出ないため、hover で参照できるようにする（脚力【卯】等）。
+  const skillTip=[s.effect?"効果: "+s.effect:"",...(s.dice||[]).map((d,j)=>d.effect?`D${j+1}: ${d.effect}`:"")].filter(Boolean).join("\n");
+  const terms=[...(p.unique_buffs||[]),...(p.unique||[])].filter(u=>u.name&&u.desc).sort((a,b)=>b.name.length-a.name.length);
+  const detailHtml=detail?detail.split("\n").map(line=>{
+   // 先に対象値を分割してから用語をラップする（title 属性内を誤分割しないための順序）。
+   let out=esc(line).replace(/\/ 対象:([^（]+?)(（|$)/,(_,vs,tail)=>"/ 対象:"+vs.split("・").map(v=>`<span class="cond-tag">${v}</span>`).join("")+tail);
+   for(const u of terms)out=out.split(esc(u.name)).join(`<span class="term" title="${esc(u.desc)}">${esc(u.name)}</span>`);
+   return out;
+  }).join("\n"):"";
+  return `<tr><td class="num">${(ui.currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${esc(p.name)}</span><span class="sub">${esc(p.kind)}<br>${esc(source)}</span>${p.affiliation?`<span class="pill aff-pill" title="所属">所属: ${esc(p.affiliation)}</span>`:""}</td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${domain.friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td><span class="skillname"${skillTip?` title="${esc(skillTip)}"`:""}>${esc(s.name||s.rank||"名称不明")}</span>${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${ui.viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${detailHtml}</p></details>`:""}</td><td class="diceconf">${individualMode?`<span class="dierow"><strong>D${r.rankDieIndex+1} ${esc(r.rankDie.roll)}</strong></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><span>${esc(d.roll)}</span></span>`).join("")}</td><td class="diceev">${individualMode?`<span class="dierow"><b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${dieDisplayValue(r,j).toFixed(2)}</b></span>`).join("")}</td><td class="num base">${individualMode?metric.base.toFixed(2):r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${d.base.toFixed(2)}</b></span>`).join("")+(r.dieRows.length>1?`<span class="sub">計 ${metric.base.toFixed(2)}</span>`:"")}</td><td class="num pass">${(metric.base+metric.passCond).toFixed(2)}<span class="sub">+${metric.passCond.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effCond).toFixed(2)}<span class="sub">+${metric.effCond.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected col-selected">${valueForRow(r).toFixed(2)}</td></tr>`;
  }).join("");
  $("pageInfo").textContent=`${ui.currentPage} / ${pageCount} ページ · 全${n}件（1ページ${PAGE_SIZE}件）`;$("prevPage").disabled=ui.currentPage<=1;$("nextPage").disabled=ui.currentPage>=pageCount;
 }
@@ -1732,6 +1769,8 @@ function exportCsv(){
  });
  const csv="\ufeff"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ // ダウンロード開始を画面上にも返す（transitions-dev: text states swap の低負荷版）。
+ const b=$("export");if(b&&!b.dataset.done){b.dataset.done="1";const t=b.textContent;b.textContent="✓ 出力しました";b.classList.add("is-done");setTimeout(()=>{b.textContent=t;b.classList.remove("is-done");delete b.dataset.done;},1600);}
 }
 FILTER_INPUT_IDS.forEach(id=>$(id).addEventListener("input",()=>{
   const type=$(id)?.type, isText=type!=="checkbox"&&type!=="select-one";
@@ -1745,9 +1784,16 @@ FILTER_INPUT_IDS.forEach(id=>$(id).addEventListener("input",()=>{
 document.querySelectorAll(".view-tab").forEach(btn=>btn.addEventListener("click",()=>{
  ui.viewMode=btn.dataset.view||"match";
  document.querySelector("table").classList.toggle("damage-view",ui.viewMode==="damage");
- document.querySelectorAll(".view-tab").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false");});
+ document.querySelectorAll(".view-tab").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1;});
  ui.currentPage=1;ui.resultCache=null;render();
 }));
+// WAI-ARIA tabs パターン: 左右/Home/End でフォーカス移動し即切替（roving tabindex）
+const viewTabs=[...document.querySelectorAll(".view-tab")];
+document.querySelector(".view-tabs").addEventListener("keydown",e=>{
+ const i=viewTabs.indexOf(e.target);if(i<0)return;
+ const next={ArrowRight:(i+1)%viewTabs.length,ArrowLeft:(i-1+viewTabs.length)%viewTabs.length,Home:0,End:viewTabs.length-1}[e.key];
+ if(next==null)return;e.preventDefault();viewTabs[next].focus();viewTabs[next].click();
+});
 document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>button.addEventListener("click",()=>{const key=button.closest("th").dataset.sort;if(ui.customSortColumn===key)ui.customSortDirection=ui.customSortDirection==="desc"?"asc":"desc";else{ui.customSortColumn=key;ui.customSortDirection=key==="rank"?"asc":(["persona","tactic","skill","dice"].includes(key)?"asc":"desc");}ui.currentPage=1;ui.resultCache=null;render();}));
 $("prevPage").addEventListener("click",()=>{ui.currentPage=Math.max(1,ui.currentPage-1);render();});$("nextPage").addEventListener("click",()=>{ui.currentPage++;render();});
 $("export").addEventListener("click",exportCsv);
