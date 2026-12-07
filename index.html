@@ -1344,7 +1344,7 @@ function formatModifierReason(x,origin=""){
  const recipient=x.recipientUnresolved?"（受け手未確定 +"+resolved+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
  const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 +"+resolved:"")+"）":"";
  const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（条件成立時 +"+resolved+"）":"（条件付き +"+resolved+"）"):"";
- return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+target+recipient+supply+status;
+ return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"").replace(/^d数$/,"d値")+" "+amount+" / "+scope+target+recipient+supply+status;
 }
 // 目視監査の結果、内訳だけでは理由が読めないケースに根拠を添える。
 const MANUAL_AUDIT_NOTES=[
@@ -1359,7 +1359,7 @@ function manualAuditNotes(r){
  const hit=MANUAL_AUDIT_NOTES.find(x=>x.persona===r.persona.name&&x.skill===r.skill.name);
  return hit?hit.notes:[];
 }
-function damageBreakdown(r){const d=domain.flatDamage(r),rate=domain.critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+domain.damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
+function damageBreakdown(r){const d=domain.flatDamage(r),rate=domain.critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2 / ダイス"+(d.critDice.some(x=>x>0)?"（明記分含む）":""));out.push("合計 +"+domain.damageValue(r).toFixed(2)+"（1体あたり）");if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
 // 「数値によって下記の効果を得る」の段階表（原典 core.txt 3075-3077行）は、
 // 数値を引数に1行を選ぶ表であって全段の合算ではない。各段はその段の全効果を
 // 書き直している（点穴は「火傷付与量+1」を全段で繰り返す）。よって最上段だけを残す。
@@ -1731,8 +1731,13 @@ function render(){
  $("rows").innerHTML=pageRows.map((r,i)=>{
   const p=r.persona,s=r.skill,source=p.source==="別冊"?`別冊 p.${(s.dice||[]).map(d=>d.page).filter(Boolean)[0]||p.pages?.[0]||"?"}`:`${p.source==="基本"?"基本":"パック"} No.${p.raw?.no??"—"}`;
   // 内訳は EV に加算される候補をすべて示す。未解決条件付き（条件成立時 +N）も
-  // 上限解決値で加算されるため隠さない。+0 と EV対象外の行だけを除去する。
-  const matchNotes=[...r.passReasons.map(x=>"固有/パッシブ: "+x),...r.effectReasons.map(x=>"スキル効果: "+x)].filter(x=>!/EV対象外|\+0(?!\d)/.test(x));
+  // 上限解決値で加算されるため隠さない。除去するのは EV対象外と、値が正確に 0 の
+  // 行だけ（旧 \+0(?!\d) は +0.5 をも落としていたため抜けになっていた）。
+  // 接頭辞は源で一意に整える。
+  const isNoise=x=>/EV対象外/.test(x)||/\+0(?:\.0+)?(?![\d.])/.test(x);
+  const passNote=x=>x.replace(/^(パッシブ|常時パッシブ|別冊パッシブ|固有バフ:[^:]+): /,(_,s)=>s==="パッシブ"?"固有/パッシブ: ":s==="常時パッシブ"?"固有/パッシブ（常時）: ":s==="別冊パッシブ"?"固有/パッシブ（別冊）: ":"固有/パッシブ「"+s.slice(5)+"」: ");
+  const effectNote=x=>{const dm=x.match(/^ダイス(\d+): /);return "スキル効果"+(dm?"（ダイス"+dm[1]+"）":"")+": "+x.replace(/^ダイス(\d+): /,"").replace(/^他スキル:([^:]+) \/ [^:]+: /,"他スキル「$1」: ").replace(/^d増加 (d値|d数) \+/,"$1 +");};
+  const matchNotes=[...r.passReasons.filter(x=>!isNoise(x)).map(passNote),...r.effectReasons.filter(x=>!isNoise(x)).map(effectNote)];
   const damageNotes=damageBreakdown(r).map(x=>"ダメージEV: "+x);
   const notes=[...(matchNotes.length?["【マッチ期待値】",...matchNotes]:[]),...(damageNotes.length?["【ダメージ期待値】",...damageNotes]:[])];
   const detail=notes.length?notes.join("\n"):"数値化できる明示的な補正なし";
