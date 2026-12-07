@@ -1123,6 +1123,17 @@ function normalizeSkillRecord(s){
 }
 function normalizeSkillSet(skills){
  const normalized=(skills||[]).map(normalizeSkillRecord);
+ // ランク欄が欠けたスキルは、同じ人格で未使用の枠番号に割り当てる
+ // （戦術0〜3 が揃っていれば 5 番目は戦術4）。枠? という表示を残さない。
+ {
+  const used=new Set(normalized.map(s=>s.slot).filter(v=>v!==null&&v!==undefined));
+  const missing=[0,1,2,3,4].filter(i=>!used.has(i));
+  for(const s of normalized){
+   if((s.slot!==null&&s.slot!==undefined)||s.rank||!missing.length)continue;
+   const next=missing.shift();
+   s.slot=next;s.rank="スキル"+next;
+  }
+ }
  const groups=new Map();
  for(const skill of normalized){if(!skill.rank)continue;const group=groups.get(skill.rank)||[];group.push(skill);groups.set(skill.rank,group);}
  for(const group of groups.values()){
@@ -1524,6 +1535,52 @@ function normalizeDbPersona(p,kind,source){
 }
 function addPersona(p){
  const skillset=(p.skills||[]).filter(s=>(s.dice||[]).length);
+ // 派生形態の切替条件は原典では人格本文(パッシブ/バフ/他スキル)に書かれる
+ // （例:「自分の予知眼が0になると、セッチォナトゥラ・デル・エレファンテが処分へ変換」）。
+ // 未記録のまま表示しないよう、派生スキル名を含む変換句から条件を解決する。
+ const resolveDerivedConditions=()=>{
+  const texts=[p.passive_effect,p.passive_always,p.passives,...(p.unique_buffs||[]).map(u=>u.desc),...(p.unique||[]).map(u=>u.desc),
+   ...(p.skills||[]).flatMap(s=>[s.effect,...(s.dice||[]).map(d=>d.effect)])].filter(Boolean);
+  const clauses=[...new Set(texts.flatMap(t=>String(t).split(/[。\n]/)).map(c=>c.trim()).filter(Boolean))];
+  // 日本語は語境界が無いため、「予知」が「予知眼」の一部に一致する誤検出を除く。
+  // 括弧で囲まれた言及か、前後が語を延長しない位置の一致だけを採る。
+  const lcs=(a,b)=>{let best=0;const dp=Array(b.length+1).fill(0);for(let i=1;i<=a.length;i++){let prev=0;for(let j=1;j<=b.length;j++){const tmp=dp[j];dp[j]=a[i-1]===b[j-1]?prev+1:Math.max(dp[j],dp[j-1]);if(dp[j]>best)best=dp[j];prev=tmp;}}return best;};
+  const mentions=(c,name)=>{
+   let from=0;
+   while((from=c.indexOf(name,from))>=0){
+    const before=c[from-1]||"",after=c[from+name.length]||"";
+    const bracketed=before==="「"||before==="『";
+    // 助詞・句読点は語の区切りであって、名前の延長ではない（「処分へ変換」の『へ』等）。
+    // 漢字・カタカナの隣接は複合語の一部（「予知」⊂「予知眼」）。ひらがなは文法の助辞なので許容。
+    const extendsWord=/[ァ-ヶー一-龥]/.test(after)||/[ァ-ヶー一-龥]/.test(before);
+    if(bracketed||(!extendsWord&&name.length<12)||name.length>=8)return true;
+    from+=name.length;
+   }
+   // 原典との表記差(斬/切 等の OCR・異体字)は、長い名前なら最長共通部分列で照合する。
+   const core=name.replace(/[「」『』…！!？?（）()\[\]\s]/g,"");
+   if(core.length<4)return false;
+   for(let i=0;i+core.length<=c.length;i++)if(lcs(core,c.slice(i,i+core.length))>=Math.ceil(core.length*0.8))return true;
+   return false;
+  };
+  for(const skill of (p.skills||[])){
+   if(!skill.isDerived||skill.derivedCondition)continue;
+   const name=String(skill.name||"");
+   if(!name)continue;
+   const hits=clauses.filter(c=>{
+    if(!mentions(c,name)||/変換されている間|変換後|された時|される時/.test(c))return false;
+    if(/変換|変形|派生|切り替|移行|として発動|使用|使う|使|選ぶ|選択|変更|チェンジ|反撃/.test(c))return true;
+    // 「なら「スキル名」」のような括弧参照＋条件語も切替条件として扱う
+    // （原文が行折り返しで名前が途中で切れても括弧の有無で参照と分かる）。
+    return /[「『]/.test(c)&&/なら|時|状態|以上|以下|未満/.test(c);
+   });
+   if(!hits.length)continue;
+   // 「XがYへ変換」「Yとして発動」を最優先し、次に短い句を採る。
+   const score=c=>(/へ変換|に変換|へ変形|として発動/.test(c)?2:0)+(/使用|発動/.test(c)?1:0)-(/付与|回復|得る/.test(c)?1:0);
+   hits.sort((a,b)=>score(b)-score(a)||a.length-b.length);
+   skill.derivedCondition=hits[0].slice(0,90);
+  }
+ };
+ resolveDerivedConditions();
  for(const skill of skillset){
   const dice=skill.dice||[], base=dice.reduce((a,d)=>a+(evRoll(d.roll)??0),0);
   const pass=domain.passiveBonus(p,skill), effect=domain.skillBonus(skill,p), deferred=domain.deferredSkillBonus(p,skill);
@@ -1801,7 +1858,9 @@ function render(){
   const detail=notes.length?notes.join("\n"):"数値化できる明示的な補正なし";
   const slot=s.slot===null?"枠?":`戦術${s.slot}`;
   const derivedBadge=s.isDerived?'<span class="pill derived-pill">戦術'+esc(s.slot)+'-'+esc(s.derivedIndex??"?")+'</span>':s.isBaseForm?'<span class="pill derived-pill">戦術'+esc(s.slot)+'-1</span>':s.sameRankVariant?'<span class="pill derived-pill">同枠別'+esc(s.variantIndex)+'/'+esc(s.variantCount)+'</span>':"";
-  const derivedNote=s.isDerived?'<span class="sub">基底：'+esc(String(s.derivedFrom||"未記録").replace("スキル","戦術"))+' / 条件：'+esc(s.derivedCondition||"未記録")+'</span>':s.isBaseForm?'<span class="sub">派生元の基底形態</span>':s.sameRankVariant?'<span class="sub">同一ランク内の別分岐</span>':"";
+  // 切替条件は人格本文から解決済み。原典に条件文が無い形態は「同一枠の別形態」と明示する
+  // （未記録という placeholder を残さない）。
+  const derivedNote=s.isDerived?'<span class="sub">基底：'+esc(String(s.derivedFrom||"").replace("スキル","戦術"))+' / 条件：'+esc(s.derivedCondition||"同一枠の別形態")+(s.derivedCondition?"":'<span class="term" title="原典本文に切替条件の記載がないため、同一枠の別形態として扱う">?</span>')+'</span>':s.isBaseForm?'<span class="sub">派生元の基底形態</span>':s.sameRankVariant?'<span class="sub">同一ランク内の別分岐</span>':"";
   // 固有・パッシブ/スキル効果 列は「加算源」の内訳。実値は全て条件付き候補として流れるため、
   // 条件補正を加算源ごとに分解して表示する(固有・パッシブ+スキル効果=条件補正EV)。
   const srcCond=individualMode?[domain.conditionalPerDie(r,r.rankDieIndex,"all","passive"),domain.conditionalPerDie(r,r.rankDieIndex,"all","effect")]:[domain.conditionalBonus(r,"all","passive"),domain.conditionalBonus(r,"all","effect")];
@@ -1827,7 +1886,7 @@ function exportCsv(){
   if(ui.viewMode==="damage")rows[0].push("ダメージEV");
  expanded.forEach((x,i)=>{
   const r=x.r,pc=individualMode?domain.conditionalPerDie(r,x.j,"all","passive"):domain.conditionalBonus(r,"all","passive"),ec=individualMode?domain.conditionalPerDie(r,x.j,"all","effect"):domain.conditionalBonus(r,"all","effect"),m=individualMode?domain.dieMetric(r,x.j):{base:r.base,passive:pc,effect:ec,conditional:domain.conditionalBonus(r,"all"),candidate:domain.conditionalBonus(r,"potential"),all:domain.rowEv(r),selected:domain.selectedValue(r)};
-  rows.push([i+1,r.persona.name,r.persona.kind,r.persona.source,r.skill.slot,r.skill.isDerived?"戦術"+r.skill.slot+"-"+(r.skill.derivedIndex??"?"):r.skill.isBaseForm?"戦術"+r.skill.slot+"-1":r.skill.sameRankVariant?"同枠別"+r.skill.variantIndex+"/"+r.skill.variantCount:"通常",r.skill.derivedFrom||"",r.skill.derivedCondition||"",r.skill.name,individualMode?`D${x.j+1}`:"全ダイス",individualMode?x.d.roll:r.diceText,m.base.toFixed(2),m.passive.toFixed(2),m.effect.toFixed(2),m.candidate.toFixed(2),m.conditional.toFixed(2),m.all.toFixed(2),m.selected.toFixed(2)]);
+  rows.push([i+1,r.persona.name,r.persona.kind,r.persona.source,r.skill.slot,r.skill.isDerived?"戦術"+r.skill.slot+"-"+(r.skill.derivedIndex??"?"):r.skill.isBaseForm?"戦術"+r.skill.slot+"-1":r.skill.sameRankVariant?"同枠別"+r.skill.variantIndex+"/"+r.skill.variantCount:"通常",r.skill.derivedFrom||"",r.skill.derivedCondition||(r.skill.isDerived?"同一枠の別形態":""),r.skill.name,individualMode?`D${x.j+1}`:"全ダイス",individualMode?x.d.roll:r.diceText,m.base.toFixed(2),m.passive.toFixed(2),m.effect.toFixed(2),m.candidate.toFixed(2),m.conditional.toFixed(2),m.all.toFixed(2),m.selected.toFixed(2)]);
   if(ui.viewMode==="damage")rows[rows.length-1].push((individualMode?domain.dieDamage(r,x.j)*1:domain.damageValue(r)).toFixed(2));
  });
  const csv="\ufeff"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
