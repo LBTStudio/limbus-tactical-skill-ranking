@@ -62,6 +62,19 @@ table.grant-view th:nth-child(n+5):nth-child(-n+11),table.grant-view td:nth-chil
 .selected .grantrow.buff{color:var(--green)}
 .selected .grantrow.debuff{color:var(--red)}
 .selected .grantrow.neutral{color:var(--gold)}
+/* 付与数ランキングでは EV 専用の操作・内訳を出さない（タブの意図に集中させる） */
+body.grant-mode .conditional-panel{display:none}
+table.grant-view details{display:none}
+#grantKeywordWrap{display:none;margin-top:10px;color:var(--text-secondary)}
+body.grant-mode #grantKeywordWrap{display:flex}
+#grantKeyword{width:150px;max-width:100%;height:28px;padding:3px 7px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-sm)}
+.grant-legend{display:none;gap:14px;align-items:center;margin-top:9px;font-size:var(--fs-xs);color:var(--text-secondary);flex-wrap:wrap}
+body.grant-mode .grant-legend{display:flex}
+.grant-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.grant-legend .buff i{background:var(--green)}
+.grant-legend .debuff i{background:var(--red)}
+.grant-legend .neutral i{background:var(--gold)}
+@media(max-width:900px){table.grant-view{min-width:640px}}
 .selected .grant-total{color:var(--gold2);font-size:var(--fs-md)}
  table{border-collapse:separate;border-spacing:0;width:100%;min-width:1120px;font-size:var(--fs-md);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 thead th{position:sticky;top:0;z-index:2;background:var(--table-header);color:var(--gold2);font-size:var(--fs-sm);font-weight:600;text-align:left;padding:7px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -187,7 +200,8 @@ body.compact h1{font-size:20px}
    <label class="check"><input type="checkbox" id="excludeCounter"> マッチ可能反撃</label>
    <label class="check"><input type="checkbox" id="excludeDefense"> 防御</label>
    <label class="check"><input type="checkbox" id="excludeNormal"> 通常戦術</label>
-   <div class="actions"><button id="densityToggle" type="button" title="表の行の密度を切り替え">密度: 標準</button><button id="export">CSV出力</button></div>
+   <label class="check grant-filter" id="grantKeywordWrap">付与キーワード <input type="search" id="grantKeyword" placeholder="例：破裂"></label>
+    <div class="actions"><button id="densityToggle" type="button" title="表の行の密度を切り替え">密度: 標準</button><button id="export">CSV出力</button></div>
   </div>
   <div class="conditional-panel" id="conditionalPanel">
    <div class="conditional-head">
@@ -229,6 +243,7 @@ body.compact h1{font-size:20px}
    <div class="metric"><b id="mMean">—</b><span>平均EV</span></div>
    <div class="metric"><b id="mMax">—</b><span>最高EV</span></div>
   </div>
+  <div class="grant-legend" aria-hidden="true"><span class="buff"><i></i>バフ</span><span class="debuff"><i></i>デバフ</span><span class="neutral"><i></i>中立・資源</span><span>数値は「キーワード×付与数」の合計</span></div>
  </section>
  <section class="panel" id="viewPanel" role="tabpanel" aria-label="期待値ランキング表">
   <div class="tablewrap">
@@ -248,7 +263,7 @@ body.compact h1{font-size:20px}
 const APPENDIX=JSON.parse(document.getElementById("appendix-data").textContent);
 const EMBEDDED_DB=JSON.parse(document.getElementById("persona-data").textContent);
 let records=[];
-const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",customSortColumn:"",customSortDirection:"desc",inputTimer:null};
+const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",customSortColumn:"",customSortDirection:"desc",inputTimer:null,grantKeyword:""};
 const domain=(()=>{
  function sourceText(r,withBuffNames=false){return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||""))].join(" ");}
  function friendFoe(r){return /敵味方識別不可/.test(sourceText(r));}
@@ -1661,7 +1676,7 @@ function addPersona(p){
    return {total:[...kinds.values()].reduce((a,b)=>a+b,0),kinds:Object.fromEntries(kinds),list:[...kinds.entries()].map(([k,v])=>k+"×"+v)};
   })();
    const dieRows=dice.map((d,i)=>({roll:d.roll,base:evRoll(d.roll)??0,passive:pass.perDie[i]||0,effect:effect.perDie[i]||0}));
-  const row={persona:p,skill,base,passive:pass.bonus,effect:effect.bonus,all:base+pass.bonus+effect.bonus,dieRows,grants,searchText:[p.name,p.affiliation,skill.name,skill.type,skill.effect,skill.sin].join(" ").toLowerCase(),
+  const row={persona:p,skill,base,passive:pass.bonus,effect:effect.bonus,all:base+pass.bonus+effect.bonus,dieRows,grants,searchText:[p.name,p.affiliation,skill.name,skill.type,skill.effect,(dice||[]).map(d=>d.effect||"").join(" "),skill.sin].join(" ").toLowerCase(),
     diceText:dice.map(d=>d.roll).join(" / "),passReasons:pass.reasons,effectReasons:effect.reasons,passCandidates:pass.candidates,effectCandidates:effect.candidates,passText:pass.text};
   records.push(row);
  }
@@ -1896,6 +1911,7 @@ function render(){
  const grantType=(()=>{const m=new Map();const db=[...(typeof EMBEDDED_DB!=="undefined"?[...(EMBEDDED_DB.normal_personas||[]),...(EMBEDDED_DB.tokui_personas||[])]:[]),...(typeof APPENDIX!=="undefined"&&Array.isArray(APPENDIX)?APPENDIX:[])];for(const q of db)for(const u of [...(q.unique_buffs||[]),...(q.unique||[])])if(u.name&&u.type&&!m.has(String(u.name)))m.set(String(u.name),String(u.type));return m;})();
  let rows=filteredRecords();
  const grantMode=ui.viewMode==="grant";
+ if(grantMode&&ui.grantKeyword)rows=rows.filter(r=>Object.keys(r.grants?.kinds||{}).some(k=>k.toLowerCase().includes(ui.grantKeyword)));
  if(grantMode){const dir=ui.customSortColumn==="selected"&&ui.customSortDirection==="asc"?1:-1;rows=[...rows].sort((a,b)=>dir*((a.grants?.total||0)-(b.grants?.total||0))||b.base-a.base||String(a.persona.name).localeCompare(String(b.persona.name)));}
  const individualMode=settings.filters.sort==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
@@ -1924,7 +1940,7 @@ function render(){
   $("mMean").textContent=n?((grantMode?gAgg.sum:agg.sum)/n).toFixed(2):"—";
   $("mMax").textContent=n?(grantMode?gAgg.max:agg.max).toFixed(2):"—";
  updateSortHeaders();
- if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。<span class="empty-sub">検索語・出典・人格区分・『条件付き補正も加算』の各設定を見直してください。</span></td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
+ if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。<span class="empty-sub">'+(grantMode?"付与キーワード・検索語・人格区分を見直してください。":"検索語・出典・人格区分・『条件付き補正も加算』の各設定を見直してください。")+'</span></td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
  $("rows").innerHTML=pageRows.map((r,i)=>{
   const p=r.persona,s=r.skill,source=p.source==="別冊"?`別冊 p.${(s.dice||[]).map(d=>d.page).filter(Boolean)[0]||p.pages?.[0]||"?"}`:`${p.source==="基本"?"基本":"パック"} No.${p.raw?.no??"—"}`;
   // 内訳は EV に加算される候補をすべて示す。未解決条件付き（条件成立時 +N）も
@@ -1960,7 +1976,7 @@ function render(){
    for(const u of terms)out=out.split(esc(u.name)).join(`<span class="term" title="${esc(u.desc)}">${esc(u.name)}</span>`);
    return `<span class="det-line${/^【/.test(line)?" det-head":""}">${out}</span>`;
   }).join(""):"";
-  return `<tr><td class="num">${grantMode?(grantRank.get(r)||i+1):(ui.currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${hl(p.name)}</span><span class="sub">${esc(p.kind)}<br>${esc(source)}</span>${p.affiliation?`<span class="pill aff-pill" title="所属">所属: ${esc(p.affiliation)}</span>`:""}</td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${domain.friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td><span class="skillname"${skillTip?` title="${esc(skillTip)}"`:""}>${hl(s.name||s.rank||"名称不明")}</span>${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${ui.viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${detailHtml}</p></details>`:""}</td><td class="diceconf">${individualMode?`<span class="dierow"><strong>D${r.rankDieIndex+1} ${esc(r.rankDie.roll)}</strong></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><span>${esc(d.roll)}</span></span>`).join("")}</td><td class="diceev">${individualMode?`<span class="dierow"><b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${dieDisplayValue(r,j).toFixed(2)}</b></span>`).join("")}</td><td class="num base">${individualMode?metric.base.toFixed(2):r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${d.base.toFixed(2)}</b></span>`).join("")+(r.dieRows.length>1?`<span class="sub">計 ${metric.base.toFixed(2)}</span>`:"")}</td><td class="num pass">${(metric.base+metric.passCond).toFixed(2)}<span class="sub">+${metric.passCond.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effCond).toFixed(2)}<span class="sub">+${metric.effCond.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected col-selected"${grantMode?` title="${esc((r.grants?.list||[]).join(" ")||"付与なし")}"`:""}>${grantMode?(r.grants?.total?`<b class="grant-total">${r.grants.total}</b>`+Object.entries(r.grants.kinds).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>{const type=grantType.get(k)||"",cls=/デバフ/.test(type)?"debuff":/バフ/.test(type)?"buff":"neutral",w=Math.max(6,Math.round(v/gAgg.maxKind*100));return `<span class="grantrow ${cls}" style="--w:${w}%"><span class="grant-bar"></span><span class="sub">${esc(k)}</span><span>×${v}</span></span>`;}).join(""):'<span class="sub">付与なし</span>'):valueForRow(r).toFixed(2)}</td></tr>`;
+  return `<tr><td class="num">${grantMode?(grantRank.get(r)||i+1):(ui.currentPage-1)*PAGE_SIZE+i+1}</td><td><span class="persona">${hl(p.name)}</span><span class="sub">${esc(p.kind)}<br>${esc(source)}</span>${p.affiliation?`<span class="pill aff-pill" title="所属">所属: ${esc(p.affiliation)}</span>`:""}</td><td><span class="pill">${s.isDerived||s.isBaseForm?"":esc(slot)}</span>${derivedBadge}${domain.friendFoe(r)?` <span class="pill" title="敵味方識別不可">敵味方識別不可</span>`:""}<span class="sub">${esc(s.type||"")}</span>${derivedNote}</td><td><span class="skillname"${skillTip?` title="${esc(skillTip)}"`:""}>${hl(s.name||s.rank||"名称不明")}</span>${individualMode?` <span class="pill">D${r.rankDieIndex+1} 個別</span>`:""}${ui.viewMode==="damage"&&aoeLabel(r)?` <span class="pill" title="広域の種類と対象数（表示用。ダメージEVは1体あたり）">${esc(aoeLabel(r))}</span>`:""}<span class="sub">${esc(s.sin||"")}</span>${detail?`<details><summary>補正内訳</summary><p>${detailHtml}</p></details>`:""}</td><td class="diceconf">${individualMode?`<span class="dierow"><strong>D${r.rankDieIndex+1} ${esc(r.rankDie.roll)}</strong></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><span>${esc(d.roll)}</span></span>`).join("")}</td><td class="diceev">${individualMode?`<span class="dierow"><b>${dieDisplayValue(r,r.rankDieIndex).toFixed(2)}</b></span>`:r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${dieDisplayValue(r,j).toFixed(2)}</b></span>`).join("")}</td><td class="num base">${individualMode?metric.base.toFixed(2):r.dieRows.map((d,j)=>`<span class="dierow"><span class="sub">D${j+1}</span><b>${d.base.toFixed(2)}</b></span>`).join("")+(r.dieRows.length>1?`<span class="sub">計 ${metric.base.toFixed(2)}</span>`:"")}</td><td class="num pass">${(metric.base+metric.passCond).toFixed(2)}<span class="sub">+${metric.passCond.toFixed(2)}</span></td><td class="num effect">${(metric.base+metric.effCond).toFixed(2)}<span class="sub">+${metric.effCond.toFixed(2)}</span></td><td class="num condition">${metric.conditional>=0?"+":""}${metric.conditional.toFixed(2)}<span class="sub">候補 ${metric.candidate>=0?"+":""}${metric.candidate.toFixed(2)}</span></td><td class="num">${metric.all.toFixed(2)}</td><td class="num selected col-selected"${grantMode?` title="${esc((r.grants?.list||[]).join(" ")||"付与なし")}"`:""}>${grantMode?(r.grants?.total?(()=>{const es=Object.entries(r.grants.kinds).sort((a,b)=>b[1]-a[1]);return `<b class="grant-total">${r.grants.total}</b>`+es.slice(0,8).map(([k,v])=>{const type=grantType.get(k)||"",cls=/デバフ/.test(type)?"debuff":/バフ/.test(type)?"buff":"neutral",w=Math.max(6,Math.round(v/gAgg.maxKind*100));return `<span class="grantrow ${cls}" style="--w:${w}%"><span class="grant-bar"></span><span class="sub">${esc(k)}</span><span>×${v}</span></span>`;}).join("")+(es.length>8?`<span class="sub">他 ${es.length-8} 種</span>`:"");})():'<span class="sub">付与なし</span>'):valueForRow(r).toFixed(2)}</td></tr>`;
  }).join("");
  $("pageInfo").textContent=`${ui.currentPage} / ${pageCount} ページ · 全${n}件（1ページ${PAGE_SIZE}件）`;$("prevPage").disabled=ui.currentPage<=1;$("nextPage").disabled=ui.currentPage>=pageCount;
 }
@@ -1991,7 +2007,7 @@ FILTER_INPUT_IDS.forEach(id=>$(id).addEventListener("input",()=>{
  }));
 document.querySelectorAll(".view-tab").forEach(btn=>btn.addEventListener("click",()=>{
  ui.viewMode=btn.dataset.view||"match";
- document.querySelector("table").classList.toggle("damage-view",ui.viewMode==="damage");document.querySelector("table").classList.toggle("grant-view",ui.viewMode==="grant");
+ document.querySelector("table").classList.toggle("damage-view",ui.viewMode==="damage");document.querySelector("table").classList.toggle("grant-view",ui.viewMode==="grant");document.body.classList.toggle("grant-mode",ui.viewMode==="grant");
  document.querySelectorAll(".view-tab").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1;});
  ui.currentPage=1;ui.resultCache=null;render();
 }));
@@ -2006,6 +2022,7 @@ document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>butt
 $("prevPage").addEventListener("click",()=>{ui.currentPage=Math.max(1,ui.currentPage-1);render();});$("nextPage").addEventListener("click",()=>{ui.currentPage++;render();});
 $("export").addEventListener("click",exportCsv);
 $("densityToggle").addEventListener("click",()=>{const on=document.body.classList.toggle("compact");$("densityToggle").textContent="密度: "+(on?"高密度":"標準");});
+$("grantKeyword").addEventListener("input",()=>{ui.grantKeyword=$("grantKeyword").value.trim().toLowerCase();ui.currentPage=1;render();});
 addAppendix();
 {
  const n=loadDb(EMBEDDED_DB);ui.resultCache=null;render();
