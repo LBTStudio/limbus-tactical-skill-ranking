@@ -1840,6 +1840,9 @@ function render(){
  })();
  $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const same=Math.abs(agg.cand-agg.applied)<0.05;el.textContent=same?"条件補正 "+fmt(agg.cand):"候補 "+fmt(agg.cand)+" / 適用 "+fmt(agg.applied);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=domain.targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+fmt(cand)+" 適用中":"対象条件 候補 "+fmt(cand)+" / 適用 "+fmt(applied);el.classList.toggle("pending",!same);})();
   $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
+  // 閉じアニメ中の visibility 遅延の間も含め、折りたたみ中は inert で完全に遮断する。
+  const cf=document.querySelector(".conditional-filters");
+  if(cf&&"inert" in cf)cf.inert=!$("includeConditional").checked;
  const valueForRow=r=>ui.viewMode==="damage"?individualMode?domain.dieDamage(r,r.rankDieIndex)*1:domain.damageValue(r):individualMode?(r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex)):domain.selectedValue(r);
   $("mMean").textContent=n?(agg.sum/n).toFixed(2):"—";
   $("mMax").textContent=n?agg.max.toFixed(2):"—";
