@@ -56,14 +56,20 @@ table.grant-view th:nth-child(n+5):nth-child(-n+11),table.grant-view td:nth-chil
 /* 付与数はダイス列と同じ分離表記（キーワードごとに1行）で示す */
 .selected .grant-total{display:block;font-size:var(--fs-md)}
 .selected .grantrow{display:flex;justify-content:flex-end;gap:6px;line-height:1.9;white-space:nowrap}
-.selected .grantrow{position:relative;align-items:center}
+.selected .grantrow{position:relative;align-items:center;justify-content:space-between;gap:8px;line-height:1.6}
+.selected .grantrow .sub{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selected .grantrow>span:last-child{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.selected .grant-total{display:block;text-align:right;border-bottom:1px solid var(--line-subtle);padding-bottom:2px;margin-bottom:3px}
 .selected .grantrow .sub{display:inline;margin:0;font-size:var(--fs-xs);min-width:0;color:inherit;opacity:.9}
-.selected .grantrow .grant-bar{position:absolute;right:0;top:2px;bottom:2px;width:var(--w,0%);background:currentColor;opacity:.14;border-radius:3px}
+.selected .grantrow .grant-bar{position:absolute;left:0;top:3px;bottom:3px;width:var(--w,0%);background:currentColor;opacity:.14;border-radius:3px}
 .selected .grantrow.buff{color:var(--green)}
 .selected .grantrow.debuff{color:var(--red)}
 .selected .grantrow.neutral{color:var(--gold)}
 /* 付与数ランキングでは EV 専用の操作・内訳を出さない（タブの意図に集中させる） */
 body.grant-mode .conditional-panel{display:none}
+table.grant-view th:nth-child(1),table.grant-view td:nth-child(1){width:64px}
+table.grant-view th:nth-child(3),table.grant-view td:nth-child(3){width:92px}
+table.grant-view th:last-child,table.grant-view td:last-child{width:340px;min-width:300px}
 table.grant-view details{display:none}
 #grantKeywordWrap{display:none;margin-top:10px;color:var(--text-secondary)}
 body.grant-mode #grantKeywordWrap{display:flex}
@@ -74,7 +80,7 @@ body.grant-mode .grant-legend{display:flex}
 .grant-legend .buff i{background:var(--green)}
 .grant-legend .debuff i{background:var(--red)}
 .grant-legend .neutral i{background:var(--gold)}
-@media(max-width:900px){table.grant-view{min-width:640px}}
+@media(max-width:900px){table.grant-view{min-width:640px}table.grant-view th:last-child,table.grant-view td:last-child{width:240px;min-width:220px}}
 .selected .grant-total{color:var(--gold2);font-size:var(--fs-md)}
  table{border-collapse:separate;border-spacing:0;width:100%;min-width:1120px;font-size:var(--fs-md);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 thead th{position:sticky;top:0;z-index:2;background:var(--table-header);color:var(--gold2);font-size:var(--fs-sm);font-weight:600;text-align:left;padding:7px;border-bottom:1px solid var(--line);white-space:nowrap}
