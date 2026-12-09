@@ -71,9 +71,27 @@ table.grant-view th:nth-child(1),table.grant-view td:nth-child(1){width:64px}
 table.grant-view th:nth-child(3),table.grant-view td:nth-child(3){width:92px}
 table.grant-view th:last-child,table.grant-view td:last-child{width:340px;min-width:300px}
 table.grant-view details{display:none}
-#grantKeywordWrap{display:none;margin-top:10px;color:var(--text-secondary)}
-body.grant-mode #grantKeywordWrap{display:flex}
-#grantKeyword{width:150px;max-width:100%;height:28px;padding:3px 7px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-sm)}
+/* EV 専用の操作（ダイス数・並び順・加算元）は付与数ランキングでは出さない */
+body.grant-mode .ev-only{display:none}
+/* 付与数ランキング専用: キーワードの個別フィルタ */
+.grant-filters{display:none;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel2)}
+body.grant-mode .grant-filters{display:grid;gap:8px}
+.grant-filters-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.grant-filters-head .grant-filter-note{font-size:var(--fs-xs);color:var(--muted)}
+#grantChipFilter{width:200px;max-width:100%;height:28px;padding:3px 7px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit;font-size:var(--fs-sm)}
+#grantChipClear{height:28px;padding:3px 9px}
+.grant-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;padding-top:2px;scrollbar-width:thin;scrollbar-color:var(--hover) transparent}
+.kw-chip{display:inline-flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font:inherit;font-size:var(--fs-xs);color:var(--text-secondary);cursor:pointer;user-select:none;line-height:1.7;transition:background var(--transition),border-color var(--transition),color var(--transition)}
+.kw-chip:hover{background:var(--hover)}
+.kw-chip i{width:7px;height:7px;border-radius:2px;flex:0 0 auto}
+.kw-chip i.buff{background:var(--green)}
+.kw-chip i.debuff{background:var(--red)}
+.kw-chip i.neutral{background:var(--gold)}
+.kw-chip b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.kw-chip.active{background:var(--btn-bg);border-color:var(--btn-border);color:var(--gold2)}
+.kw-chip.active b{color:inherit}
+/* 行内のキーワード行（破裂×4 など）もチップのトグルとして効く */
+.selected .grantrow{cursor:pointer}
 .grant-legend{display:none;gap:14px;align-items:center;margin-top:9px;font-size:var(--fs-xs);color:var(--text-secondary);flex-wrap:wrap}
 body.grant-mode .grant-legend{display:flex}
 .grant-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
@@ -194,20 +212,28 @@ body.compact h1{font-size:20px}
    <div class="field"><label for="slot">戦術枠</label><select id="slot"><option value="">すべて</option><option value="0">戦術0</option><option value="1">戦術1</option><option value="2">戦術2</option><option value="3">戦術3</option><option value="4">戦術4</option><option value="5">追加枠5</option><option value="unknown">枠未確定</option></select></div>
    <div class="field"><label for="derived">派生識別子</label><select id="derived"><option value="">すべて</option><option value="-1">-1（基底）</option><option value="-2">-2</option><option value="-3+">-3以降</option><option value="none">接尾なし</option></select></div>
    <div class="field"><label for="type">戦術区分</label><select id="type"><option value="">すべて</option><option value="counter">マッチ可能反撃</option><option value="defense">防御</option><option value="normal">通常戦術（反撃・防御以外）</option></select></div>
-   <div class="field"><label for="diceCount">ダイス数</label><select id="diceCount"><option value="">すべて</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5+">5以上</option></select></div>
+   <div class="field ev-only"><label for="diceCount">ダイス数</label><select id="diceCount"><option value="">すべて</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5+">5以上</option></select></div>
    <div class="field"><label for="sin">大罪属性</label><select id="sin"><option value="">すべて</option><option>憤怒</option><option>色欲</option><option>暴食</option><option>怠惰</option><option>憂鬱</option><option>傲慢</option><option>嫉妬</option></select></div>
-   <div class="field"><label for="sort">並び順</label><select id="sort"><option value="both">全補正込み（合計）</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="single">単一ダイス（1ダイス1行）</option></select></div>
+   <div class="field ev-only"><label for="sort">並び順</label><select id="sort"><option value="both">全補正込み（合計）</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="single">単一ダイス（1ダイス1行）</option></select></div>
   </div>
   <div class="checks">
-   <span class="check-group-label">加算元:</span><label class="check" title="無条件分を加算。対象条件などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includePassive" checked> 固有/パッシブ</label>
-   <label class="check" title="無条件分を加算。対象の状態異常・数値などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeEffect" checked> スキル効果</label>
+   <span class="check-group-label ev-only">加算元:</span><label class="check ev-only" title="無条件分を加算。対象条件などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includePassive" checked> 固有/パッシブ</label>
+   <label class="check ev-only" title="無条件分を加算。対象の状態異常・数値などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeEffect" checked> スキル効果</label>
    <label class="check"><input type="checkbox" id="includeExtra" checked> 追加枠を表示</label>
    <span class="check-group-label">除外:</span>
    <label class="check"><input type="checkbox" id="excludeCounter"> マッチ可能反撃</label>
    <label class="check"><input type="checkbox" id="excludeDefense"> 防御</label>
    <label class="check"><input type="checkbox" id="excludeNormal"> 通常戦術</label>
-   <label class="check grant-filter" id="grantKeywordWrap">付与キーワード <input type="search" id="grantKeyword" placeholder="例：破裂"></label>
     <div class="actions"><button id="densityToggle" type="button" title="表の行の密度を切り替え">密度: 標準</button><button id="export">CSV出力</button></div>
+  </div>
+  <div class="grant-filters" id="grantFilters">
+   <div class="grant-filters-head">
+    <span class="filter-group-title">付与キーワードで絞り込み</span>
+    <span class="grant-filter-note">選択したキーワードをすべて付与するスキルに絞り込み。表のキーワード行クリックでも切り替えられます</span>
+    <label class="check">キーワード一覧を検索 <input type="search" id="grantChipFilter" aria-label="キーワード一覧を検索" placeholder="例：破裂"></label>
+    <button type="button" id="grantChipClear">選択を解除</button>
+   </div>
+   <div class="grant-chips" id="grantKeywordChips" role="group" aria-label="付与キーワードの個別フィルタ"></div>
   </div>
   <div class="conditional-panel" id="conditionalPanel">
    <div class="conditional-head">
@@ -269,7 +295,15 @@ body.compact h1{font-size:20px}
 const APPENDIX=JSON.parse(document.getElementById("appendix-data").textContent);
 const EMBEDDED_DB=JSON.parse(document.getElementById("persona-data").textContent);
 let records=[];
-const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",customSortColumn:"",customSortDirection:"desc",inputTimer:null,grantKeyword:""};
+const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",customSortColumn:"",customSortDirection:"desc",inputTimer:null,
+ // 付与数ランキング専用フィルタの状態（他ビューでは非表示・無効）。
+ grantKeywords:new Set(),grantChipFilter:"",grantKeywordStats:null,grantTypeCache:null,
+ grantTypeMap(){if(this.grantTypeCache)return this.grantTypeCache;const m=new Map();const db=[...(typeof EMBEDDED_DB!=="undefined"?[...(EMBEDDED_DB.normal_personas||[]),...(EMBEDDED_DB.tokui_personas||[])]:[]),...(typeof APPENDIX!=="undefined"&&Array.isArray(APPENDIX)?APPENDIX:[])];for(const d of db)for(const u of [...(d.unique_buffs||[]),...(d.unique||[])])if(u.name&&u.type&&!m.has(String(u.name)))m.set(String(u.name),String(u.type));this.grantTypeCache=m;return m;},
+ grantTypeClass(k){const t=this.grantTypeMap().get(String(k))||"";return /デバフ/.test(t)?"debuff":/バフ/.test(t)?"buff":"neutral";},
+ // キーワード一覧は全データから一度だけ集計する（件数は絞り込みに依存しない）。
+ grantKeywordIndex(){if(this.grantKeywordStats)return this.grantKeywordStats;const m=new Map();for(const r of records)for(const [k,v] of Object.entries(r.grants?.kinds||{})){const e=m.get(k)||{count:0,total:0};e.count++;e.total+=v;m.set(k,e);}this.grantKeywordStats=[...m.entries()].sort((a,b)=>b[1].count-a[1].count||a[0].localeCompare(b[0],"ja"));return this.grantKeywordStats;},
+ renderGrantChips(){const host=$("grantKeywordChips");if(!host)return;const list=this.grantKeywordIndex().filter(([k])=>!this.grantChipFilter||k.toLowerCase().includes(this.grantChipFilter));host.innerHTML=list.length?list.map(([k,e])=>{const on=this.grantKeywords.has(k);return `<button type="button" class="kw-chip${on?" active":""}" data-kw="${esc(k)}" aria-pressed="${on}" title="${esc(k)}: ${e.count}件のスキルが付与（合計×${e.total}）。クリックで絞り込みに追加/解除"><i class="${this.grantTypeClass(k)}"></i>${esc(k)}<b>${e.count}</b></button>`;}).join(""):`<span class="sub">${this.grantChipFilter?esc(this.grantChipFilter)+" に一致するキーワードがありません":"付与キーワードがありません"}</span>`;},
+ toggleGrantKeyword(k){if(!k)return;if(this.grantKeywords.has(k))this.grantKeywords.delete(k);else this.grantKeywords.add(k);this.currentPage=1;this.renderGrantChips();render();}};
 const domain=(()=>{
  function sourceText(r,withBuffNames=false){return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||""))].join(" ");}
  function friendFoe(r){return /敵味方識別不可/.test(sourceText(r));}
@@ -1886,7 +1920,8 @@ function filterKey(){readSettings();return FILTER_INPUT_IDS.map(id=>settings.fil
 function filteredRecords(){
  const key=filterKey();if(ui.resultCache&&ui.resultCacheKey===key)return ui.resultCache;
  const q=String(settings.values.q||"").trim().toLowerCase(),src=settings.values.source,kind=settings.values.kind,slot=settings.values.slot,derived=settings.values.derived,typ=settings.values.type,sin=settings.values.sin;
- let rows=records.filter(r=>{const p=r.persona,s=r.skill;if(q&&!r.searchText.includes(q))return false;if(src&&p.source!==src)return false;if(kind&&p.kind!==kind)return false;if(slot==="unknown"&&s.slot!==null)return false;if(slot!==""&&slot!=="unknown"&&String(s.slot)!==slot)return false;if(!derivedSkillMatches(s,derived))return false;if(!settings.checked.includeExtra&&s.slot!==null&&s.slot>4)return false;const t=String(s.type||""),category=/反撃/.test(t)?"counter":/(?:防御|回避)/.test(t)?"defense":"normal";if(typ&&typ!==category)return false;const dc=settings.values.diceCount;if(dc){const dn=r.dieRows.length;const okDc=dc==="5+"?dn>=5:dn===Number(dc);if(!okDc)return false;}if(category==="counter"&&settings.checked.excludeCounter)return false;if(category==="defense"&&settings.checked.excludeDefense)return false;if(category==="normal"&&settings.checked.excludeNormal)return false;if(sin&&s.sin!==sin)return false;return true;});
+ // ダイス数は EV 視点の絞り込み。付与数ランキングでは入力欄ごと非表示のため無効化する（EV ビューに戻れば値ごと再適用）。
+ let rows=records.filter(r=>{const p=r.persona,s=r.skill;if(q&&!r.searchText.includes(q))return false;if(src&&p.source!==src)return false;if(kind&&p.kind!==kind)return false;if(slot==="unknown"&&s.slot!==null)return false;if(slot!==""&&slot!=="unknown"&&String(s.slot)!==slot)return false;if(!derivedSkillMatches(s,derived))return false;if(!settings.checked.includeExtra&&s.slot!==null&&s.slot>4)return false;const t=String(s.type||""),category=/反撃/.test(t)?"counter":/(?:防御|回避)/.test(t)?"defense":"normal";if(typ&&typ!==category)return false;const dc=settings.values.diceCount;if(dc&&ui.viewMode!=="grant"){const dn=r.dieRows.length;const okDc=dc==="5+"?dn>=5:dn===Number(dc);if(!okDc)return false;}if(category==="counter"&&settings.checked.excludeCounter)return false;if(category==="defense"&&settings.checked.excludeDefense)return false;if(category==="normal"&&settings.checked.excludeNormal)return false;if(sin&&s.sin!==sin)return false;return true;});
  const sortFn=domain.activeSort(),individual=settings.filters.sort==="single";
  rows=rows.map((r,i)=>({...r,_sourceOrder:i}));
  if(individual)rows=rows.flatMap(r=>r.dieRows.map((d,j)=>({...r,rankDie:d,rankDieIndex:j})));
@@ -1914,10 +1949,10 @@ function render(){
  // 全人格の固有バフ定義を名前で引けるようにする（表示用。EV 計算には使わない）。
  const buffDesc=(()=>{const m=new Map();const db=[...(typeof EMBEDDED_DB!=="undefined"?[...(EMBEDDED_DB.normal_personas||[]),...(EMBEDDED_DB.tokui_personas||[])]:[]),...(typeof APPENDIX!=="undefined"&&Array.isArray(APPENDIX)?APPENDIX:[])];for(const q of db)for(const u of [...(q.unique_buffs||[]),...(q.unique||[])])if(u.name&&u.desc&&!m.has(String(u.name)))m.set(String(u.name),String(u.desc));return m;})();
  // 付与キーワードの種別（バフ/デバフ/中立）を名前から引く（色分け用）。
- const grantType=(()=>{const m=new Map();const db=[...(typeof EMBEDDED_DB!=="undefined"?[...(EMBEDDED_DB.normal_personas||[]),...(EMBEDDED_DB.tokui_personas||[])]:[]),...(typeof APPENDIX!=="undefined"&&Array.isArray(APPENDIX)?APPENDIX:[])];for(const q of db)for(const u of [...(q.unique_buffs||[]),...(q.unique||[])])if(u.name&&u.type&&!m.has(String(u.name)))m.set(String(u.name),String(u.type));return m;})();
+ const grantType=ui.grantTypeMap();
  let rows=filteredRecords();
  const grantMode=ui.viewMode==="grant";
- if(grantMode&&ui.grantKeyword)rows=rows.filter(r=>Object.keys(r.grants?.kinds||{}).some(k=>k.toLowerCase().includes(ui.grantKeyword)));
+ if(grantMode&&ui.grantKeywords.size)rows=rows.filter(r=>[...ui.grantKeywords].every(k=>(r.grants?.kinds||{})[k]));
  if(grantMode){const dir=ui.customSortColumn==="selected"&&ui.customSortDirection==="asc"?1:-1;rows=[...rows].sort((a,b)=>dir*((a.grants?.total||0)-(b.grants?.total||0))||b.base-a.base||String(a.persona.name).localeCompare(String(b.persona.name)));}
  const individualMode=settings.filters.sort==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
@@ -1946,7 +1981,7 @@ function render(){
   $("mMean").textContent=n?((grantMode?gAgg.sum:agg.sum)/n).toFixed(2):"—";
   $("mMax").textContent=n?(grantMode?gAgg.max:agg.max).toFixed(2):"—";
  updateSortHeaders();
- if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。<span class="empty-sub">'+(grantMode?"付与キーワード・検索語・人格区分を見直してください。":"検索語・出典・人格区分・『条件付き補正も加算』の各設定を見直してください。")+'</span></td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
+ if(!n){$("rows").innerHTML='<tr><td colspan="12" class="empty">条件に一致するスキルがありません。<span class="empty-sub">'+(grantMode?"選択中の付与キーワードを解除するか、検索語・人格区分を見直してください。":"検索語・出典・人格区分・『条件付き補正も加算』の各設定を見直してください。")+'</span></td></tr>';$("pageInfo").textContent="0件";$("prevPage").disabled=true;$("nextPage").disabled=true;return;}
  $("rows").innerHTML=pageRows.map((r,i)=>{
   const p=r.persona,s=r.skill,source=p.source==="別冊"?`別冊 p.${(s.dice||[]).map(d=>d.page).filter(Boolean)[0]||p.pages?.[0]||"?"}`:`${p.source==="基本"?"基本":"パック"} No.${p.raw?.no??"—"}`;
   // 内訳は EV に加算される候補をすべて示す。未解決条件付き（条件成立時 +N）も
@@ -1988,7 +2023,9 @@ function render(){
 }
 function exportCsv(){
  const individualMode=settings.filters.sort==="single";
- const visible=filteredRecords();
+ let visible=filteredRecords();
+ // 表と同じ絞り込みで出力する（付与キーワードの個別選択は render 側フィルタのためここでも適用）。
+ if(ui.viewMode==="grant"&&ui.grantKeywords.size)visible=visible.filter(r=>[...ui.grantKeywords].every(k=>(r.grants?.kinds||{})[k]));
  let expanded=individualMode?visible.map(r=>({r,d:r.rankDie,j:r.rankDieIndex})):visible.map(r=>({r,d:null,j:null}));
  const rows=[["順位","人格","区分","出典","戦術枠","派生識別","派生元枠","派生条件","スキル","対象ダイス","ダイス式","基礎EV(合計)","条件補正(固有・パッシブ源)","条件補正(スキル効果源)","条件補正候補EV","条件補正加算EV","全補正EV(合計)","選択EV(合計)","付与数(合計)","付与内訳"]];
   if(ui.viewMode==="damage")rows[0].push("ダメージEV");
@@ -2015,6 +2052,7 @@ document.querySelectorAll(".view-tab").forEach(btn=>btn.addEventListener("click"
  ui.viewMode=btn.dataset.view||"match";
  document.querySelector("table").classList.toggle("damage-view",ui.viewMode==="damage");document.querySelector("table").classList.toggle("grant-view",ui.viewMode==="grant");document.body.classList.toggle("grant-mode",ui.viewMode==="grant");
  document.querySelectorAll(".view-tab").forEach(b=>{const on=b===btn;b.classList.toggle("active",on);b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1;});
+ if(ui.viewMode==="grant")ui.renderGrantChips();
  ui.currentPage=1;ui.resultCache=null;render();
 }));
 // WAI-ARIA tabs パターン: 左右/Home/End でフォーカス移動し即切替（roving tabindex）
@@ -2028,10 +2066,14 @@ document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>butt
 $("prevPage").addEventListener("click",()=>{ui.currentPage=Math.max(1,ui.currentPage-1);render();});$("nextPage").addEventListener("click",()=>{ui.currentPage++;render();});
 $("export").addEventListener("click",exportCsv);
 $("densityToggle").addEventListener("click",()=>{const on=document.body.classList.toggle("compact");$("densityToggle").textContent="密度: "+(on?"高密度":"標準");});
-$("grantKeyword").addEventListener("input",()=>{ui.grantKeyword=$("grantKeyword").value.trim().toLowerCase();ui.currentPage=1;render();});
+$("grantChipFilter").addEventListener("input",()=>{ui.grantChipFilter=$("grantChipFilter").value.trim().toLowerCase();ui.renderGrantChips();});
+$("grantChipClear").addEventListener("click",()=>{if(!ui.grantKeywords.size)return;ui.grantKeywords.clear();ui.renderGrantChips();render();});
+$("grantKeywordChips").addEventListener("click",e=>{const chip=e.target.closest(".kw-chip");if(chip)ui.toggleGrantKeyword(chip.dataset.kw);});
+// 表のキーワード行（破裂×4 など）クリックでも同じチップを ON/OFF する。
+$("rows").addEventListener("click",e=>{if(ui.viewMode!=="grant")return;const k=e.target.closest(".grantrow")?.querySelector(".sub")?.textContent;if(k)ui.toggleGrantKeyword(k);});
 addAppendix();
 {
- const n=loadDb(EMBEDDED_DB);ui.resultCache=null;render();
+ const n=loadDb(EMBEDDED_DB);ui.resultCache=null;ui.grantKeywordStats=null;ui.grantTypeCache=null;render();ui.renderGrantChips();
  $("loadStatus").textContent="内蔵データを読み込みました。外部通信は行いません。";
  $("sourceStatus").textContent=`計${new Set(records.map(r=>r.persona.name)).size}人格 / ${records.length}スキル`;
 }
