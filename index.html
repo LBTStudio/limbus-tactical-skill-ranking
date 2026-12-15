@@ -158,7 +158,7 @@ button:not(:disabled):active{transform:translateY(1px)}
 .conditional-panel.show-filters .conditional-filters{grid-template-rows:1fr;opacity:1}
 /* 閉方向はアニメ終了まで可視を維持し、開方向は即時可視（折りたたみ中の不可視コントロールへの Tab 到達を防ぐ） */
 .conditional-panel.show-filters .conditional-filters-inner{visibility:visible;transition-delay:0s}
-.cond-toggle{margin-left:auto;height:28px;padding:3px 10px;font-size:var(--fs-xs);background:var(--panel);border-color:var(--btn-border);color:var(--gold2)}
+.cond-toggle{height:28px;padding:3px 10px;font-size:var(--fs-xs);background:var(--panel);border-color:var(--btn-border);color:var(--gold2)}
 .cond-toggle:disabled{opacity:.4;cursor:default}
 .filter-group{display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;min-width:0;width:100%;padding:4px 0}
 .filter-group+.filter-group{border-top:1px solid var(--line-subtle)}
@@ -243,7 +243,7 @@ body.compact h1{font-size:20px}
   </div>
   <div class="conditional-panel" id="conditionalPanel">
    <div class="conditional-head">
-    <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional" checked> 条件付き補正も加算（対象条件含む）</label><span id="conditionalState" class="conditional-state"></span><button type="button" id="condToggle" class="cond-toggle" aria-expanded="false" aria-controls="conditionalFilters" title="条件カテゴリの表示を切り替え">条件カテゴリを表示</button>
+    <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional" checked> 条件付き補正も加算（対象条件含む）</label><button type="button" id="condToggle" class="cond-toggle" aria-expanded="false" aria-controls="conditionalFilters" title="条件カテゴリの表示を切り替え">条件カテゴリを表示</button><span id="conditionalState" class="conditional-state"></span>
        </div>
    <div class="conditional-filters" id="conditionalFilters"><div class="conditional-filters-inner">
     <div class="filter-group">
