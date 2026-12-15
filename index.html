@@ -155,9 +155,11 @@ button:not(:disabled):active{transform:translateY(1px)}
 .conditional-head .check{white-space:normal}
 .conditional-filters{display:grid;grid-template-rows:0fr;opacity:0;overflow:hidden;transition:grid-template-rows var(--duration-fast) var(--ease-smooth-out),opacity var(--duration-quick) var(--ease-smooth-out)}
 .conditional-filters-inner{min-height:0;overflow:hidden;display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--line-subtle);visibility:hidden;transition:visibility 0s linear var(--duration-fast)}
-.conditional-panel.active .conditional-filters{grid-template-rows:1fr;opacity:1}
+.conditional-panel.show-filters .conditional-filters{grid-template-rows:1fr;opacity:1}
 /* 閉方向はアニメ終了まで可視を維持し、開方向は即時可視（折りたたみ中の不可視コントロールへの Tab 到達を防ぐ） */
-.conditional-panel.active .conditional-filters-inner{visibility:visible;transition-delay:0s}
+.conditional-panel.show-filters .conditional-filters-inner{visibility:visible;transition-delay:0s}
+.cond-toggle{margin-left:auto;height:28px;padding:3px 10px;font-size:var(--fs-xs);background:var(--panel);border-color:var(--btn-border);color:var(--gold2)}
+.cond-toggle:disabled{opacity:.4;cursor:default}
 .filter-group{display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;min-width:0;width:100%;padding:4px 0}
 .filter-group+.filter-group{border-top:1px solid var(--line-subtle)}
 .filter-group-title{flex:0 0 100%;font-size:var(--fs-xs);font-weight:700;letter-spacing:.06em;color:var(--gold)}
@@ -241,9 +243,9 @@ body.compact h1{font-size:20px}
   </div>
   <div class="conditional-panel" id="conditionalPanel">
    <div class="conditional-head">
-    <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional" checked> 条件付き補正も加算（対象条件含む）</label><span id="conditionalState" class="conditional-state"></span>
+    <label class="check" title="条件付き補正の成立を仮定。対象の状態異常・数値などに依存する加算は、このチェック・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includeConditional" checked> 条件付き補正も加算（対象条件含む）</label><span id="conditionalState" class="conditional-state"></span><button type="button" id="condToggle" class="cond-toggle" aria-expanded="false" aria-controls="conditionalFilters" title="条件カテゴリの表示を切り替え">条件カテゴリを表示</button>
        </div>
-   <div class="conditional-filters"><div class="conditional-filters-inner">
+   <div class="conditional-filters" id="conditionalFilters"><div class="conditional-filters-inner">
     <div class="filter-group">
      <span class="filter-group-title">効果に含まれる条件</span>
      <label class="check"><input type="checkbox" id="condStatus" checked> 状態異常</label>
@@ -1979,10 +1981,14 @@ function render(){
  // 同値は同順位（1,1,3…）。付与数ランキングの順位は全行で決める。
  const grantRank=new Map();if(grantMode){let last=null,rank=0;rows.forEach((r,i)=>{const t=r.grants?.total||0;if(t!==last){rank=i+1;last=t;}grantRank.set(r,rank);});}
  $("mSkills").textContent=n.toLocaleString("ja-JP")+(individualMode?" ダイス":" スキル");document.querySelector("#mSkills").nextElementSibling.textContent=individualMode?"表示ダイス数":"表示スキル数";document.querySelector("#mMean").nextElementSibling.textContent=ui.viewMode==="grant"?"平均付与数":ui.viewMode==="damage"?"平均ダメージEV":individualMode?"表示ダイス平均期待値":"表示スキル平均期待値";document.querySelector("#mMax").nextElementSibling.textContent=ui.viewMode==="grant"?"最高付与数":ui.viewMode==="damage"?"最高ダメージEV":individualMode?"最高単一ダイス期待値":"最高合計期待値";const headLabel=$("selectedHeadLabel");if(headLabel)headLabel.textContent=ui.viewMode==="grant"?"付与数":ui.viewMode==="damage"?"ダメージEV":"選択中EV";$("mPersonas").textContent=people.size.toLocaleString("ja-JP");(()=>{const el=$("conditionalState");if(!el)return;const same=Math.abs(agg.cand-agg.applied)<0.05;el.textContent=same?"条件補正 "+fmt(agg.cand):"候補 "+fmt(agg.cand)+" / 適用 "+fmt(agg.applied);el.classList.toggle("pending",!same);})();(()=>{const el=$("targetConditionalState");if(!el)return;const {cand,applied}=domain.targetConditionalStats(rows),same=Math.abs(cand-applied)<0.05;el.textContent=same?"対象条件 "+fmt(cand)+" 適用中":"対象条件 候補 "+fmt(cand)+" / 適用 "+fmt(applied);el.classList.toggle("pending",!same);})();
-  $("conditionalPanel").classList.toggle("active",$("includeConditional").checked);
+  // 条件カテゴリ群は初期は閉じ、ランキング表を先に見せる。計算への反映は includeConditional とカテゴリのチェックで従来どおり決まる。
+  const condOpen=!!ui.condOpen&&$("includeConditional").checked;
+  $("conditionalPanel").classList.toggle("show-filters",condOpen);
+  const condToggle=$("condToggle");
+  if(condToggle){condToggle.setAttribute("aria-expanded",String(!!ui.condOpen));condToggle.textContent=ui.condOpen?"条件カテゴリを隠す":"条件カテゴリを表示";condToggle.disabled=!$("includeConditional").checked;}
   // 閉じアニメ中の visibility 遅延の間も含め、折りたたみ中は inert で完全に遮断する。
   const cf=document.querySelector(".conditional-filters");
-  if(cf&&"inert" in cf)cf.inert=!$("includeConditional").checked;
+  if(cf&&"inert" in cf)cf.inert=!condOpen;
  const valueForRow=r=>ui.viewMode==="grant"?(r.grants?.total||0):ui.viewMode==="damage"?individualMode?domain.dieDamage(r,r.rankDieIndex)*1:domain.damageValue(r):individualMode?(r.rankDie.base+(settings.checked.includePassive?r.rankDie.passive:0)+(settings.checked.includeEffect?r.rankDie.effect:0)+domain.conditionalPerDie(r,r.rankDieIndex)):domain.selectedValue(r);
   $("mMean").textContent=n?((grantMode?gAgg.sum:agg.sum)/n).toFixed(2):"—";
   $("mMax").textContent=n?(grantMode?gAgg.max:agg.max).toFixed(2):"—";
@@ -2072,6 +2078,7 @@ document.querySelectorAll("thead th[data-sort] .sort-head").forEach(button=>butt
 $("prevPage").addEventListener("click",()=>{ui.currentPage=Math.max(1,ui.currentPage-1);render();});$("nextPage").addEventListener("click",()=>{ui.currentPage++;render();});
 $("export").addEventListener("click",exportCsv);
 $("densityToggle").addEventListener("click",()=>{const on=document.body.classList.toggle("compact");$("densityToggle").textContent="密度: "+(on?"高密度":"標準");});
+$("condToggle").addEventListener("click",()=>{ui.condOpen=!ui.condOpen;render();});
 $("grantChipFilter").addEventListener("input",()=>{ui.grantChipFilter=$("grantChipFilter").value.trim().toLowerCase();ui.renderGrantChips();});
 $("grantChipClear").addEventListener("click",()=>{if(!ui.grantKeywords.size)return;ui.grantKeywords.clear();ui.renderGrantChips();render();});
 $("grantKeywordChips").addEventListener("click",e=>{const chip=e.target.closest(".kw-chip");if(chip)ui.toggleGrantKeyword(chip.dataset.kw);});
