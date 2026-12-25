@@ -8,7 +8,7 @@ const { ctx, run, el } = sandbox;
 run("records,flatDamage,damageValue,critRateValue,candidateValue");
 
 try {
-const normalized = value => String(value || "").replace(/\\s/g, "");
+const normalized = value => String(value || "").replace(/\s/g, "");
 const rows = ctx.api.records;
 function findRow(persona, skill) {
   const p = normalized(persona), s = String(skill || "");
@@ -24,7 +24,7 @@ function candidatesFor(row) {
 }
 function hasCandidate(row, phrase, origin) {
   return candidatesFor(row).some(x =>
-    String(x.source || "").replace(/\\s/g, "").includes(normalized(phrase)) &&
+    String(x.source || "").replace(/\s/g, "").includes(normalized(phrase)) &&
     (!origin || String(x.origin || "").includes(origin))
   );
 }
