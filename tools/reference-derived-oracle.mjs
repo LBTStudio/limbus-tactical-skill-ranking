@@ -205,12 +205,20 @@ function critFromClause(c,resource){
 function damageForSkill(persona,skill){
   const diceCount=(skill.dice||[]).length||1;
   const flat=Array(diceCount).fill(0),crit=Array(diceCount).fill(0);
-  const buffs=(persona.unique_buffs||[]).filter(b=>b.name!=="武器");
+  const owned=(name,desc,effect="")=>{
+    const text=[name,desc,effect].filter(Boolean).join(" ");
+    const boundary=text.search(/[「『][^」』]{1,120}?の[\\s\\u3000]*人[\\s\\u3000]*格[」』]|HP\\d+SAN\\d+/);
+    return boundary>=0?text.slice(0,boundary):text;
+  };
+  const passiveBlock=owned("",persona.passives||"");
+  const rawBuffs=[...(persona.unique_buffs||[]),...(persona.unique||[])].map(b=>({...b,desc:owned(b.name,b.desc||"",b.effect||"")}));
+  const selfText=[persona.passive_effect,persona.passive_always,passiveBlock].filter(Boolean).join(" ").replace(/\\s/g,"");
+  const buffs=rawBuffs.filter(b=>b.name!=="武器"&&!(String(b.desc||"").replace(/\\s/g,"").length>=4&&selfText.includes(String(b.desc||"").replace(/\\s/g,""))));
   const buffMax=name=>buffs.find(b=>name.test(b.name))||{max:0};
-  const allyText=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||""),String(persona.passive_effect||"")].join("\n");
+  const allyText=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||""),String(persona.passive_effect||""),String(persona.passive_always||""),passiveBlock].join("\\n");
   // doc 25 (user correction): 自分以外 / 自分を除く / 使用させる / 味方1名 がある時だけ除外
   const explicitSelfExclusion=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
-  const texts=[String(skill.effect||""),String(String(persona.passive_effect||"")),...buffs.map(b=>scopeSlot(b.desc||"",skill))];
+  const texts=[String(skill.effect||""),String(persona.passive_effect||""),String(persona.passive_always||""),passiveBlock,...buffs.map(b=>scopeSlot(b.desc||"",skill))];
   for(const [ti,text] of texts.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
@@ -251,7 +259,7 @@ function damageForSkill(persona,skill){
   }
   // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
   const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
-  const critExtra=[critOnlyText(persona.passives),...[(persona.unique||[])].flat().map(b=>critOnlyText(b.desc))].join("\n");
+  const critExtra=[critOnlyText(passiveBlock),...rawBuffs.map(b=>critOnlyText(b.desc))].join("\n");
   for(const c of clauses(critExtra)){const k=critFromClause(c,null);for(let i=0;i<diceCount;i++)crit[i]+=k;}
   for(const m of String(skill.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
    const b=[...(persona.unique_buffs||[]),...(persona.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
