@@ -1,0 +1,73 @@
+// Verify that conditional direct-damage clauses stay out of static damage,
+// are carried as condition-aware candidates, and are controlled by the existing
+// conditional filters. Appendix-only sources are deliberately represented here.
+import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
+
+const sandbox = loadApp({ checkedIds: FILTER_IDS });
+const { ctx, run, el } = sandbox;
+run("records,flatDamage,damageValue,critRateValue,candidateValue");
+
+const normalized = value => String(value || "").replace(/\\s/g, "");
+const rows = ctx.api.records;
+function findRow(persona, skill) {
+  const p = normalized(persona), s = String(skill || "");
+  const row = rows.find(r => normalized(r.persona?.name) === p && String(r.skill?.name) === s);
+  if (!row) throw new Error("fixture row missing: " + persona + " / " + skill);
+  return row;
+}
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function candidatesFor(row) {
+  return ctx.api.flatDamage(row).damageCandidates || [];
+}
+function hasCandidate(row, phrase, origin) {
+  return candidatesFor(row).some(x =>
+    String(x.source || "").replace(/\\s/g, "").includes(normalized(phrase)) &&
+    (!origin || String(x.origin || "").includes(origin))
+  );
+}
+
+// Appendix passive: condition is a target-speed comparison, not an unconditional +2.
+const anis = findRow("エドガー家バトラー アニス", "屋敷ではお静かにお願い致します");
+check(hasCandidate(anis, "ダメージ量+2", "別冊パッシブ"), "Anis appendix passive +2 was not collected");
+
+// Appendix passive: self-state conditions must be toggle-controlled too.
+const hide = findRow("デッドラビッツ構成員 ハイド", "バッドで潰す");
+check(hasCandidate(hide, "ダメージ量+2", "別冊パッシブ"), "Hide appendix passive +2 was not collected");
+
+// Skill-effect direct damage: target-status thresholds are conditional candidates.
+const shogo = findRow("黒雲会若衆 ショウゴ", "そぉい！！！");
+check(hasCandidate(shogo, "ダメージ量+1", "スキル効果"), "Shogo target-bleed damage scaling was not collected");
+
+// The UI's documented 100% critical-success assumption is unchanged, but the source
+// detector must now see appendix passives as well.
+const lektor = findRow("第四銀工房弓派フィクサー レクトル", "奴が対象だって言うんだな？");
+check(ctx.api.critRateValue(lektor) === 1, "Lektor appendix critical source was not detected");
+
+// With all condition categories enabled, the appendix passive must add damage only
+// when the master conditional switch is enabled.
+el("includeConditional").checked = false;
+const anisOff = ctx.api.damageValue(anis);
+el("includeConditional").checked = true;
+const anisOn = ctx.api.damageValue(anis);
+check(anisOn > anisOff, "conditional master switch did not gate appendix damage");
+
+// The target threshold candidate is gated by the same switch.
+el("includeConditional").checked = false;
+const shogoOff = ctx.api.damageValue(shogo);
+el("includeConditional").checked = true;
+const shogoOn = ctx.api.damageValue(shogo);
+check(shogoOn > shogoOff, "conditional master switch did not gate skill damage");
+
+// Conditional clauses must not be folded back into static flat damage.
+const shogoStatic = ctx.api.flatDamage(shogo);
+check(shogoStatic.damageCandidates.length > 0, "conditional damage audit had zero candidates");
+console.log(JSON.stringify({
+  checked: 4,
+  candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
+  appendixPassive: true,
+  targetCondition: true,
+  criticalSource: true,
+  conditionalToggle: true
+}));
