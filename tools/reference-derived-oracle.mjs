@@ -352,12 +352,21 @@ for(const p of PERSONAS)for(const sk of (p.skills||[]))records.push({p,sk});
 // Final differential: tool output is loaded here only, after all rules are fixed.
 // ---------------------------------------------------------------------------
 const { ctx, run } = sandbox;
-run("records,flatDamage");
+run("records,flatDamage,candidateValue");
 let total=0,mismatch=0;const bad=[];
 for(const tr of ctx.api.records){
   const rec={p:tr.persona,sk:tr.skill};
   const td=ctx.api.flatDamage(tr);
   const t=Array.from(td.flatDice),tc=Array.from(td.critDice);
+  for(const x of td.damageCandidates||[]){
+    const value=ctx.api.candidateValue(x);
+    if(!Number.isFinite(value))continue;
+    for(const index of (x.targets||[])){
+      if(index<0||index>=t.length)continue;
+      if(x.damageMetric==="crit")tc[index]+=value;
+      else t[index]+=value;
+    }
+  }
   const o=damageForSkill(rec.p,rec.sk);total++;
   if(JSON.stringify(o.flat)!==JSON.stringify(t)||JSON.stringify(o.crit)!==JSON.stringify(tc)){
     mismatch++;bad.push({p:rec.p.name,s:rec.sk.name,oracle:o,tool:{flat:t,crit:tc}});
