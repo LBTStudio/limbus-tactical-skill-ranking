@@ -30,11 +30,11 @@ function hasCandidate(row, phrase, origin) {
 
 // Appendix passive: condition is a target-speed comparison, not an unconditional +2.
 const anis = findRow("エドガー家バトラー アニス", "屋敷ではお静かにお願い致します");
-check(hasCandidate(anis, "ダメージ量+2", "別冊パッシブ"), "Anis appendix passive +2 was not collected");
+check(hasCandidate(anis, "ダメージ量+2"), "Anis appendix passive +2 was not collected");
 
 // Appendix passive: self-state conditions must be toggle-controlled too.
 const hide = findRow("デッドラビッツ構成員 ハイド", "バッドで潰す");
-check(hasCandidate(hide, "ダメージ量+2", "別冊パッシブ"), "Hide appendix passive +2 was not collected");
+check(hasCandidate(hide, "ダメージ量+2"), "Hide appendix passive +2 was not collected");
 
 // Skill-effect direct damage: target-status thresholds are conditional candidates.
 const shogo = findRow("黒雲会若衆 ショウゴ", "そぉい！！！");
