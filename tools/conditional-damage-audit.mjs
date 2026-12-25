@@ -7,6 +7,7 @@ const sandbox = loadApp({ checkedIds: FILTER_IDS });
 const { ctx, run, el } = sandbox;
 run("records,flatDamage,damageValue,critRateValue,candidateValue");
 
+try {
 const normalized = value => String(value || "").replace(/\\s/g, "");
 const rows = ctx.api.records;
 function findRow(persona, skill) {
@@ -63,6 +64,7 @@ check(shogoOn > shogoOff, "conditional master switch did not gate skill damage")
 // Conditional clauses must not be folded back into static flat damage.
 const shogoStatic = ctx.api.flatDamage(shogo);
 check(shogoStatic.damageCandidates.length > 0, "conditional damage audit had zero candidates");
+
 console.log(JSON.stringify({
   checked: 4,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
@@ -71,3 +73,7 @@ console.log(JSON.stringify({
   criticalSource: true,
   conditionalToggle: true
 }));
+} catch (error) {
+  console.log(JSON.stringify({ checked: 0, error: String(error?.stack || error) }));
+  process.exitCode = 1;
+}
