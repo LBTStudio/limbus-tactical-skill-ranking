@@ -233,13 +233,22 @@ function oracleFlat(r){
 }
 import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
 const { ctx: tctx, run } = sandbox;
-run("records,flatDamage");
+run("records,flatDamage,candidateValue");
 const tRecords=tctx.api.records;
 let total=0,mismatch=0;const bad=[];
 for(let idx=0;idx<tRecords.length;idx++){
  const tr=tRecords[idx],rec={p:tr.persona,sk:tr.skill};
  const td=tctx.api.flatDamage(tr);
  const t=Array.from(td.flatDice),tc=Array.from(td.critDice);
+  for(const x of td.damageCandidates||[]){
+    const value=tctx.api.candidateValue(x);
+    if(!Number.isFinite(value))continue;
+    for(const index of (x.targets||[])){
+      if(index<0||index>=t.length)continue;
+      if(x.damageMetric==="crit")tc[index]+=value;
+      else t[index]+=value;
+    }
+  }
  const o=oracleFlat(rec);total++;
  if(JSON.stringify(o.flat)!==JSON.stringify(t)||JSON.stringify(o.crit)!==JSON.stringify(tc)){mismatch++;bad.push({p:rec.p.name,s:rec.sk.name,oracle:o,tool:{flat:t,crit:tc}});}
 }
