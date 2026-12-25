@@ -130,9 +130,17 @@ const records=makeRecords();
 function oracleFlat(r){
  const {p,sk}=r,n=(sk.dice||[]).length||1;
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
- const buffs=(p.unique_buffs||[]).filter(b=>b.name!=="武器");
- const all=[String(sk.effect||""),String(p.passive_effect||""),...buffs.map(b=>scopeSlot(b.desc||"",sk))];
- const allyText=[sk.effect||"",...(sk.dice||[]).map(d=>d.effect||""),(p.passive_effect||"")].join("\n");
+ const owned=(name,desc,effect="")=>{
+  const text=[name,desc,effect].filter(Boolean).join(" ");
+  const boundary=text.search(/[「『][^」』]{1,120}?の[\\s\\u3000]*人[\\s\\u3000]*格[」』]|HP\\d+SAN\\d+/);
+  return boundary>=0?text.slice(0,boundary):text;
+ };
+ const passiveBlock=owned("",p.passives||"");
+ const rawBuffs=[...(p.unique_buffs||[]),...(p.unique||[])].map(b=>({...b,desc:owned(b.name,b.desc||"",b.effect||"")}));
+ const selfText=[p.passive_effect,p.passive_always,passiveBlock].filter(Boolean).join(" ").replace(/\\s/g,"");
+ const buffs=rawBuffs.filter(b=>b.name!=="武器"&&!(String(b.desc||"").replace(/\\s/g,"").length>=4&&selfText.includes(String(b.desc||"").replace(/\\s/g,""))));
+ const all=[String(sk.effect||""),String(p.passive_effect||""),String(p.passive_always||""),passiveBlock,...buffs.map(b=>scopeSlot(b.desc||"",sk))];
+ const allyText=[sk.effect||"",...(sk.dice||[]).map(d=>d.effect||""),(p.passive_effect||""),(p.passive_always||""),passiveBlock].join("\\n");
  const explicitAlly=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
   for(const [ti,t] of all.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
@@ -216,7 +224,7 @@ function oracleFlat(r){
   for(let i=0;i<n;i++){const e=String(sk.dice[i].effect||"");const cm=e.match(/最大(\d+)まで消費/),mm=e.match(/の数\d+ごとにこのダイスのダメージ量が(\d+)増加/);if(cm&&mm){const v=Number(cm[1])*Number(mm[1]);flat[i]+=v;}}
   // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
   const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
-  const critExtra=[critOnlyText(p.passives),...[(p.unique||[])].flat().map(b=>critOnlyText(b.desc))].join("\n");
+  const critExtra=[critOnlyText(passiveBlock),...rawBuffs.map(b=>critOnlyText(b.desc))].join("\n");
   for(const c of clauses(critExtra)){const k=critClause(c,false);for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=k;}
   for(const m of String(sk.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
    const b=[...(p.unique_buffs||[]),...(p.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
