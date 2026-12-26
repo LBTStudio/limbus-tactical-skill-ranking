@@ -136,7 +136,9 @@ check(!!rabbitDazaiFormula && rabbitDazaiFormula.conditional &&
   rabbitDazaiFormula.targetConditions.some(x => x.kind === "targetStatus" && x.value === "破裂") &&
   ctx.api.flatDamage(rabbitDazai).flatDice.every(value => value === 0),
   "Rabbit Dazai's target-speed / rupture formula was not gated: " +
-   JSON.stringify({flat:ctx.api.flatDamage(rabbitDazai),formula:rabbitDazaiFormula}));
+   JSON.stringify({effect:rabbitDazai.skill?.effect,
+    regex:/自分の速度が対象より高いなら[^。]{0,140}?ダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/.test(rabbitDazai.skill?.effect||""),
+    flat:ctx.api.flatDamage(rabbitDazai),formula:rabbitDazaiFormula}));
 
 const rabbitUltimate = findRow("黒獣-卯筆頭 ダザイ", "黒獣 卯 奥義-雲解顕現");
 const rabbitUltimateFormula = candidatesFor(rabbitUltimate).find(x =>
