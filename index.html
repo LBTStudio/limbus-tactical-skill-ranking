@@ -464,7 +464,7 @@ const domain=(()=>{
     const clauseEnd=clauseEndCandidates.length?Math.min(...clauseEndCandidates):src.length;
     const lead=src.slice(clauseStart,at).replace(/\s/g,"");
     const tail=src.slice(at,clauseEnd);
-    if(/捨てられたなら|このスキルが捨てられなければ|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果|譲渡した保護と混乱保護/.test(lead))return false;
+    if(/捨てられたなら|このスキルが捨てられなければ|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果|譲渡した保護と混乱保護|守備スキルを使用した敵|防御スキルを使用した敵/.test(lead))return false;
     if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|共鳴数|嫉妬共鳴|一方攻撃時|消費した|消費し|減少したHP/.test(lead))return false;
     const nextDieTiming=/次の(?:再使用)?ダイス/.test(lead);
     const postResolution=/(?:マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R)/.test(lead);
@@ -569,7 +569,7 @@ const domain=(()=>{
       const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition
        ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")?false:baseHit.afterResolution,conditional:true,
          conditionCategories:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:targetConsumedResource?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
-         resourceScaling:String(kind).toLowerCase().includes("scale")||consumptionCondition,resourceName:String(kind).toLowerCase().includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
+         resourceScaling:String(kind).toLowerCase().includes("scale")||consumptionCondition,resourceName:String(kind).toLowerCase().includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(あなたの盾|煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
       const hintedValue=Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit);
