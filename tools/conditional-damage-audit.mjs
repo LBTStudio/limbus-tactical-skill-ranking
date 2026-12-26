@@ -46,7 +46,9 @@ const hideHpScale = candidatesFor(hideSkill).find(x =>
   String(x.context||"").replace(/\\s/g,"").includes("減少したHP/5") &&
   String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+1"));
 check(!!hideHpScale && hideHpScale.value === 5 && hideHpScale.conditional,
-  "Hide's HP-cost damage scaling was not kept as a +5 conditional candidate");
+  "Hide's HP-cost damage scaling was not kept as a +5 conditional candidate: " +
+   JSON.stringify({effect:hideSkill.skill?.effect,flat:ctx.api.flatDamage(hideSkill),
+    candidates:candidatesFor(hideSkill)}));
 
 // Skill-effect direct damage: target-status thresholds are conditional candidates.
 const shogo = findRow("黒雲会若衆 ショウゴ", "そぉい！！！");
