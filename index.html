@@ -1897,7 +1897,7 @@ function addPersona(p){
  // the ranking inputs, neither side is safe to assume simultaneously; retain both
  // candidates for explanation but exclude both from EV.
  const normalizeBranchText=text=>String(text||"").replace(/\s/g,"");
- const branchMetricRe=/(クリティカルダメージ(?:量)?|ダメージ量|マッチ威力|スキル威力|(?:斬撃|貫通|打撃|銃撃)?威力|d値|d数)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
+ const branchMetricRe=/(クリティカルダメージ(?:量)?|ダメージ量|マッチ威力|スキル威力|マッチd値|マッチd数|スキルd値|スキルd数|(?:斬撃|貫通|打撃|銃撃)?威力|d値|d数)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
  const branchKindFromMetric=metric=>{
   if(/クリティカル/.test(metric))return "crit";
   if(/ダメージ量/.test(metric))return "damage";
