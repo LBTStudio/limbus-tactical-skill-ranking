@@ -533,6 +533,28 @@ const domain=(()=>{
      const matches=[...text.matchAll(re)].reverse();
      for(const m of matches){
       const original=m[0];
+      const priorText=text.slice(Math.max(0,m.index-220),m.index);
+      const priorClause=priorText.slice(Math.max(priorText.lastIndexOf("。"),priorText.lastIndexOf("\n"))+1);
+      const repeatTriggered=/再使用/.test(priorClause)&&/(?:討伐|混乱|過半数的中時|過半数|一方攻撃時)/.test(priorClause);
+      const repeatHit=/再使用的中時/.test(priorClause);
+      if((kind==="crit"||kind==="flat")&&(repeatTriggered||repeatHit)){
+       const amountMatch=original.match(/(?:\+|＋|増加|-|−)\s*(\d+)/);
+       if(amountMatch){
+        const signed=/[-−]\s*\d+/.test(amountMatch[0])?-Number(amountMatch[1]):Number(amountMatch[1]);
+        const repeatTargets=ownIndex!==null?[ownIndex]:Array.from({length:r.dieRows.length},(_,i)=>i);
+        conditionalDamageCandidates.push({
+         scope:"all",targets:repeatTargets,diceValue:false,diceCount:false,
+         conditional:true,afterResolution:false,conditionCategories:["trigger"],
+         targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,
+         excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null,
+         label:kind==="crit"?"クリティカルダメージ量":"ダメージ量",
+         source:original,context:priorClause+"。"+original,targets:repeatTargets,value:signed,
+         damageMetric:kind,origin
+        });
+        text=text.slice(0,m.index)+text.slice(m.index+original.length);
+        continue;
+       }
+      }
       const fixedMeta=kind==="fixed"
        ? (original.match(/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)(?:\s*[~～〜]\s*(\d+))?/)||original.match(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/)||original.match(/(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/))
        : null;
