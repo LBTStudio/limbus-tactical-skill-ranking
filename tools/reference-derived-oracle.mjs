@@ -137,7 +137,8 @@ function flatFromClause(raw,previous=""){
      /味方のダメージ量/.test(String(raw)))return 0;
   const original=String(raw);
   if(/(?:被ダメージ|受けるダメージ|から受けるダメージ)/.test(original))return 0;
-  if(hasNonAutomaticDamageCondition(original,true,previous))return 0; // condition-state effects are compared as separate candidates, not guaranteed base EV
+  const supportedDynamicDirectDamage=/(?:自分の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\\s*\\d+\\s*ごとに(?:最後の|最終)ダイスのダメージ量|(?:対象の)?破裂の数だけダメージ量増加|自分の速度が対象より高いなら[\\s\\S]{0,160}ダメージ量増加|(?:自分の)?失ったHP\\s*\\d+\\s*ごとに(?:与)?ダメージ量|援護攻撃を\\s*\\d+\\s*回行う時[\\s\\S]{0,160}固定HPダメ[ー―]?ジ\\s*\\d+を与える)/.test(original);
+  if(hasNonAutomaticDamageCondition(original,true,previous)&&!supportedDynamicDirectDamage)return 0; // explicitly-supported formulas are resolved at their cap in the independent oracle
 
   // doc 81 + 162: 「1ごとにダメージ量+1\n3以上なら」を +1 と条件 3以上なら に分離
   let c=String(raw).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
@@ -179,6 +180,9 @@ function flatFromClause(raw,previous=""){
     if(/^\s*[（(]\s*最大\s*\d+\s*[）)]/.test(c.slice(m.index+m[0].length,m.index+m[0].length+16)))continue;
     v+=Number(m[1]);
   }
+  // Conditional formulas whose source gives an explicit cap are compared at that cap.
+  const compactOriginal=original.replace(/\\s/g,"");
+  for(const m of compactOriginal.matchAll(/(?:破裂の数だけダメージ量増加|自分の速度が対象より高いなら[\\s\\S]{0,160}?ダメージ量増加)[（(]最大(\\d+)[）)]/g))v+=Number(m[1]);
   // doc 32: （最大N）は上限値を加算
   for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);
   // doc 86: 対象数N名ごとにダメージ量+M（上限は直近の最大X）
@@ -286,7 +290,7 @@ function damageForSkill(persona,skill){
       if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件|土気低下効果)/.test(previousLine))continue;
       const f=flatFromClause(c,previous);
       // doc 21: 最初/最後のダイス指定はスキル効果・ダイス効果のみ（ti===0）
-      const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
+      const last=ti===0&&/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c);
       const first=ti===0&&/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
       for(const i of targets)flat[i]+=f;
@@ -299,7 +303,7 @@ function damageForSkill(persona,skill){
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
       const k=critFromClause(withoutPerNumeric,allyCrit?null:buffMax(/ドッケビの火/),previous);
-      const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
+      const last=ti===0&&/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c);
       const first=ti===0&&/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
       for(const i of targets)crit[i]+=k;
@@ -313,7 +317,7 @@ function damageForSkill(persona,skill){
     for(let ci=0;ci<dieFlatParts.length;ci++){
       const c=dieFlatParts[ci],previous=dieFlatParts[ci-1]||"";
       const f=flatFromClause(c,previous);
-      const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
+      const last=/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c),first=/最初のダイス/.test(c);
       const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)flat[j]+=f;
     }
@@ -324,7 +328,7 @@ function damageForSkill(persona,skill){
       // Ordinary on-hit / next-round effects in the previous sentence must not suppress this crit bonus.
       const critPrevious=/(?:再使用|敵討伐時|討伐または混乱|混乱状態にしたなら|過半数的中時|一方攻撃時|マッチ勝利時)/.test(previous)?previous:"";
       const k=critFromClause(c,buffMax(/ドッケビの火/),critPrevious);
-      const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
+      const last=/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c),first=/最初のダイス/.test(c);
       const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)crit[j]+=k;
     }
