@@ -546,7 +546,7 @@ const domain=(()=>{
        /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\//.test(original)||
        /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(hit?.context||timingLead)
       );
-      const context=String(hit?.context||(formulaResourceCondition?original:timingLead)).replace(dummy,original).replace(/\s/g,"");
+      const context=String(formulaResourceCondition?original:(hit?.context||timingLead)).replace(dummy,original).replace(/\s/g,"");
       const consumptionCondition=/消費/.test(timingLead);
       const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
