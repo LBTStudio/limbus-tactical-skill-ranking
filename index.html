@@ -543,7 +543,7 @@ const domain=(()=>{
         const signed=/[-−]\s*\d+/.test(amountMatch[0])?-Number(amountMatch[1]):Number(amountMatch[1]);
         const repeatTargets=ownIndex!==null?[ownIndex]:Array.from({length:r.dieRows.length},(_,i)=>i);
         conditionalDamageCandidates.push({
-         scope:"all",targets:repeatTargets,diceValue:false,diceCount:false,
+         scope:"all",diceValue:false,diceCount:false,
          conditional:true,afterResolution:false,conditionCategories:["trigger"],
          targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,
          excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null,
