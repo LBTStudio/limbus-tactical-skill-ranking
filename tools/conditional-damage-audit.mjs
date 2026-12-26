@@ -174,11 +174,15 @@ check(ctx.api.flatDamage(meoAmbush).flatDice.every(value => value === 0),
 // A hit on die 1 grants the critical modifier to die 2; it is not unconditional
 // and must not be placed on the source die.
 const wuda = findRow("人差し指 遂行者：【紙片】ウダ", "純信");
+const wudaCandidates = candidatesFor(wuda).map(x => ({
+  source:x.source, label:x.label, value:x.value, conditional:x.conditional,
+  damageMetric:x.damageMetric, targets:x.targets, context:x.context, origin:x.origin
+}));
 const wudaNextDie = candidatesFor(wuda).find(x =>
   String(x.source||"").replace(/\\s/g,"").includes("次のダイスのクリティカルダメージ量+4"));
 check(!!wudaNextDie && wudaNextDie.conditional && wudaNextDie.damageMetric === "crit" &&
   wudaNextDie.targets.length === 1 && wudaNextDie.targets[0] === 1 && wudaNextDie.value === 4,
-  "Wuda next-die critical +4 was not scoped to die 2 as a conditional candidate");
+  "Wuda next-die critical +4 was not scoped to die 2 as a conditional candidate: "+JSON.stringify(wudaCandidates));
 check(ctx.api.flatDamage(wuda).critDice.every(value => value === 0),
   "Wuda next-die critical +4 was incorrectly added to base critical damage");
 
