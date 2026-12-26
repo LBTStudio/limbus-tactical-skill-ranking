@@ -291,6 +291,23 @@ function damageForSkill(persona,skill){
       for(let i=0;i<diceCount;i++)flat[i]+=Number(m[1]);
     }
   }
+  // doc 27: 「数値/ N だけ」and named-resource /N are max-stack divided by N.
+  const resourceSeen=new Set();
+  const addResource=(name,unit,amount=1)=>{
+    const b=buffs.find(x=>String(x.name||"")===String(name||"")&&Number.isFinite(x.max));
+    if(!b||unit<=0)return;
+    const key=String(b.name)+"/"+unit;if(resourceSeen.has(key))return;resourceSeen.add(key);
+    const v=Math.floor(Number(b.max)/unit)*amount;
+    for(let i=0;i<diceCount;i++)flat[i]+=v;
+  };
+  for(const text of texts){
+    for(const m of String(text||"").matchAll(/([^\\s。、]{1,20})\\s*\\/\\s*(\\d+)だけダメージ量増加/g))addResource(m[1],Number(m[2]),1);
+    for(const m of String(text||"").matchAll(/([^\\s。、]{1,20}?)(\\d+)ごとにダメージ量\\s*(?:\\+|＋)(\\d+)/g))addResource(m[1],Number(m[2]),Number(m[3]));
+  }
+  for(const b of buffs){
+    const m=String(b.desc||"").match(/数値\\s*\\/\\s*(\\d+)だけダメージ量増加/);
+    if(m)addResource(b.name,Number(m[1]),1);
+  }
   // doc 31 + 67: スロット指定（戦闘感覚）
   for(const b of buffs){
     const d=String(b.desc||""),mx=Number(b.max)||0;let v=0;
