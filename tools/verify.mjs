@@ -71,6 +71,6 @@ for (const c of checks) {
   const pass = problems.length === 0;
   if (!pass) failed++;
   const diagnostic = !pass && r.stderr ? " stderr=" + String(r.stderr).replace(/\\s+/g, " ").slice(0, 900) : "";
-  console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + flat.slice(0, 150) + diagnostic + (problems.length ? " [" + problems.join(",") + "]" : ""));
+  console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + flat.slice(0, 1800) + diagnostic + (problems.length ? " [" + problems.join(",") + "]" : ""));
 }
 process.exit(failed ? 1 : 0);
