@@ -7,7 +7,7 @@ const sandbox = loadApp({ checkedIds: FILTER_IDS });
 const { ctx, run, el } = sandbox;
 
 try {
-run("records,flatDamage,candidateValue,damageValue:domain.damageValue,critRateValue:domain.critRateValue,kindMods:domain.kindMods");
+run("records,flatDamage,candidateValue,damageValue:domain.damageValue,critRateValue:domain.critRateValue,kindMods:domain.kindMods,resourceSupplyFor:domain.resourceSupplyFor");
 const normalized = value => String(value || "").replace(/\s/g, "");
 const rows = ctx.api.records;
 function findRow(persona, skill) {
@@ -75,14 +75,23 @@ const rook = findRow("人差し指伝令：【紙片】ローク", "指令が下
 check(ctx.api.flatDamage(rook).flatDice.every(value => value === 3),
   "指令の加護/3 resource scaling was not evaluated as +3");
 
-// The W Corp 負荷 alternative uses the W Corp branch (+8, capped at 8)
-// only on a charge-consuming attack skill.
+// A buff maximum is a ceiling, not a current stack. CCA lists 負荷 max 6,
+// but no source in its own passive/skill text grants it before the attack.
 const wCorp = findRow("W社4級整理要員-CCA", "空間切断-CCAオーバードライブ");
-check(ctx.api.flatDamage(wCorp).flatDice.every(value => value === 8),
-  "W Corp 負荷 replacement branch should be +8 on the charge-consuming skill");
+const loadSupply = ctx.api.resourceSupplyFor(wCorp.persona, wCorp.skill, "負荷");
+check(loadSupply.total === 0 && ctx.api.flatDamage(wCorp).flatDice.every(value => value === 0),
+  "W Corp 負荷 maximum was assumed without a pre-attack supply: " + JSON.stringify(loadSupply));
 const wCorpNoCharge = findRow("W社4級整理要員-CCA", "次元の狭間");
 check(ctx.api.flatDamage(wCorpNoCharge).flatDice.every(value => value === 0),
   "W Corp 負荷 was incorrectly applied to a non-consuming skill");
+
+// Same pattern: the revenge ledger is obtained only after the attack by
+// consuming the target's revenge marks. Its max 30 cannot be treated as a
+// pre-attack stack for this attack's direct damage scaling.
+const benisakura = findRow("中指長弟 ベニサクラ", "罪復");
+const ledgerSupply = ctx.api.resourceSupplyFor(benisakura.persona, benisakura.skill, "仕返し帳簿-ベニサクラ");
+check(ledgerSupply.total === 0 && ctx.api.flatDamage(benisakura).flatDice.every(value => value === 0),
+  "Benisakura's post-attack revenge ledger maximum leaked into the current attack: " + JSON.stringify(ledgerSupply));
 
 // Damage increases granted for the next round / after a match result must not be
 // folded into the current attack's static direct-damage value.
@@ -157,7 +166,7 @@ check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origi
   "Verite alternative skill-power branch was not held out of EV");
 
 console.log(JSON.stringify({
-  checked: 19,
+  checked: 20,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
