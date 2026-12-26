@@ -504,7 +504,9 @@ const domain=(()=>{
     const previous=src.slice(previousBoundary+1,Math.max(previousBoundary+1,boundary));
     const trigger=lead.replace(/(?:自分が)?クリティカル成功時|クリティカル的中時/g,"");
     const previousReuse=/再使用/.test(previous)&&/(?:なら|討伐|混乱|過半数的中時|一方攻撃時)/.test(previous);
-    if(/SAN$/.test(trigger)||/(?:対象|敵|相手)(?:が|の)受ける[^。\n]{0,15}$/.test(trigger)||previousReuse)return false;
+    const reusePrelude=src.slice(Math.max(0,at-220),at);
+    const conditionalReuse=/再使用的中時|(?:対象を)?(?:討伐|混乱)(?:状態)?[^。\n]{0,120}再使用/.test(reusePrelude);
+    if(/SAN$/.test(trigger)||/(?:対象|敵|相手)(?:が|の)受ける[^。\n]{0,15}$/.test(trigger)||previousReuse||conditionalReuse)return false;
     if(/一方攻撃時|過半数的中時|再使用的中時|敵討伐時|マッチ敗北時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R|次の(?:再使用)?ダイス/.test(trigger))return false;
     if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|ごとに|につき|共鳴数|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)/.test(trigger))return false;
     return true;
@@ -549,7 +551,9 @@ const domain=(()=>{
       const previousBoundary=Math.max(text.lastIndexOf("。",timingBoundary-1),text.lastIndexOf("\n",timingBoundary-1));
       const previousTrigger=text.slice(previousBoundary+1,Math.max(previousBoundary+1,timingBoundary));
       const previousReuseCondition=/再使用/.test(previousTrigger)&&/(?:なら|討伐|混乱|過半数的中時|一方攻撃時)/.test(previousTrigger);
-      const reuseTrigger=previousReuseCondition||/再使用的中時/.test(timingLead);
+      const reUseWindow=text.slice(Math.max(0,m.index-220),m.index);
+      const conditionalReUsePrelude=/再使用的中時|(?:対象を)?(?:討伐|混乱)(?:状態)?[^。\n]{0,120}再使用/.test(reUseWindow);
+      const reuseTrigger=previousReuseCondition||conditionalReUsePrelude||/再使用的中時/.test(timingLead);
       const nonOutgoingDamage=/SAN$/.test(timingLead)||/(?:対象|敵|相手)(?:が|の)受ける[^。\n]{0,15}$/.test(timingLead);
       if(kind==="flat"&&nonOutgoingDamage)continue;
       // Ordinary on-hit fixed HP damage is already part of the attack, not a
