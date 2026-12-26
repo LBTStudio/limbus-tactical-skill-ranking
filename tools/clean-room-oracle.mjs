@@ -51,7 +51,7 @@ const byName=new Map();for(const p of PERSONAS)if(p.name)byName.set(p.name,p);
 // doc 57: percent / ally / next-R / received / granted clauses are excluded
 const BAD=/被ダメージ量|受けるダメージ量|自分が受ける|与えたダメージ量|ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/;
 const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN|[%％]|得る/;
-const TIMING="攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|クリティカル成功時|クリティカル失敗時";
+const TIMING="過半数的中時|再使用的中時|クリティカル的中時|一方攻撃時|的中時|攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|クリティカル成功時|クリティカル失敗時";
 // doc 69 (句節単位) + 162 (数字の後の改行は結合しない): 数字+\n+得る は句節境界
 // 生JSON: アラキ「崩壊刀：刺突」 ダメージ量増加1\nを得る（最大4）
 function clauses(text){
