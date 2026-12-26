@@ -56,7 +56,7 @@ const TIMING="過半数的中時|再使用的中時|クリティカル的中時|
 // 生JSON: アラキ「崩壊刀：刺突」 ダメージ量増加1\nを得る（最大4）
 function clauses(text){
  const t=String(text||"").replace(/(ダメージ量\s*(?:\+|＋|増加)\s*\d)\n(?=を?得る)/g,"$1。").replace(/\n/g,"").replace(/[（(]\s*最大\s*\n\s*(\d+)\s*[）)]/g,"（最大$1）").replace(/[（(]\s*最大\s*(\d+)\s*[）)]/g,"（最大$1）").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"")
- const re=new RegExp("(?=(?:"+TIMING+")[:：])|[。\\u000A]");
+ const re=new RegExp("(?<!一方)(?<!再使用)(?<!クリティカル)(?<!過半数)(?<!マッチ勝利)(?<!マッチ敗北)(?=(?:"+TIMING+")[:：])|[。\\u000A]");
  return t.split(re).map(x=>x.trim()).filter(Boolean);
 }
 function scopeSlot(text,skill){
