@@ -120,4 +120,4 @@ for(const r of ctx.api.records){
   for(const c of (d.candidates||[])){deferredTotal++;if(!/斬撃|貫通|打撃|銃撃|威力/.test(String(c.label||"")))deferredAttrBad++;}
 }
 writeFileSync("tmp/candidate-gate-verification.json",JSON.stringify({total,valueMismatch:badV.length,gateMismatch:badG.length,deferredTotal,deferredAttrBad,badV,badG},null,1),"utf8");
-console.log(JSON.stringify({total,valueMismatch:badV.length,gateMismatch:badG.length,deferredTotal,deferredAttrBad}));
+console.log(JSON.stringify({total,valueMismatch:badV.length,gateMismatch:badG.length,deferredTotal,deferredAttrBad,gateSamples:badG.slice(0,8)}));
