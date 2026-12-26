@@ -430,6 +430,26 @@ check(!!ruptureFormula && ruptureFormula.conditional &&
   "Gabner target rupture-count damage was counted as unconditional +15: " +
   JSON.stringify({candidate:ruptureFormula,flat:ctx.api.flatDamage(gabnerRupture)}));
 
+// A passive that starts only from R3 onward is a round-gated candidate,
+ // not a flat damage bonus that applies to every attack.
+const kChief = findRow("K社3級摘出職職員 チーフ", "アンプル注入");
+const roundPassive = candidatesFor(kChief).find(x =>
+  String(x.source||"").replace(/\s/g,"").includes("3R目以降") &&
+  String(x.source||"").includes("ダメージ量増加1"));
+check(!!roundPassive && roundPassive.value === 1 && roundPassive.conditional &&
+  (roundPassive.targetConditions||[]).some(x=>x.kind==="roundThreshold"&&x.minimum===3) &&
+  ctx.api.flatDamage(kChief).flatDice.every(value=>value===0),
+  "K Corp Chief's R3+ passive was counted as an unconditional damage bonus: "+JSON.stringify({candidate:roundPassive,flat:ctx.api.flatDamage(kChief)}));
+
+// Direct-hit rupture explosions that consume rupture before granting critical
+// damage must not retroactively increase the same hit's critical damage.
+const sanGermain = findRow("シュエ家家主候補の護衛 サンジェルマン", "加斥我援");
+check(ctx.api.flatDamage(sanGermain).critDice.every(value=>value===0),
+  "San Germain's post-hit rupture/consume critical bonuses leaked into current-hit EV: "+JSON.stringify(ctx.api.flatDamage(sanGermain).critDice));
+const gabnerFollowup = findRow("ジア家家主候補 ガブナー", "畳み掛ける");
+check(ctx.api.flatDamage(gabnerFollowup).critDice.every(value=>value===0),
+  "Gabner's post-hit rupture/consume critical bonus leaked into current-hit EV: "+JSON.stringify(ctx.api.flatDamage(gabnerFollowup).critDice));
+
 // Damage increases granted for the next round / after a match result must not be
 // folded into the current attack's static direct-damage value.
 const cherik = findRow("中指末姉 チェリク", "お仕置き");
@@ -517,7 +537,7 @@ const diagnosticCases=[
  diagnosticRow("東部センク3課フィクサー シュン","作法に忠実であれ")
 ];
 console.log(JSON.stringify({
-  checked: 60,
+  checked: 63,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
