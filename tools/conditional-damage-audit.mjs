@@ -38,7 +38,7 @@ const hide = findRow("デッドラビッツ構成員 ハイド", "バッドで�
 check(hasCandidate(hide, "ダメージ量+2"), "Hide appendix passive +2 was not collected");
 const hidePassiveDamage = candidatesFor(hide).find(x =>
   String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+2") &&
-  String(x.origin||"").includes("人格効果"));
+  String(x.origin||"").includes("別冊パッシブ"));
 check(!!hidePassiveDamage && hidePassiveDamage.value === 2,
   "Hide's direct appendix passive +2 was detected but resolved as zero");
 const hideSkill = findRow("デッドラビッツ構成員 ハイド", "打ち付けて潰す！潰す！潰す！");
@@ -72,6 +72,58 @@ check(ctx.api.flatDamage(grantOnly).flatDice.every(value => value === 0),
 // detector must now see appendix passives as well.
 const lektor = findRow("第四銀工房弓派フィクサー レクトル", "奴が対象だって言うんだな？");
 check(ctx.api.critRateValue(lektor) === 1, "Lektor appendix critical source was not detected");
+
+// One-sided attack is a conditional trigger, not guaranteed static damage.
+const meo = findRow("ぽんぽん派構成員 メオ", "不意打ち");
+const meoOneSided = candidatesFor(meo).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+3") &&
+  String(x.context||"").includes("一方攻撃時"));
+check(!!meoOneSided && meoOneSided.conditional &&
+  ctx.api.flatDamage(meo).flatDice.every(value => value === 0),
+  "Meo one-sided damage was not separated from static damage");
+
+// Match-start bonuses happen before the current attack; they are guaranteed for a matched skill.
+const flameHaid = findRow("炎拳事務所フィクサー ハイド", "燃え広がる炎");
+check(ctx.api.flatDamage(flameHaid).flatDice.every(value => value === 2),
+  "Haid's match-start damage bonus was incorrectly left conditional");
+
+// SAN damage and damage received by the target are not this skill's outgoing HP damage.
+const wildHunt = findRow("ワザリングハイツ・ワイルドハント エーゲ", "俺と共に地獄へ落ちろ");
+check(ctx.api.flatDamage(wildHunt).flatDice.every(value => value === 0),
+  "SAN damage was counted as outgoing HP damage");
+const ironChief = findRow("鉄工会組織員 チーフ", "睨む");
+check(ctx.api.flatDamage(ironChief).flatDice.every(value => value === 0),
+  "target's received panic damage was counted as outgoing skill damage");
+
+// Critical success is intentionally treated as successful; other triggers remain conditional.
+const eastDazai = findRow("東部センク4課フィクサー ダザイ", "眠い。騒がしい。麺が冷める。");
+check(ctx.api.flatDamage(eastDazai).critDice.some(value => value === 3),
+  "unconditional +3 critical damage was lost under the 100% success assumption");
+const tottetsu = findRow("西部センク協会3課フィクサー トウテツ", "決闘というのは如何に対象の隙を付くか");
+const tottetsuOneSided = candidatesFor(tottetsu).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ量+3") &&
+  String(x.context||"").includes("一方攻撃時"));
+check(!!tottetsuOneSided && tottetsuOneSided.conditional &&
+  ctx.api.flatDamage(tottetsu).critDice.every(value => value === 0),
+  "Tōtetsu one-sided critical bonus leaked into static critical damage");
+const ryu = findRow("マリアッチボス RYU", "愉悦の踊り");
+const ryuRepeat = candidatesFor(ryu).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ量+3"));
+check(!!ryuRepeat && ryuRepeat.conditional &&
+  ctx.api.flatDamage(ryu).critDice.every(value => value === 0),
+  "RYU's majority-hit re-use critical bonus was counted as static");
+const oberon = findRow("西部センク協会3課フィクサー オベロン", "ブレイジオン");
+const oberonRepeat = candidatesFor(oberon).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ+5"));
+check(!!oberonRepeat && oberonRepeat.conditional &&
+  ctx.api.flatDamage(oberon).critDice.every(value => value === 0),
+  "Oberon's defeat/stagger re-use critical bonus was counted as static");
+const eshka = findRow("ぽんぽん派ボス エシュカ", "じゃ、殺りましょうか");
+const eshkaRepeat = candidatesFor(eshka).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+7"));
+check(!!eshkaRepeat && eshkaRepeat.conditional &&
+  ctx.api.flatDamage(eshka).flatDice[0] === 7,
+  "Eshka's re-use damage bonus was counted in the initial hit or was not collected");
 
 // With all condition categories enabled, the appendix passive must add damage only
 // when the master conditional switch is enabled.
@@ -376,7 +428,7 @@ const diagnosticCases=[
  diagnosticRow("東部センク3課フィクサー シュン","作法に忠実であれ")
 ];
 console.log(JSON.stringify({
-  checked: 46,
+  checked: 54,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
