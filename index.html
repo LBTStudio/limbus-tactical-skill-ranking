@@ -501,6 +501,13 @@ const domain=(()=>{
      for(const m of matches){
       const original=m[0],tail=original.match(/(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/);
       if(!tail)continue;
+      const timingLead=text.slice(Math.max(text.lastIndexOf("。",m.index-1),text.lastIndexOf("\\n",m.index-1))+1,m.index).replace(/\\s/g,"");
+      const nextDieTiming=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
+      const deferredTiming=/(?:次のR|次R|マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時)/.test(timingLead);
+      if(deferredTiming&&!nextDieTiming){
+       text=text.slice(0,m.index)+text.slice(m.index+original.length);
+       continue;
+      }
       const normalized=tail[0].replace(/増加\s*/,"+").replace(/＋/g,"+").replace(/−/g,"-");
       const dummy="スキル威力"+normalized;
       const shadow=text.slice(0,m.index)+dummy+text.slice(m.index+original.length);
