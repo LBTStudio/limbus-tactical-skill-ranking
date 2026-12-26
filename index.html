@@ -470,7 +470,7 @@ const domain=(()=>{
     const previousReuse=/再使用/.test(previousTrigger)&&/(?:なら|討伐|混乱|過半数的中時|一方攻撃時)/.test(previousTrigger);
     if(/SAN$/.test(lead)||/(?:対象|敵|相手)(?:が|の)受ける[^。\n]{0,15}$/.test(lead))return false;
     if(previousReuse)return false;
-    if(/捨てられたなら|このスキルが捨てられなければ|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果|譲渡した保護と混乱保護|守備スキルを使用した敵|防御スキルを使用した敵/.test(lead))return false;
+    if(/捨てられたなら|このスキルが捨てられなければ|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果|譲渡した保護と混乱保護|守備スキルを使用した敵|防御スキルを使用した敵|再使用的中時/.test(lead))return false;
     if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|共鳴数|嫉妬共鳴|一方攻撃時|消費した|消費し|減少したHP/.test(lead))return false;
     const nextDieTiming=/次の(?:再使用)?ダイス/.test(lead);
     const postResolution=/(?:マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R)/.test(lead);
@@ -549,6 +549,7 @@ const domain=(()=>{
       const previousBoundary=Math.max(text.lastIndexOf("。",timingBoundary-1),text.lastIndexOf("\n",timingBoundary-1));
       const previousTrigger=text.slice(previousBoundary+1,Math.max(previousBoundary+1,timingBoundary));
       const previousReuseCondition=/再使用/.test(previousTrigger)&&/(?:なら|討伐|混乱|過半数的中時|一方攻撃時)/.test(previousTrigger);
+      const reuseTrigger=previousReuseCondition||/再使用的中時/.test(timingLead);
       const nonOutgoingDamage=/SAN$/.test(timingLead)||/(?:対象|敵|相手)(?:が|の)受ける[^。\n]{0,15}$/.test(timingLead);
       if(kind==="flat"&&nonOutgoingDamage)continue;
       // Ordinary on-hit fixed HP damage is already part of the attack, not a
@@ -571,7 +572,7 @@ const domain=(()=>{
        /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ|譲渡した保護と混乱保護|捨てられたスキルのランクの合計|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵/.test(original)||
        /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(hit?.context||timingLead)
       );
-      const context=String(formulaResourceCondition?original:(previousReuseCondition?previousTrigger+"。"+(hit?.context||timingLead):(hit?.context||timingLead))).replace(dummy,original).replace(/\s/g,"");
+      const context=String(formulaResourceCondition?original:(reuseTrigger?previousTrigger+"。"+(hit?.context||timingLead):(hit?.context||timingLead))).replace(dummy,original).replace(/\s/g,"");
       const consumptionCondition=/消費/.test(timingLead);
       const consumedResource=timingLead.match(/(?:自分の|対象の|自身の)?(あなたの盾|煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*(\d+)|(\s*)(\d+)を)消費/);
       const consumedAmount=consumedResource?Number(consumedResource[2]||consumedResource[4]||0):0;
@@ -579,12 +580,12 @@ const domain=(()=>{
       const discardRankFormula=/このスキルが捨てられなければ|捨てられたスキルのランクの合計/.test(original+timingLead);
       const targetDefenseFormula=/守備スキルを使用した敵|防御スキルを使用した敵/.test(original+timingLead);
       const targetConsumedResource=/破裂|火傷|出血|沈潜|振動|束縛|麻痺|呪い|脆弱/.test(String(consumedResource?.[1]||""))&&!/(?:自分の|自身の|自分が)/.test(timingLead);
-      const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|譲渡した保護)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition||previousReuseCondition;
+      const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|譲渡した保護)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition||reuseTrigger;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       // Judge event timing from the modifier's own source line, not a wider
       // context window that may include a previous, unrelated event line.
-      const deferredDamage=/次のR|次R|マッチ敗北時|敵討伐時|再使用的中時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(timingLead)&&!previousReuseCondition||(/的中時/.test(timingLead)&&kind!=="fixed"&&!nextDieBonus&&!simpleOnHitEffect);
+      const deferredDamage=/次のR|次R|マッチ敗北時|敵討伐時|再使用的中時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(timingLead)&&!reuseTrigger||(/的中時/.test(timingLead)&&kind!=="fixed"&&!nextDieBonus&&!simpleOnHitEffect);
       if(deferredDamage){
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
@@ -593,9 +594,9 @@ const domain=(()=>{
       if(!hasCondition)continue;
       const outgoingTargetDamage=/(?:敵|対象|相手)[^。\n]{0,18}に与えるダメージ量/.test(context);
       const baseHit=hit||{scope:"all",targets:Array.from({length:r.dieRows.length},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null};
-      const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition||previousReuseCondition
-       ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||previousReuseCondition?false:baseHit.afterResolution,conditional:true,
-         conditionCategories:previousReuseCondition?[...new Set([...(baseHit.conditionCategories||[]),"trigger"])]:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:targetConsumedResource?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
+      const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition||reuseTrigger
+       ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||reuseTrigger?false:baseHit.afterResolution,conditional:true,
+         conditionCategories:reuseTrigger?[...new Set([...(baseHit.conditionCategories||[]),"trigger"])]:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:targetConsumedResource?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
          resourceScaling:String(kind).toLowerCase().includes("scale")||consumptionCondition,resourceName:String(kind).toLowerCase().includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(あなたの盾|煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
