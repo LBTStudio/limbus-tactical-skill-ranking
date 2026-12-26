@@ -96,7 +96,7 @@ function dropReplaced(text,kind){
 // doc 16-37, 43-57: flat damage from a clause
 function hasNonAutomaticDamageCondition(text){
  const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
- return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+ return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
 }
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
