@@ -320,8 +320,10 @@ function damageForSkill(persona,skill){
     const dieCritParts=clauses(critText);
     for(let ci=0;ci<dieCritParts.length;ci++){
       const c=dieCritParts[ci],previous=dieCritParts[ci-1]||"";
-      // Each Japanese clause is independently evaluated: do not let a prior "next round" or state clause suppress a later unconditional crit bonus.
-      const k=critFromClause(c,buffMax(/ドッケビの火/));
+      // Carry context only when a prior clause explicitly controls a re-use or extra attack.
+      // Ordinary on-hit / next-round effects in the previous sentence must not suppress this crit bonus.
+      const critPrevious=/(?:再使用|敵討伐時|討伐または混乱|混乱状態にしたなら|過半数的中時|一方攻撃時|マッチ勝利時)/.test(previous)?previous:"";
+      const k=critFromClause(c,buffMax(/ドッケビの火/),critPrevious);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)crit[j]+=k;
