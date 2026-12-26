@@ -670,6 +670,30 @@ const domain=(()=>{
     collect("fixed",/(?:固定(?:HP)?ダメ[ー―]?ジ\s*\d+(?:\s*[~～〜]\s*\d+)?|\d+\s*[~～〜]\s*\d+\s*の固定(?:HP)?ダメ[ー―]?ジ|\d+\s*の固定(?:HP)?ダメ[ー―]?ジ)\s*を与える/g);
     collect("crit",/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("flat",/(?<!クリティカル)(?:与)?ダメージ量\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
+    // Fallback for event-linked re-use bonuses that span a newline or sentence
+    // boundary and therefore may not be attached to the immediate timing token.
+    const rawSource=String(raw||"");
+    const repeatMetric=/(?:クリティカルダメージ(?:量)?|(?:与)?ダメージ量)\s*(?:\+|＋|増加)\s*\d+/g;
+    for(const m of rawSource.matchAll(repeatMetric)){
+     const before=rawSource.slice(Math.max(0,m.index-220),m.index);
+     const isRepeat=/再使用的中時|(?:対象を)?(?:討伐|混乱)(?:状態)?[\s\S]{0,120}再使用|過半数的中時[\s\S]{0,80}再使用/.test(before);
+     if(!isRepeat)continue;
+     const metric=/(クリティカル)/.test(m[0])?"crit":"flat";
+     const existing=conditionalDamageCandidates.some(x=>x.origin===origin&&x.source===m[0]&&x.damageMetric===metric);
+     if(existing)continue;
+     const n=Number(m[0].match(/(?:\+|＋|増加)\s*(\d+)/)?.[1]||0);
+     if(!n)continue;
+     conditionalDamageCandidates.push({
+      scope:"all",diceValue:false,diceCount:false,
+      conditional:true,afterResolution:false,conditionCategories:["trigger"],
+      targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,
+      excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null,
+      label:metric==="crit"?"クリティカルダメージ量":"ダメージ量",
+      source:m[0],context:before.slice(-160)+"。"+m[0],
+      targets:ownIndex!==null?[ownIndex]:Array.from({length:r.dieRows.length},(_,i)=>i),
+      value:n,damageMetric:metric,origin
+     });
+    }
     return text;
    };
    const staticSkillText=stripConditionalDamage(stripDiscardBranches(skillText),null,"スキル効果");
