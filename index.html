@@ -616,7 +616,7 @@ const domain=(()=>{
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       // Judge event timing from the modifier's own source line, not a wider
       // context window that may include a previous, unrelated event line.
-      const deferredDamage=(/次のR|次R|マッチ敗北時|敵討伐時|再使用的中時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(timingLead)&&!reuseTrigger)||(/的中時/.test(timingLead)&&!reuseTrigger&&kind!=="fixed"&&!nextDieBonus&&!simpleOnHitEffect);
+      const deferredDamage=(/次のR|次R|マッチ敗北時|敵討伐時|再使用的中時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(timingLead)&&!reuseTrigger&&!scopedOtherDie&&!formulaResourceCondition)||(/的中時/.test(timingLead)&&!reuseTrigger&&kind!=="fixed"&&!nextDieBonus&&!scopedOtherDie&&!formulaResourceCondition&&!simpleOnHitEffect);
       if(deferredDamage){
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
