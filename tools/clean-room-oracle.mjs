@@ -106,7 +106,8 @@ function flatClause(c,previous=""){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
  const origClause=String(c);
  if(/(?:被ダメージ|受けるダメージ|から受けるダメージ)/.test(origClause))return 0;
- if(hasNonAutomaticDamageCondition(origClause,true,previous))return 0; // condition-state effects are separate candidates, never assumed in base EV
+ const supportedDynamicDirectDamage=/(?:自分の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\\s*\\d+\\s*ごとに(?:最後の|最終)ダイスのダメージ量|(?:対象の)?破裂の数だけダメージ量増加|自分の速度が対象より高いなら[\\s\\S]{0,160}ダメージ量増加|(?:自分の)?失ったHP\\s*\\d+\\s*ごとに(?:与)?ダメージ量|援護攻撃を\\s*\\d+\\s*回行う時[\\s\\S]{0,160}固定HPダメ[ー―]?ジ\\s*\\d+を与える)/.test(origClause);
+ if(hasNonAutomaticDamageCondition(origClause,true,previous)&&!supportedDynamicDirectDamage)return 0; // supported formulas are checked at their explicit cap
 
  // doc 162 + 81 (N以上ならは条件): 生JSON 三光斬「ダメージ量+1\n3以上なら」を +1 と 3以上なら に分離
  c=String(c).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
@@ -116,6 +117,8 @@ function flatClause(c,previous=""){
  if(/攻撃後/.test(c)&&/「[^」]*ダメージ[^」]*」/.test(c)&&/付与/.test(c))return 0;
  if(/次のRに[^。]{0,40}ダメージ量[^。]{0,20}を得る/.test(c))return 0;
  let v=0;
+ const compactOriginal=origClause.replace(/\\s/g,"");
+ for(const m of compactOriginal.matchAll(/(?:破裂の数だけダメージ量増加|自分の速度が対象より高いなら[\\s\\S]{0,160}?ダメージ量増加)[（(]最大(\\d+)[）)]/g))v+=Number(m[1]);
  for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])+Number(m[1]))/2;
  for(const m of c.matchAll(/(?:与)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g)){
   const before=c.slice(Math.max(0,m.index-25),m.index);
@@ -209,7 +212,7 @@ function oracleFlat(r){
     if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件|土気低下効果)/.test(previousLine))continue;
     const fv=flatClause(c,previous);
     // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
-    const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
+    const last=ti===0&&/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
     for(const i of targets)flat[i]+=fv;
    }
@@ -220,7 +223,7 @@ function oracleFlat(r){
     if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件)/.test(previousLine))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}),previous);
-    const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
+    const last=ti===0&&/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
     for(const i of targets)crit[i]+=cv;
    }
@@ -233,7 +236,7 @@ function oracleFlat(r){
    for(let ci=0;ci<dieFlatParts.length;ci++){
     const c=dieFlatParts[ci],previous=dieFlatParts[ci-1]||"";
     const fv=flatClause(c,previous);
-    const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
+    const last=/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c),first=/最初のダイス/.test(c);
     const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[n-1]:first?[0]:next?(i+1<n?[i+1]:[]):[i];
     for(const k of targets)flat[k]+=fv;
    }
@@ -243,7 +246,7 @@ function oracleFlat(r){
     // Carry only explicit re-use / extra-attack triggers across clause boundaries.
     const critPrevious=/(?:再使用|敵討伐時|討伐または混乱|混乱状態にしたなら|過半数的中時|一方攻撃時|マッチ勝利時)/.test(previous)?previous:"";
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}),critPrevious);
-    const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
+    const last=/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c),first=/最初のダイス/.test(c);
     const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[n-1]:first?[0]:next?(i+1<n?[i+1]:[]):[i];
     for(const k of targets)crit[k]+=cv;
    }
