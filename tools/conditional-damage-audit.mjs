@@ -70,8 +70,22 @@ check(shogoOn > shogoOff, "conditional master switch did not gate skill damage")
 const shogoStatic = ctx.api.flatDamage(shogo);
 check(shogoStatic.damageCandidates.length > 0, "conditional damage audit had zero candidates");
 
+// Per-resource scaling: 指令の加護 max 9 / 3 = +3 damage.
+const rook = findRow("人差し指伝令：【紙片】ローク", "指令が下賜した指令によって作られた布");
+check(ctx.api.flatDamage(rook).flatDice.every(value => value === 3),
+  "指令の加護/3 resource scaling was not evaluated as +3");
+
+// The W Corp 負荷 alternative uses the W Corp branch (+8, capped at 8)
+// only on a charge-consuming attack skill.
+const wCorp = findRow("W社4級整理要員-CCA", "空間切断-CCAオーバードライブ");
+check(ctx.api.flatDamage(wCorp).flatDice.every(value => value === 8),
+  "W Corp 負荷 replacement branch should be +8 on the charge-consuming skill");
+const wCorpNoCharge = findRow("W社4級整理要員-CCA", "次元の狭間");
+check(ctx.api.flatDamage(wCorpNoCharge).flatDice.every(value => value === 0),
+  "W Corp 負荷 was incorrectly applied to a non-consuming skill");
+
 console.log(JSON.stringify({
-  checked: 5,
+  checked: 8,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
