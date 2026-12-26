@@ -539,7 +539,7 @@ const domain=(()=>{
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
       const context=String(hit?.context||timingLead).replace(dummy,original).replace(/\s/g,"");
       const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た)/.test(context+timingLead);
-      if((!hit||!hit.conditional)&&!explicitStateCondition)continue;
+      if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       // Judge event timing from the modifier's own source line, not a wider
       // context window that may include a previous, unrelated event line.
@@ -557,7 +557,8 @@ const domain=(()=>{
          conditionCategories:kind==="scale"?[...new Set([...(baseHit.conditionCategories||[]),"resource"])]:baseHit.conditionCategories,
          resourceScaling:kind==="scale",resourceName:kind==="scale"?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):baseHit.resourceName}
        :baseHit;
-      const value=kind==="fixed"?fixedValue:kind==="scale"?Number(scaleMeta?.[1]||0):(Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit));
+      const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
+      const value=kind==="fixed"?fixedValue:kind==="scale"?Number(scaleMeta?.[1]||0):!hit&&nextDieBonus?directValue:(Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit));
       if(!Number.isFinite(value))continue;
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
