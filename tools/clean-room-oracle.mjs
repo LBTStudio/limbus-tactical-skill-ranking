@@ -224,8 +224,7 @@ function oracleFlat(r){
   for(let i=0;i<n;i++){const e=String(sk.dice[i].effect||"");const cm=e.match(/最大(\d+)まで消費/),mm=e.match(/の数\d+ごとにこのダイスのダメージ量が(\d+)増加/);if(cm&&mm){const v=Number(cm[1])*Number(mm[1]);flat[i]+=v;}}
   // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
   const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
-  const critExtra=[critOnlyText(passiveBlock),...rawBuffs.map(b=>critOnlyText(b.desc))].join("\n");
-  for(const c of clauses(critExtra)){const k=critClause(c,false);for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=k;}
+  // passiveBlock and rawBuffs are already in all; avoid double-counting appendix critical clauses.
   for(const m of String(sk.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
    const b=[...(p.unique_buffs||[]),...(p.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
    if(b)for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=b.max*Number(m[1]);
