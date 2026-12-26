@@ -313,7 +313,7 @@ const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",cust
 const domain=(()=>{
  function sourceText(r,withBuffNames=false){
   const p=r.persona||{},buffs=[...(p.unique_buffs||[]),...(p.unique||[])];
-  return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),p.passive_effect||"",p.passive_always||"",
+  return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),p.passive_cond||"",p.passive_effect||"",p.passive_always||"",
    uniqueEffectText({name:"",desc:p.passives||""}),...buffs.map(b=>uniqueEffectText({...b,name:withBuffNames?b.name:""}))].join(" ");
  }
  function friendFoe(r){return /敵味方識別不可/.test(sourceText(r));}
@@ -418,7 +418,8 @@ const domain=(()=>{
    const critOnly=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
    const appendixBuffs=r.persona?.unique||[];
    const ownPassive=norm(uniqueEffectText({name:"",desc:r.persona?.passives||""}));
-   const passiveTexts=[norm(r.persona?.passive_effect),norm(r.persona?.passive_always),ownPassive].filter(Boolean);
+   const passiveEffectWithGate=norm([r.persona?.passive_cond,r.persona?.passive_effect].filter(Boolean).join("\n"));
+   const passiveTexts=[passiveEffectWithGate,norm(r.persona?.passive_always),ownPassive].filter(Boolean);
    const passiveJoined=passiveTexts.join("\n");
    const buffTexts=[...primaryBuffs,...appendixBuffs].filter(b=>b.name!=="武器"&&
       !(String(b.desc||"").trim()&&passiveJoined.includes(norm(String(b.desc||"")))))
@@ -426,7 +427,7 @@ const domain=(()=>{
    const other=[...new Set([...passiveTexts,...buffTexts])];
    const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};const times=(t,m)=>{const x=t.slice(m.index+m[0].length).match(/^\s*を\s*(\d+)\s*回/);return x?Number(x[1]):1;};const dealt=(t,i,len)=>{const near=t.slice(i,i+len+30);if(/を受け|軽減|無効|防ぐ|耐える/.test(near))return false;if(/自分(?:自身)?に[^。]{0,10}固定|固定[^。]{0,10}自分(?:自身)?に/.test(t.slice(Math.max(0,i-20),i+len+30)))return false;if(/与え/.test(near))return true;const clause=t.slice(Math.max(0,i-50),i+len+30);return /的中時|対象に/.test(clause);};
    let common=0,critCommon=0;
-   const passive=norm(r.persona?.passive_effect);
+   const passive=norm([r.persona?.passive_cond,r.persona?.passive_effect].filter(Boolean).join("\n"));
    // reference.md:292 — 「代わりに」は排他分岐。同じ指標を置き換えるときは置換前を計上しない。
    // 閃弓「目標照準1ごとにクリティカルダメージ量+4（最大16）／目標照準が4なら代わりに+44」は
    // 16 と 44 を足さず置換後だけを採る。指標が異なる分岐（マッチ威力→ダメージ量）は対象外。
