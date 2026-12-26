@@ -36,7 +36,7 @@ const checks = [
   { file: "independent-boundary-audit.mjs", expect: /"ruleHash":"[0-9a-f]{12}","split":\{"dev":\{"checked":\d+,"mismatch":0\},"holdout":\{"checked":\d+,"mismatch":0\}\},"afterMismatch":\s*0,"excludedMismatch":\s*0,"unresolvedMismatch":\s*0,"unmatched":\s*0/, min: { checked: 2000, matched: 2000 } },
   { file: "uncovered-classes-audit.mjs", expect: /"insteadViolations":\s*0,"allyMarkerViolations":\s*0,"selfIncludeViolations":\s*0,"diceBucketViolations":\s*0/, min: { insteadChecked: 10, allyChecked: 100, diceChecked: 200 } },
   { file: "all-classes-audit.mjs", expect: /"unclassified":0,"clausesWithoutEvidence":0,"classesWithoutQuote":\[\],"classesWithoutCite":\[\],"violationClasses":0/, min: { clausesScanned: 20000, classes: 50 } },
-  { file: "conditional-damage-audit.mjs", expect: /"appendixPassive":true,"targetCondition":true,"criticalSource":true,"conditionalToggle":true/, min: { checked: 41, candidates: 1 } },
+  { file: "conditional-damage-audit.mjs", expect: /"appendixPassive":true,"targetCondition":true,"criticalSource":true,"conditionalToggle":true/, min: { checked: 43, candidates: 1 } },
   { file: "architecture-guard.mjs", expect: /"orphans":\[\],"missingGate":\[\],"brokenRefs":\[\],"harnessLeaks":\[\],"topLevelMutable":\[\],"cycles":\[\],"domainDomLeaks":\[\],"boundaryIssues":\[\],"unboundedFunctions":\[\],"sortComparatorRecompute":\[\]/, min: { files: 15, domFreeChecked: 20 } },
 ];
 
