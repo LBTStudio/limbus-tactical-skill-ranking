@@ -320,7 +320,8 @@ function damageForSkill(persona,skill){
     const dieCritParts=clauses(critText);
     for(let ci=0;ci<dieCritParts.length;ci++){
       const c=dieCritParts[ci],previous=dieCritParts[ci-1]||"";
-      const k=critFromClause(c,buffMax(/ドッケビの火/),previous);
+      // Each Japanese clause is independently evaluated: do not let a prior "next round" or state clause suppress a later unconditional crit bonus.
+      const k=critFromClause(c,buffMax(/ドッケビの火/));
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)crit[j]+=k;
