@@ -597,11 +597,12 @@ const domain=(()=>{
       const shadow=text.slice(0,m.index)+dummy+text.slice(m.index+original.length);
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
+      const assistedAttackCountFormula=/(?:累計で)?援護攻撃を\s*\d+\s*回行う時/.test(timingLead+original);
       const formulaResourceCondition=(
        /(?:減少したHP|失ったHP)\s*(?:\/\s*\d+|\d+\s*ごとに)|自分の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\d+\s*ごとに|(?:対象の)?(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)の数だけ|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ|譲渡した保護と混乱保護|捨てられたスキルのランクの合計|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|自分の速度が対象より高いなら|対象に呪殺【毒】があるなら/.test(original)||
        /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:減少したHP|失ったHP)\s*(?:\/|\d+\s*ごとに)|自分の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\d+\s*ごとに|(?:対象の)?(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)の数だけ|自分の速度が対象より高いなら|対象に呪殺【毒】があるなら)/.test(hit?.context||timingLead)
       );
-      const context=String(formulaResourceCondition?original:(reuseTrigger?previousTrigger+"。"+(hit?.context||timingLead):(hit?.context||timingLead))).replace(dummy,original).replace(/\s/g,"");
+      const context=String(formulaResourceCondition||assistedAttackCountFormula?original:(reuseTrigger?previousTrigger+"。"+(hit?.context||timingLead):(hit?.context||timingLead))).replace(dummy,original).replace(/\s/g,"");
       const consumptionCondition=/消費/.test(timingLead);
       const consumedResource=timingLead.match(/(?:自分の|対象の|自身の)?(あなたの盾|12区産燃料|過熱燃料|煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*(\d+)|(\s*)(\d+)を)消費/);
       const consumedAmount=consumedResource?Number(consumedResource[2]||consumedResource[4]||0):0;
@@ -611,7 +612,7 @@ const domain=(()=>{
       const speedComparisonFormula=/自分の速度が対象より高いなら/.test(original+timingLead);
       const targetPoisonFormula=/対象に呪殺【毒】があるなら/.test(original+timingLead);
       const targetConsumedResource=/破裂|火傷|出血|沈潜|振動|束縛|麻痺|呪い|脆弱/.test(String(consumedResource?.[1]||""))&&!/(?:自分の|自身の|自分が)/.test(timingLead);
-      const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|譲渡した保護)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition||reuseTrigger;
+      const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|譲渡した保護)/.test(context+timingLead)||formulaResourceCondition||assistedAttackCountFormula||consumptionCondition||reuseTrigger;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       // Judge event timing from the modifier's own source line, not a wider
@@ -621,13 +622,13 @@ const domain=(()=>{
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
       }
-      const hasCondition=/(?:なら|ならば|であれば|あれば|なければ|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超|高ければ|低ければ|状態|保有|共鳴|消費|吸収|死亡|戦闘開始時|舞台開始時|R開始時|R終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ勝利時|マッチ敗北時|マッチ開始時|敵討伐時|味方|守備スキルを使用した敵|防御スキルを使用した敵|このスキルが捨てられなければ|譲渡した保護)/.test(context)||formulaResourceCondition||consumptionCondition;
+      const hasCondition=/(?:なら|ならば|であれば|あれば|なければ|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超|高ければ|低ければ|状態|保有|共鳴|消費|吸収|死亡|戦闘開始時|舞台開始時|R開始時|R終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ勝利時|マッチ敗北時|マッチ開始時|敵討伐時|味方|守備スキルを使用した敵|防御スキルを使用した敵|このスキルが捨てられなければ|譲渡した保護|援護攻撃を\s*\d+\s*回行う時)/.test(context)||formulaResourceCondition||assistedAttackCountFormula||consumptionCondition;
       if(!hasCondition)continue;
       const outgoingTargetDamage=/(?:敵|対象|相手)[^。\n]{0,18}に与えるダメージ量/.test(context);
       const baseHit=hit||{scope:"all",targets:Array.from({length:r.dieRows.length},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null};
       const normalizedHit=outgoingTargetDamage||nextDieBonus||scopedOtherDie||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition||formulaResourceCondition||reuseTrigger
        ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||scopedOtherDie||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition||formulaResourceCondition||reuseTrigger?false:baseHit.afterResolution,conditional:true,
-         conditionCategories:reuseTrigger?[...new Set([...(baseHit.conditionCategories||[]),"trigger"])]:String(kind).toLowerCase().includes("scale")||consumptionCondition||formulaResourceCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:(targetConsumedResource||speedComparisonFormula||targetPoisonFormula)?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
+         conditionCategories:reuseTrigger||assistedAttackCountFormula?[...new Set([...(baseHit.conditionCategories||[]),"trigger"])]:String(kind).toLowerCase().includes("scale")||consumptionCondition||formulaResourceCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:(targetConsumedResource||speedComparisonFormula||targetPoisonFormula)?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
          resourceScaling:String(kind).toLowerCase().includes("scale")||consumptionCondition||formulaResourceCondition,resourceName:String(kind).toLowerCase().includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(あなたの盾|煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
@@ -649,7 +650,7 @@ const domain=(()=>{
       const targetActions=targetDefenseFormula?[{kind:"targetAction",value:"守備スキル使用"}]:[];
       if(speedComparisonFormula)targetActions.push({kind:"targetSpeedComparison",value:"selfFasterThanTarget"});
       const namedMarks=[...context.matchAll(/(?:対象|敵|相手)が?(仕返し対象|復讐対象|指令対象)/g)].map(m=>m[1]);
-      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...targetScaleNames.map(value=>({kind:"targetStatus",value,minimum:targetConsumedResource?consumedAmount:undefined})),...targetActions,...namedMarks.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
+      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...targetScaleNames.map(value=>({kind:"targetStatus",value,minimum:targetConsumedResource?consumedAmount:undefined})),...targetActions,...namedMarks.map(value=>({kind:"targetStatus",value})),...(assistedAttackCountFormula?[{kind:"triggerCount",value:"援護攻撃",minimum:Number((timingLead+original).match(/援護攻撃を\s*(\d+)\s*回/)?.[1]||0)}]:[])].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
       const localBefore=text.slice(Math.max(0,m.index-36),m.index);
       const explicitDie=/最初の|1番目/.test(localBefore)?0:/最後の|最終/.test(localBefore)?Math.max(0,r.dieRows.length-1):null;
       if(nextDieBonus)targets=targets.filter(i=>i>=0&&i<r.dieRows.length);
