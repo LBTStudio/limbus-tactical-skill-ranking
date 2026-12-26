@@ -111,6 +111,54 @@ const ledgerSupply = ctx.api.resourceSupplyFor(benisakura.persona, benisakura.sk
 check(ledgerSupply.total === 0 && ctx.api.flatDamage(benisakura).flatDice.every(value => value === 0),
   "Benisakura's post-attack revenge ledger maximum leaked into the current attack: " + JSON.stringify(ledgerSupply));
 
+// Effects that only happen when the ranked skill itself is discarded must not
+// be counted as damage from that skill's own attack.
+const rondoDiscardRange = findRow("南部親指カポIII ロンド", "衝撃弾");
+check(ctx.api.flatDamage(rondoDiscardRange).flatDice.every(value => value === 0),
+  "Rondo discard-only inserted 1~12 fixed damage leaked into its own attack");
+const rondoDiscardRank = findRow("南部親指カポIII ロンド", "即決審判");
+check(ctx.api.flatDamage(rondoDiscardRank).flatDice.every(value => value === 0),
+  "Rondo discard-rank S4 fixed damage was assumed in the current attack");
+const gioDiscard = findRow("南部親指ソルダートIIII ジオ", "差を理解しろ");
+check(ctx.api.flatDamage(gioDiscard).flatDice.every(value => value === 0),
+  "Gio discard-only damage increase leaked into the current attack");
+
+// Fixed-HP damage behind a random or target-state condition must be a candidate,
+// not a guaranteed base addition.
+const cherikRoll = findRow("中指末姉 チェリク", "百倍返し");
+const cherikRollFixed = candidatesFor(cherikRoll).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("固定HPダメージ100を与える"));
+check(!!cherikRollFixed && cherikRollFixed.conditional && cherikRollFixed.value === 100,
+  "Cherik 1d100-max fixed damage was not kept as a conditional fixed-damage candidate");
+check(ctx.api.flatDamage(cherikRoll).flatDice.every(value => value === 0),
+  "Cherik 1d100-max fixed damage was included in unconditional base damage");
+const cherikMark = findRow("中指末姉 チェリク", "俺のヘアクｰポォオオオン！！！");
+const cherikMarkFixed = candidatesFor(cherikMark).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("固定ダメージ25を与える"));
+check(!!cherikMarkFixed && cherikMarkFixed.conditional && cherikMarkFixed.value === 25,
+  "Cherik revenge-mark fixed damage was not kept as a target-state candidate");
+check(ctx.api.flatDamage(cherikMark).flatDice.every(value => value === 0),
+  "Cherik revenge-mark fixed damage was included unconditionally");
+
+// Resonance counts are not owned-buff maxima. Do not silently set them to their caps.
+const cherikResonance = findRow("中指末姉 チェリク", "しばき倒す");
+check(ctx.api.flatDamage(cherikResonance).flatDice.every(value => value === 0),
+  "Cherik envy-resonance damage was calculated from a maximum resonance count");
+const benisakuraResonance = findRow("中指長弟 ベニサクラ", "貴様ら全員復讐対象だ！");
+check(ctx.api.flatDamage(benisakuraResonance).flatDice.every(value => value === 0),
+  "Benisakura resonance-count damage was calculated as its max cap");
+
+// A hit on die 1 grants the critical modifier to die 2; it is not unconditional
+// and must not be placed on the source die.
+const wuda = findRow("人差し指 遂行者：【紙片】ウダ", "純信");
+const wudaNextDie = candidatesFor(wuda).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("次のダイスのクリティカルダメージ量+4"));
+check(!!wudaNextDie && wudaNextDie.conditional && wudaNextDie.damageMetric === "crit" &&
+  wudaNextDie.targets.length === 1 && wudaNextDie.targets[0] === 1 && wudaNextDie.value === 4,
+  "Wuda next-die critical +4 was not scoped to die 2 as a conditional candidate");
+check(ctx.api.flatDamage(wuda).critDice.every(value => value === 0),
+  "Wuda next-die critical +4 was incorrectly added to base critical damage");
+
 // Damage increases granted for the next round / after a match result must not be
 // folded into the current attack's static direct-damage value.
 const cherik = findRow("中指末姉 チェリク", "お仕置き");
@@ -184,7 +232,7 @@ check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origi
   "Verite alternative skill-power branch was not held out of EV");
 
 console.log(JSON.stringify({
-  checked: 23,
+  checked: 30,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
