@@ -7,7 +7,7 @@ const sandbox = loadApp({ checkedIds: FILTER_IDS });
 const { ctx, run, el } = sandbox;
 
 try {
-run("records,flatDamage,candidateValue,damageValue:domain.damageValue,critRateValue:domain.critRateValue");
+run("records,flatDamage,candidateValue,damageValue:domain.damageValue,critRateValue:domain.critRateValue,kindMods");
 const normalized = value => String(value || "").replace(/\s/g, "");
 const rows = ctx.api.records;
 function findRow(persona, skill) {
@@ -100,13 +100,16 @@ check(ctx.api.flatDamage(rookDamageScaleTest).flatDice.every(value => value === 
 
 // Conditional critical damage on the last die must be collected and stay scoped there.
 const ege = findRow("人差し指遂行者：【紙片】エーゲ", "容赦なき処刑");
+const egeShadow = String(ege.skill.effect||"").replace("クリティカルダメージ量+8","スキル威力+8");
+const egeProbe = ctx.api.kindMods(egeShadow,ege.skill.type,ege.skill.dice,ege.persona,ege.skill).reasons;
 const egeCrit = candidatesFor(ege).find(x =>
   String(x.source || "").replace(/\s/g,"").includes("クリティカルダメージ量+8"));
 check(!!egeCrit && egeCrit.damageMetric === "crit" &&
   egeCrit.targets.includes(ege.dieRows.length - 1),
   "Ege conditional last-die critical +8 was not collected with correct scope: " +
   JSON.stringify({flat:ctx.api.flatDamage(ege).flatDice,crit:ctx.api.flatDamage(ege).critDice,
-   candidates:candidatesFor(ege).map(x=>({source:x.source,metric:x.damageMetric,targets:x.targets,value:x.value,conditional:x.conditional,categories:x.conditionCategories,context:x.context,origin:x.origin}))}));
+   candidates:candidatesFor(ege).map(x=>({source:x.source,metric:x.damageMetric,targets:x.targets,value:x.value,conditional:x.conditional,categories:x.conditionCategories,context:x.context,origin:x.origin})),
+   probe:egeProbe.map(x=>({source:x.source,label:x.label,targets:x.targets,value:x.value,conditional:x.conditional,afterResolution:x.afterResolution,excludedRecipient:x.excludedRecipient,unresolved:x.unresolved,context:x.context}))}));
 
 // Target vibration scaling is conditional, not a flat unconditional +3.
 const toutetsu = findRow("カジノ警備員 トウテツ", "挙不者発見");
