@@ -495,7 +495,7 @@ const domain=(()=>{
     return true;
    };
    const capped=(raw,dieIndex=null)=>{const t=dropReplaced(raw,"dmg").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(critRe,"").replace(/クリティカルダメージ(?:量)?\s*-\s*\d+/g,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))if(damageModifierApplies(t,dieIndex,m.index))v+=(Number(m[2])+Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(!damageModifierApplies(t,dieIndex,m.index))continue;if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(damageModifierApplies(t,dieIndex,m.index))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length)&&damageModifierApplies(t,dieIndex,m.index))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length)||!damageModifierApplies(t,dieIndex,m.index))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length)&&damageModifierApplies(t,dieIndex,m.index))v+=(Number(m[2])+Number(m[1]))/2*times(t,m);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length)&&damageModifierApplies(t,dieIndex,m.index))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){if(!damageModifierApplies(t,dieIndex,m.index))continue;const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
-    for(const clause of t.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/\d+ごとに|\d+につき|数値\s*\d+\s*ごとに|(?:嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴(?:数|\s*\/\s*\d+)?だけ/.test(clause))continue;if(/このダイス|最後のダイス|最終のダイス|最初のダイス|1番目のダイス/.test(clause))continue;if(/被ダメージ量|ダメージ量減少|次のR|次R|付与|回復|SAN|％|%|与えたダメージ量|受ける/.test(clause))continue;for(const m of clause.matchAll(/(?<!クリティカル)ダメージ量\s*(?:が)?[^。]{0,24}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
+    for(const clause of t.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/\d+ごとに|\d+につき|数値\s*\d+\s*ごとに|(?:嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴(?:数|\s*\/\s*\d+)?だけ/.test(clause))continue;if(/このダイス|最後のダイス|最終のダイス|最初のダイス|1番目のダイス/.test(clause))continue;if(/被ダメージ量|ダメージ量減少|次のR|次R|付与|回復|SAN|％|%|与えたダメージ量|受ける/.test(clause))continue;for(const m of clause.matchAll(/(?<!クリティカル)ダメージ量\s*(?:が)?[^。]{0,24}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))if(damageModifierApplies(clause,null,m.index))v+=Number(m[1]);}return v;};
       const critModifierApplies=(text,at)=>{
     const src=String(text||"");
     const boundary=Math.max(src.lastIndexOf("。",at-1),src.lastIndexOf("\n",at-1));
@@ -511,7 +511,7 @@ const domain=(()=>{
     if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|ごとに|につき|共鳴数|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)/.test(trigger))return false;
     return true;
    };
-   const critCapped=(raw)=>{raw=dropReplaced(raw,"crit");let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(!critModifierApplies(raw,m.index)||/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(critModifierApplies(raw,m.index))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}  // 原典「集中を全て消費し消費数x2だけクリティカルダメージ量増加」は
+   const critCapped=(raw)=>{raw=dropReplaced(raw,"crit");let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(!critModifierApplies(raw,m.index)||/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(critModifierApplies(raw,m.index))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))if(critModifierApplies(line,m.index))v+=Number(m[1]);}  // 原典「集中を全て消費し消費数x2だけクリティカルダメージ量増加」は
    // 固有バフ『集中』の最大値を供給上限として加算する（リファレンス29-31行）。
    for(const m of raw.matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
     const b=[...(r.persona?.unique_buffs||[]),...(r.persona?.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
@@ -575,8 +575,8 @@ const domain=(()=>{
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
       const formulaResourceCondition=String(kind).toLowerCase().includes("scale")&&(
-       /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ|譲渡した保護と混乱保護|捨てられたスキルのランクの合計|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵/.test(original)||
-       /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(hit?.context||timingLead)
+       /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ|譲渡した保護と混乱保護|捨てられたスキルのランクの合計|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|自分の速度が対象より高いなら|対象に呪殺【毒】があるなら/.test(original)||
+       /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/|自分の速度が対象より高いなら|対象に呪殺【毒】があるなら)/.test(hit?.context||timingLead)
       );
       const context=String(formulaResourceCondition?original:(reuseTrigger?previousTrigger+"。"+(hit?.context||timingLead):(hit?.context||timingLead))).replace(dummy,original).replace(/\s/g,"");
       const consumptionCondition=/消費/.test(timingLead);
@@ -616,7 +616,9 @@ const domain=(()=>{
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
       const statusNames=[...context.matchAll(/(出血|破裂|沈潜|火傷|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)(?:状態)?の(?:敵|対象|相手)/g)].map(m=>m[1]);
-      const targetScaleNames=[...context.matchAll(/対象の(火傷|出血|破裂|沈潜|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)\s*\//g)].map(m=>m[1]);
+      const targetScaleNames=[...context.matchAll(/対象の(火傷|出血|破裂|沈潜|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)\s*(?:\/|数|状態)/g)].map(m=>m[1]);
+      if(/対象との速度差[^。]{0,30}(?:対象の)?破裂|対象の破裂数/.test(context))targetScaleNames.push("破裂");
+      if(/対象に呪殺【毒】があるなら/.test(context))targetScaleNames.push("呪殺【毒】");
       if(targetConsumedResource)targetScaleNames.push(String(consumedResource?.[1]||""));
       const targetActions=targetDefenseFormula?[{kind:"targetAction",value:"守備スキル使用"}]:[];
       const namedMarks=[...context.matchAll(/(?:対象|敵|相手)が?(仕返し対象|復讐対象|指令対象)/g)].map(m=>m[1]);
@@ -638,6 +640,8 @@ const domain=(()=>{
     collect("scale",/このスキルが捨てられなければ、?捨てられたスキルのランクの合計だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("scale",/あなたの盾を全て消費しその数だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("scale",/減少したHP\s*\/\s*\d+だけダメージ量\s*\+\s*\d+\s*[（(]最大\s*\d+\s*[）)]/g);
+    collect("scale",/自分の速度が対象より高いなら[^。\n]{0,140}?ダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g);
+    collect("critScale",/対象に呪殺【毒】があるならクリティカルダメージ量が呪殺【毒】だけ増加\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("fixed",/(?:固定(?:HP)?ダメ[ー―]?ジ\s*\d+(?:\s*[~～〜]\s*\d+)?|\d+\s*[~～〜]\s*\d+\s*の固定(?:HP)?ダメ[ー―]?ジ|\d+\s*の固定(?:HP)?ダメ[ー―]?ジ)\s*を与える/g);
     collect("crit",/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("flat",/(?<!クリティカル)(?:与)?ダメージ量\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
