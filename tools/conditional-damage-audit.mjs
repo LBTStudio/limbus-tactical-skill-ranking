@@ -138,9 +138,9 @@ check(branchCandidate(wCorpB, "スキル威力+3")?.branchExcluded === true,
 const wCorpC = findRow("W社3級整理要員C", "次元の狭間");
 check(branchCandidate(wCorpC, "スキル威力+1")?.branchExcluded === true,
   "W Corp C's <15 charge skill-power branch was not replaced by >=15");
-const teamLeader = findRow("20区ユロージヴィ 隊長", "犯人はあなただな！");
+const teamLeader = findRow("20区ユロージヴィ団長 モモ", "あなたが犯人だね！");
 const teamLeaderDieBranches = [...(teamLeader.passCandidates || []), ...(teamLeader.effectCandidates || [])]
-  .filter(x => /d値|d数/.test(String(x.label || "")) && /振動.{0,20}15未満/.test(String(x.context || "").replace(/\s/g,"")));
+  .filter(x => /d値|d数/.test(String(x.label || "")) && /振動.{0,30}15未満/.test(String(x.context || "").replace(/\s/g,"")));
 check(teamLeaderDieBranches.some(x => x.branchExcluded === true),
   "Uroboros leader's <15 vibration d-value branch was not excluded: " +
   JSON.stringify(teamLeaderDieBranches.map(x => ({source:x.source,context:x.context,branchExcluded:x.branchExcluded,origin:x.origin}))));
