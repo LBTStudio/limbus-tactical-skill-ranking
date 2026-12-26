@@ -69,6 +69,20 @@ check(shogoOn > shogoOff, "conditional master switch did not gate skill damage")
 // Conditional clauses must not be folded back into static flat damage.
 const shogoStatic = ctx.api.flatDamage(shogo);
 check(shogoStatic.damageCandidates.length > 0, "conditional damage audit had zero candidates");
+check(shogoStatic.flatDice.every(value => value === 0),
+  "target-bleed resource scaling was assumed as unconditional base damage");
+const karma = findRow("黒雲会若衆 カルマ", "薄雲");
+check(ctx.api.flatDamage(karma).flatDice.every(value => value === 0),
+  "bleeding-target passive damage bonus was treated as unconditional");
+
+// The user's documented critical-success=100% rule applies here: a separate,
+// unconditional appendix passive +2 must remain in the base critical modifier.
+const dazai = findRow("剣契殺手 ダザイ", "不動");
+const dazaiCrit = ctx.api.flatDamage(dazai);
+check(dazaiCrit.critDice.every(value => value === 2),
+  "Dazai's unconditional appendix critical damage +2 was incorrectly made conditional");
+check(!candidatesFor(dazai).some(x => String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ量+2")),
+  "Dazai's unconditional +2 critical damage was incorrectly emitted as a conditional candidate");
 
 // Per-resource scaling: 指令の加護 max 9 / 3 = +3 damage.
 const rook = findRow("人差し指伝令：【紙片】ローク", "指令が下賜した指令によって作られた布");
@@ -166,7 +180,7 @@ check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origi
   "Verite alternative skill-power branch was not held out of EV");
 
 console.log(JSON.stringify({
-  checked: 20,
+  checked: 23,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
