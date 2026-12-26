@@ -607,8 +607,8 @@ const domain=(()=>{
    if(hp>0)for(const m of staticSkillText.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g))common+=Math.floor(hp/Number(m[1]))*Number(m[2]);
    const critFirstRe=/最初の(?:ダイス)?(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,critLastRe=/(?:最後の|最終の)ダイス(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g;
    let critFirst=0,critLast=0;
-   for(const m of skillText.matchAll(critFirstRe))critFirst+=Number(m[1]);
-   for(const m of skillText.matchAll(critLastRe))critLast+=Number(m[1]);
+   for(const m of staticSkillText.matchAll(critFirstRe))critFirst+=Number(m[1]);
+   for(const m of staticSkillText.matchAll(critLastRe))critLast+=Number(m[1]);
    critCommon-=critFirst+critLast;
    const n=r.dieRows.length,flatDice=Array(n).fill(common).map((v,i)=>v+scopedCommonByDie[i]+capped(staticDieTexts[i]||"",i)),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(staticDieTexts[i]||""));
    if(n){critDice[0]+=critFirst;critDice[n-1]+=critLast;}
