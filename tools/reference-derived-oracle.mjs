@@ -122,22 +122,22 @@ const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN
 // ---------------------------------------------------------------------------
 // doc 22-32, 43-57, 61, 69, 73, 85, 86: flat damage from one clause.
 // ---------------------------------------------------------------------------
-function hasNonAutomaticDamageCondition(text,allowSimpleOnHit=false){
-  const raw=String(text||"");
+function hasNonAutomaticDamageCondition(text,allowSimpleOnHit=false,previous=""){
+  const raw=[String(previous||""),String(text||"")].filter(Boolean).join(" ");
   const source=raw.replace(/(?:自分が)?クリティカル成功時/g,"");
   const simpleOnHit=/(?:的中時|クリティカル的中時)/.test(source)&&
-   !/(?:次のR|次R|マッチ勝利|マッチ敗北|敵討伐|過半数|攻撃後|R終了|ターン終了|相殺|被攻撃|死亡|退却|消費|減少したHP|なら|ならば|場合|未満|以上|以下|ごと|につき|対象の|敵の|状態|保有|共鳴)/.test(source);
+   !/(?:次のR|次R|マッチ勝利|マッチ敗北|敵討伐|過半数|再使用|一方攻撃|攻撃後|R終了|ターン終了|相殺|被攻撃|死亡|退却|消費|減少したHP|なら|ならば|場合|未満|以上|以下|ごと|につき|対象の|敵の|状態|保有|共鳴)/.test(source);
   const checked=allowSimpleOnHit&&simpleOnHit?source.replace(/(?:的中時|クリティカル的中時)/g,""):source;
   return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|マッチ勝利的中時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|一方攻撃時|土気低下効果|消費|減少したHP\s*\x2f|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\x2f|\d+\s*[〜～~]\s*[：:])/.test(checked);
 }
-function flatFromClause(raw){
+function flatFromClause(raw,previous=""){
   // doc 35: 他者への付与は除外
   if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(raw))||
      /味方に[^。]{0,20}ダメージ量/.test(String(raw))||
      /味方のダメージ量/.test(String(raw)))return 0;
   const original=String(raw);
   if(/(?:被ダメージ|受けるダメージ|から受けるダメージ)/.test(original))return 0;
-  if(hasNonAutomaticDamageCondition(original,true))return 0; // condition-state effects are compared as separate candidates, not guaranteed base EV
+  if(hasNonAutomaticDamageCondition(original,true,previous))return 0; // condition-state effects are compared as separate candidates, not guaranteed base EV
 
   // doc 81 + 162: 「1ごとにダメージ量+1\n3以上なら」を +1 と条件 3以上なら に分離
   let c=String(raw).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
@@ -229,8 +229,8 @@ function flatFromClause(raw){
 // ---------------------------------------------------------------------------
 // doc 25 + 29: crit damage. 味方クリティカルは明示的自我除外時のみ除外 (user correction).
 // ---------------------------------------------------------------------------
-function critFromClause(c,resource){
-  if(hasNonAutomaticDamageCondition(c,true))return 0;
+function critFromClause(c,resource,previous=""){
+  if(hasNonAutomaticDamageCondition(c,true,previous))return 0;
   if(/被クリティカル|受け|SAN|[%％]|次のR|次R/.test(c))return 0;
   if(/クリティカルダメージ(?:量)?[^。]{0,15}を付与/.test(c))return 0;
   let v=0;
@@ -279,22 +279,26 @@ function damageForSkill(persona,skill){
   for(const [ti,text] of texts.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
-    for(const c of clauses(flatText)){
+    const flatParts=clauses(flatText);
+    for(let ci=0;ci<flatParts.length;ci++){
+      const c=flatParts[ci],previous=flatParts[ci-1]||"";
       const previousLine=String(text).slice(0,Math.max(0,String(text).indexOf(c))).split("\\n").pop()||"";
       if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件|土気低下効果)/.test(previousLine))continue;
-      const f=flatFromClause(c);
+      const f=flatFromClause(c,previous);
       // doc 21: 最初/最後のダイス指定はスキル効果・ダイス効果のみ（ti===0）
       const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
       const first=ti===0&&/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
       for(const i of targets)flat[i]+=f;
     }
-    for(const c of clauses(critText)){
-      const previousLine=String(text).slice(0,Math.max(0,String(text).indexOf(c))).split("\n").pop()||"";
+    const critParts=clauses(critText);
+    for(let ci=0;ci<critParts.length;ci++){
+      const c=critParts[ci],previous=critParts[ci-1]||"";
+      const previousLine=String(text).slice(0,Math.max(0,String(text).indexOf(c))).split("\\n").pop()||"";
       if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件)/.test(previousLine))continue;
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
-      const k=critFromClause(withoutPerNumeric,allyCrit?null:buffMax(/ドッケビの火/));
+      const k=critFromClause(withoutPerNumeric,allyCrit?null:buffMax(/ドッケビの火/),previous);
       const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
       const first=ti===0&&/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
@@ -305,14 +309,18 @@ function damageForSkill(persona,skill){
   for(let i=0;i<diceCount;i++){
     const text=scopeSlot(stripDiscardBranches(String(skill.dice[i].effect||"")),skill);
     const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
-    for(const c of clauses(flatText)){
-      const f=flatFromClause(c);
+    const dieFlatParts=clauses(flatText);
+    for(let ci=0;ci<dieFlatParts.length;ci++){
+      const c=dieFlatParts[ci],previous=dieFlatParts[ci-1]||"";
+      const f=flatFromClause(c,previous);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)flat[j]+=f;
     }
-    for(const c of clauses(critText)){
-      const k=critFromClause(c,buffMax(/ドッケビの火/));
+    const dieCritParts=clauses(critText);
+    for(let ci=0;ci<dieCritParts.length;ci++){
+      const c=dieCritParts[ci],previous=dieCritParts[ci-1]||"";
+      const k=critFromClause(c,buffMax(/ドッケビの火/),previous);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)crit[j]+=k;
