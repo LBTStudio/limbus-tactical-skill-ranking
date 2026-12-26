@@ -96,11 +96,12 @@ function dropReplaced(text,kind){
 // doc 16-37, 43-57: flat damage from a clause
 function hasNonAutomaticDamageCondition(text){
  const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
- return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+ return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|一方攻撃時|土気低下効果|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
 }
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
  const origClause=String(c);
+ if(/(?:被ダメージ|受けるダメージ|から受けるダメージ)/.test(origClause))return 0;
  if(hasNonAutomaticDamageCondition(origClause))return 0; // condition-state effects are separate candidates, never assumed in base EV
 
  // doc 162 + 81 (N以上ならは条件): 生JSON 三光斬「ダメージ量+1\n3以上なら」を +1 と 3以上なら に分離
@@ -198,6 +199,8 @@ function oracleFlat(r){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
    for(const c of clauses(flatText)){
+    const previousLine=String(t).slice(0,Math.max(0,String(t).indexOf(c))).split("\\n").pop()||"";
+    if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件|土気低下効果)/.test(previousLine))continue;
     const fv=flatClause(c);
     // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
     const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
