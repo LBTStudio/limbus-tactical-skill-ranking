@@ -464,10 +464,10 @@ const domain=(()=>{
     const clauseEnd=clauseEndCandidates.length?Math.min(...clauseEndCandidates):src.length;
     const lead=src.slice(clauseStart,at).replace(/\s/g,"");
     const tail=src.slice(at,clauseEnd);
-    if(/捨てられたなら|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値/.test(lead))return false;
+    if(/捨てられたなら|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果/.test(lead))return false;
     if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|共鳴数|嫉妬共鳴/.test(lead))return false;
     const nextDieTiming=/次の(?:再使用)?ダイス/.test(lead);
-    const postResolution=/(?:マッチ敗北時|敵討伐時|的中時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R)/.test(lead);
+    const postResolution=/(?:マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R)/.test(lead);
     if(postResolution&&!nextDieTiming)return false;
     const recipient=/((?:ランダムな|自分以外の|自分を除く)?(?:親指所属の|W社所属の|味方|対象|敵|相手|前方|後方|両隣|キャラクター)[^、。\n]{0,24}に)$/.test(lead);
     // 「対象にダメージ量増加2と脆弱3を付与」のような受益者向けバフを、
