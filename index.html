@@ -480,7 +480,7 @@ const domain=(()=>{
     // 対象へ与える攻撃ダメージと誤認しない。ダメージ命中の「与える」は除外しない。
     if(recipient&&/(?:を付与|付与する|付与)/.test(tail))return false;
     // 「数値/3だけ」「出血3ごとに」等は資源スケール句であり、+Nを固定値として足さない。
-    if(/(?:\d+ごとに|\d+につき|数だけ|数値.{0,8}だけ|\/\d+だけ)$/.test(lead))return false;
+    if(/(?:\d+ごとに|\d+につき|数だけ|数値.{0,8}だけ|\/\d+だけ)/.test(lead))return false;
     if(/固定(?:HP)?ダメ[ー―]?ジで与える$/.test(before)){
      if(index==null)return false;
      const ownDie=dieTexts[index]||"";
