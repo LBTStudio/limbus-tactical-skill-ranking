@@ -94,15 +94,19 @@ function dropReplaced(text,kind){
  return t;
 }
 // doc 16-37, 43-57: flat damage from a clause
-function hasNonAutomaticDamageCondition(text){
- const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
- return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|一方攻撃時|土気低下効果|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+function hasNonAutomaticDamageCondition(text,allowSimpleOnHit=false){
+  const raw=String(text||"");
+  const source=raw.replace(/(?:自分が)?クリティカル成功時/g,"");
+  const simpleOnHit=/(?:的中時|クリティカル的中時)/.test(source)&&
+   !/(?:次のR|次R|マッチ勝利|マッチ敗北|敵討伐|過半数|攻撃後|R終了|ターン終了|相殺|被攻撃|死亡|退却|消費|減少したHP|なら|ならば|場合|未満|以上|以下|ごと|につき|対象の|敵の|状態|保有|共鳴)/.test(source);
+  const checked=allowSimpleOnHit&&simpleOnHit?source.replace(/(?:的中時|クリティカル的中時)/g,""):source;
+  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|マッチ勝利的中時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|一方攻撃時|土気低下効果|消費|減少したHP\\s*\\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\\s*\\/|\\d+\\s*[〜～~]\\s*[：:])/.test(checked);
 }
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
  const origClause=String(c);
  if(/(?:被ダメージ|受けるダメージ|から受けるダメージ)/.test(origClause))return 0;
- if(hasNonAutomaticDamageCondition(origClause))return 0; // condition-state effects are separate candidates, never assumed in base EV
+ if(hasNonAutomaticDamageCondition(origClause,true))return 0; // condition-state effects are separate candidates, never assumed in base EV
 
  // doc 162 + 81 (N以上ならは条件): 生JSON 三光斬「ダメージ量+1\n3以上なら」を +1 と 3以上なら に分離
  c=String(c).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
@@ -151,7 +155,7 @@ function flatClause(c){
 }
 // doc 25: crit damage; ally-crit only excluded with explicit self-exclusion clause
 function critClause(c,allowAlly){
- if(hasNonAutomaticDamageCondition(c))return 0;
+ if(hasNonAutomaticDamageCondition(c,true))return 0;
  if(/被クリティカル|受け|SAN|[%％]|次のR|次R/.test(c))return 0;
  if(/クリティカルダメージ(?:量)?[^。]{0,15}を付与/.test(c))return 0;
  let v=0;
