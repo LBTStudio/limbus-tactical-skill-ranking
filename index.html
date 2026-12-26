@@ -695,6 +695,44 @@ const domain=(()=>{
       source:m[0],context:m[0],targets:[target],value:Number(m[3]),damageMetric:"flat",origin
      });
     }
+    // Explicitly capped formula forms which do not contain a literal +N.
+    // These must become conditional candidates, never static damage.
+    const addFormulaCandidate=(source,value,context,targetConditions,originIndex=null)=>{
+     const normalizedSource=String(source||"").replace(/\s/g,"");
+     if(!normalizedSource||!Number.isFinite(value))return;
+     const exists=conditionalDamageCandidates.some(x=>
+       x.damageMetric==="flat"&&x.origin===origin&&String(x.source||"").replace(/\s/g,"")===normalizedSource);
+     if(exists)return;
+     const targets=originIndex!==null?[originIndex]:Array.from({length:r.dieRows.length},(_,i)=>i);
+     conditionalDamageCandidates.push({
+      scope:"all",diceValue:false,diceCount:false,conditional:true,afterResolution:false,
+      conditionCategories:["resource","targetStatus"],targetConditions,
+      recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,
+      resourceScaling:true,resourceName:targetConditions[0]?.value||null,resourceSupply:null,
+      label:"ダメージ量",source,context,targets,value,damageMetric:"flat",origin
+     });
+    };
+    const formulaSpecs=[
+     {re:/(?:自分の|対象の)?失ったHP\s*\d+\s*ごとに(?:与)?ダメージ量\s*(?:\+|＋)\s*\d+\s*[（(]最大\s*\d+\s*[）)]/g,
+      cap:/最大\s*(\d+)/,condition:[{kind:"hpLossPer",value:"HP"}]},
+     {re:/(?:対象の)?(?:破裂|出血|火傷|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)の数だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g,
+      cap:/最大\s*(\d+)/,condition:null},
+     {re:/自分の速度が対象より高いなら[、,]?\s*[（(]?対象との速度差\s*[x×]\s*(?:対象の)?破裂(?:の)?数[）)]?\s*÷\s*5だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g,
+      cap:/最大\s*(\d+)/,condition:[{kind:"targetStatus",value:"破裂"},{kind:"speedComparison",value:"selfGreater"}]}
+    ];
+    for(const spec of formulaSpecs){
+     for(const m of String(raw||"").matchAll(spec.re)){
+      const source=m[0],cap=source.match(spec.cap),value=cap?Number(cap[1]):NaN;
+      const status=source.match(/(?:対象の)?(破裂|出血|火傷|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)の数だけ/);
+      const conditions=spec.condition||[{kind:"targetStatus",value:status?.[1]||"破裂"}];
+      addFormulaCandidate(source,value,source,conditions,ownIndex!==null&&/(?:最初の|最後の|最終)ダイス/.test(source)?(source.includes("最初")?0:r.dieRows.length-1):null);
+      text=text.replace(source,"");
+     }
+    }
+    // Remove separately-collected special formulas from the static parser input.
+    text=text.replace(/(?:自分の|対象の)?失ったHP\s*\d+\s*ごとに(?:与)?ダメージ量\s*(?:\+|＋)\s*\d+\s*[（(]最大\s*\d+\s*[）)]/g,"")
+     .replace(/(?:対象の)?(?:破裂|出血|火傷|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)の数だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g,"")
+     .replace(/自分の速度が対象より高いなら[、,]?\s*[（(]?対象との速度差\s*[x×]\s*(?:対象の)?破裂(?:の)?数[）)]?\s*÷\s*5だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g,"");
     // Fallback for event-linked re-use bonuses that span a newline or sentence
     // boundary and therefore may not be attached to the immediate timing token.
     const rawSource=String(raw||"");
