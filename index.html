@@ -464,7 +464,7 @@ const domain=(()=>{
     const clauseEnd=clauseEndCandidates.length?Math.min(...clauseEndCandidates):src.length;
     const lead=src.slice(clauseStart,at).replace(/\s/g,"");
     const tail=src.slice(at,clauseEnd);
-    if(/捨てられたなら|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果/.test(lead))return false;
+    if(/捨てられたなら|このスキルが捨てられなければ|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果|譲渡した保護と混乱保護/.test(lead))return false;
     if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|共鳴数|嫉妬共鳴|一方攻撃時|消費した|消費し|減少したHP/.test(lead))return false;
     const nextDieTiming=/次の(?:再使用)?ダイス/.test(lead);
     const postResolution=/(?:マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R)/.test(lead);
@@ -543,12 +543,16 @@ const domain=(()=>{
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
       const formulaResourceCondition=String(kind).toLowerCase().includes("scale")&&(
-       /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ/.test(original)||
+       /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ|譲渡した保護と混乱保護|捨てられたスキルのランクの合計|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵/.test(original)||
        /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(hit?.context||timingLead)
       );
       const context=String(formulaResourceCondition?original:(hit?.context||timingLead)).replace(dummy,original).replace(/\s/g,"");
       const consumptionCondition=/消費/.test(timingLead);
-      const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition;
+      const teamTransferFormula=/譲渡した保護と混乱保護/.test(original);
+      const discardRankFormula=/このスキルが捨てられなければ|捨てられたスキルのランクの合計/.test(original+timingLead);
+      const targetDefenseFormula=/守備スキルを使用した敵|防御スキルを使用した敵/.test(original+timingLead);
+      const targetConsumedResource=/破裂|火傷|出血|沈潜|振動|束縛|麻痺|呪い|脆弱/.test(String(consumedResource?.[1]||""))&&!/(?:自分の|自身の|自分が)/.test(timingLead);
+      const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|譲渡した保護)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       // Judge event timing from the modifier's own source line, not a wider
@@ -558,31 +562,33 @@ const domain=(()=>{
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
       }
-      const hasCondition=/(?:なら|ならば|であれば|あれば|なければ|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超|高ければ|低ければ|状態|保有|共鳴|消費|吸収|死亡|戦闘開始時|舞台開始時|R開始時|R終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ勝利時|マッチ敗北時|マッチ開始時|敵討伐時|味方)/.test(context)||formulaResourceCondition||consumptionCondition;
+      const hasCondition=/(?:なら|ならば|であれば|あれば|なければ|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超|高ければ|低ければ|状態|保有|共鳴|消費|吸収|死亡|戦闘開始時|舞台開始時|R開始時|R終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ勝利時|マッチ敗北時|マッチ開始時|敵討伐時|味方|守備スキルを使用した敵|防御スキルを使用した敵|このスキルが捨てられなければ|譲渡した保護)/.test(context)||formulaResourceCondition||consumptionCondition;
       if(!hasCondition)continue;
       const outgoingTargetDamage=/(?:敵|対象|相手)[^。\n]{0,18}に与えるダメージ量/.test(context);
       const baseHit=hit||{scope:"all",targets:Array.from({length:r.dieRows.length},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null};
       const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition
        ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")?false:baseHit.afterResolution,conditional:true,
-         conditionCategories:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),"resource"])]:baseHit.conditionCategories,
+         conditionCategories:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:targetConsumedResource?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
          resourceScaling:String(kind).toLowerCase().includes("scale")||consumptionCondition,resourceName:String(kind).toLowerCase().includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
       const hintedValue=Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit);
       const resolvedDirect=directValue>0?Math.max(directValue,Number.isFinite(hintedValue)?hintedValue:0)
        :directValue<0?Math.min(directValue,Number.isFinite(hintedValue)?hintedValue:directValue):hintedValue;
-      const consumedResource=timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*(\d+)|(\s*)(\d+)を)消費/);
+      const consumedResource=timingLead.match(/(?:自分の|対象の|自身の)?(あなたの盾|煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*(\d+)|(\s*)(\d+)を)消費/);
       const consumedAmount=consumedResource?Number(consumedResource[2]||consumedResource[4]||0):0;
-      const consumedSupply=consumedResource?domain.resourceSupplyFor(r.persona,r.skill,consumedResource[1]):null;
-      const insufficientConsumedResource=!!consumedResource&&(!consumedSupply?.known||consumedSupply.unresolved||Number(consumedSupply.total)<consumedAmount);
+      const consumedSupply=consumedResource&&!targetConsumedResource?domain.resourceSupplyFor(r.persona,r.skill,consumedResource[1]):null;
+      const insufficientConsumedResource=!!consumedResource&&!targetConsumedResource&&(!consumedSupply?.known||consumedSupply.unresolved||Number(consumedSupply.total)<consumedAmount);
       const value=insufficientConsumedResource?0:kind==="fixed"?fixedValue:String(kind).toLowerCase().includes("scale")?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:resolvedDirect;
       if(!Number.isFinite(value))continue;
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
       const statusNames=[...context.matchAll(/(出血|破裂|沈潜|火傷|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)(?:状態)?の(?:敵|対象|相手)/g)].map(m=>m[1]);
       const targetScaleNames=[...context.matchAll(/対象の(火傷|出血|破裂|沈潜|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)\s*\//g)].map(m=>m[1]);
+      if(targetConsumedResource)targetScaleNames.push(String(consumedResource?.[1]||""));
+      const targetActions=targetDefenseFormula?[{kind:"targetAction",value:"守備スキル使用"}]:[];
       const namedMarks=[...context.matchAll(/(?:対象|敵|相手)が?(仕返し対象|復讐対象|指令対象)/g)].map(m=>m[1]);
-      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...targetScaleNames.map(value=>({kind:"targetStatus",value})),...namedMarks.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
+      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...targetScaleNames.map(value=>({kind:"targetStatus",value,minimum:targetConsumedResource?consumedAmount:undefined})),...targetActions,...namedMarks.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
       const localBefore=text.slice(Math.max(0,m.index-36),m.index);
       const explicitDie=/最初の|1番目/.test(localBefore)?0:/最後の|最終/.test(localBefore)?Math.max(0,r.dieRows.length-1):null;
       if(nextDieBonus)targets=targets.filter(i=>i>=0&&i<r.dieRows.length);
@@ -596,6 +602,9 @@ const domain=(()=>{
     collect("scale",/(?:嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴(?:数|\s*\/\s*\d+)?だけダメージ量(?:が)?増加(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("critScale",/クリティカルダメージ(?:量)?\s*\+\s*[（(]\s*対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/\s*\d+\s*[）)]\s*[（(]最大\s*\d+\s*[）)]/g);
         collect("critScale",/(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ(?:量)?増加\s*[（(]最大\s*\d+\s*[）)]/g);
+    collect("scale",/譲渡した保護と混乱保護だけダメージ量増加を得る\s*[（(]最大\s*\d+\s*[）)]/g);
+    collect("scale",/このスキルが捨てられなければ、?捨てられたスキルのランクの合計だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g);
+    collect("scale",/あなたの盾を全て消費しその数だけダメージ量増加\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("scale",/減少したHP\s*\/\s*\d+だけダメージ量\s*\+\s*\d+\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("fixed",/(?:固定(?:HP)?ダメ[ー―]?ジ\s*\d+(?:\s*[~～〜]\s*\d+)?|\d+\s*[~～〜]\s*\d+\s*の固定(?:HP)?ダメ[ー―]?ジ|\d+\s*の固定(?:HP)?ダメ[ー―]?ジ)\s*を与える/g);
     collect("crit",/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
