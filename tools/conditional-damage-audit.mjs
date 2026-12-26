@@ -235,6 +235,27 @@ check(!!smokeFlorulFixed && smokeFlorulFixed.conditional &&
   "Florul smoke-4 fixed damage was omitted or assumed without smoke: " +
   JSON.stringify({supply:smokeFlorulSupply,candidate:smokeFlorulFixed}));
 
+// Tōtetsu's one-sided critical modifier must remain conditional, not static.
+const toutetsuDuel = findRow("西部センク協会3課フィクサー トウテツ", "決闘というのは如何に対象の隙を付くか");
+const duelCrit = candidatesFor(toutetsuDuel).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ量+3") &&
+  x.damageMetric === "crit");
+check(!!duelCrit && duelCrit.conditional &&
+  ctx.api.flatDamage(toutetsuDuel).critDice.every(value => value === 0),
+  "Tōtetsu one-sided critical bonus leaked into static critical damage");
+
+// Tōtetsu's final die has a rupture-consumption prerequisite followed by a
+// resonance-scaled critical bonus. It must be represented as a resource candidate.
+const toutetsuShort = findRow("西部センク協会3課フィクサー トウテツ", "貴方との決闘はshort行きです！");
+const toutetsuResCrit = candidatesFor(toutetsuShort).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("共鳴数だけクリティカルダメージ量増加") &&
+  x.damageMetric === "crit");
+check(!!toutetsuResCrit && toutetsuResCrit.conditional &&
+  toutetsuResCrit.conditionCategories.includes("resource") &&
+  toutetsuResCrit.targets.includes(toutetsuShort.dieRows.length-1) &&
+  ctx.api.flatDamage(toutetsuShort).critDice.every(value => value === 0),
+  "Tōtetsu resonance-scaled critical formula was not gated to the final die");
+
 // Damage increases granted for the next round / after a match result must not be
 // folded into the current attack's static direct-damage value.
 const cherik = findRow("中指末姉 チェリク", "お仕置き");
@@ -322,7 +343,7 @@ const diagnosticCases=[
  diagnosticRow("東部センク3課フィクサー シュン","作法に忠実であれ")
 ];
 console.log(JSON.stringify({
-  checked: 41,
+  checked: 43,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
