@@ -7,7 +7,7 @@ const sandbox = loadApp({ checkedIds: FILTER_IDS });
 const { ctx, run, el } = sandbox;
 
 try {
-run("records,flatDamage,candidateValue,damageValue:domain.damageValue,critRateValue:domain.critRateValue,kindMods");
+run("records,flatDamage,candidateValue,damageValue:domain.damageValue,critRateValue:domain.critRateValue,kindMods:domain.kindMods");
 const normalized = value => String(value || "").replace(/\s/g, "");
 const rows = ctx.api.records;
 function findRow(persona, skill) {
