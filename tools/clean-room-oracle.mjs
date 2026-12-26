@@ -187,6 +187,23 @@ function oracleFlat(r){
   for(const m of d.matchAll(/数値(\d+)ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*(\d+)/g)){const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);const v=cap?Number(cap[1]):Number(m[2]);for(let i=0;i<n;i++)crit[i]+=v;}
   if(/1Rに最大\d+まで得られる/.test(d)&&/(?:影響を及ぼす|基本スキルのダメージ量が数値だけ増加)/.test(d)){const m=d.match(/1Rに最大(\d+)まで得られる/);for(let i=0;i<n;i++)flat[i]+=Number(m[1]);}
  }
+ // doc 27: named-resource /N and generic 数値/N damage scaling.
+ const resourceSeen=new Set();
+ const addResource=(name,unit,amount=1)=>{
+  const b=buffs.find(x=>String(x.name||"")===String(name||"")&&Number.isFinite(x.max));
+  if(!b||unit<=0)return;
+  const key=String(b.name)+"/"+unit;if(resourceSeen.has(key))return;resourceSeen.add(key);
+  const value=Math.floor(Number(b.max)/unit)*amount;
+  for(let i=0;i<n;i++)flat[i]+=value;
+ };
+ for(const t of all){
+  for(const m of String(t||"").matchAll(/([^\\s。、]{1,20})\\s*\\/\\s*(\\d+)だけダメージ量増加/g))addResource(m[1],Number(m[2]),1);
+  for(const m of String(t||"").matchAll(/([^\\s。、]{1,20}?)(\\d+)ごとにダメージ量\\s*(?:\\+|＋)(\\d+)/g))addResource(m[1],Number(m[2]),Number(m[3]));
+ }
+ for(const b of buffs){
+  const m=String(b.desc||"").match(/数値\\s*\\/\\s*(\\d+)だけダメージ量増加/);
+  if(m)addResource(b.name,Number(m[1]),1);
+ }
  // doc 31: slot-scoped combat sense
  for(const b of buffs){const d=String(b.desc||""),mx=Number(b.max)||0;let v=0;
   if(/S4-1のダメージ量が数値だけ増加/.test(d)&&sk.slot===4&&sk.derivedIndex!==2)v+=mx;
