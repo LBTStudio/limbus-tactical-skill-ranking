@@ -554,17 +554,46 @@ const domain=(()=>{
    const staticDieTexts=dieTexts.map((raw,i)=>stripConditionalDamage(raw,i,"ダイス"+(i+1)));
    const staticOther=other.map((raw,i)=>stripConditionalDamage(raw,null,"人格効果"+(i+1)));
    const resourceDamageSeen=new Set();
-   const addResourceDamage=(name,unit,amount)=>{
+   const addMaxResourceDamage=(name,unit,amount)=>{
      const b=buffs.find(x=>String(x.name||"")===String(name||"")&&Number.isFinite(x.max));
      if(!b||!Number.isFinite(unit)||unit<=0||!Number.isFinite(amount)||amount===0)return;
-     const key=String(b.name)+"/"+unit;
+     const key="max/"+String(b.name)+"/"+unit;
      if(resourceDamageSeen.has(key))return;
      resourceDamageSeen.add(key);
      common+=Math.floor(b.max/unit)*amount;
    };
-   for(const raw of staticOther){
-     for(const m of String(raw||"").matchAll(/([^\s。、]{1,20})\s*\/\s*(\d+)だけダメージ量増加/g))addResourceDamage(m[1],Number(m[2]),1);
-     for(const m of String(raw||"").matchAll(/([^\s。、]{1,20}?)(\d+)ごとにダメージ量\s*(?:\+|＋)(\d+)/g))addResourceDamage(m[1],Number(m[2]),Number(m[3]));
+   const addSuppliedResourceDamage=(name,unit,amount,source,origin,hardCap=Infinity)=>{
+     if(!Number.isFinite(unit)||unit<=0||!Number.isFinite(amount)||amount===0)return;
+     const key="supply/"+String(name)+"/"+unit+"/"+amount;
+     if(resourceDamageSeen.has(key))return;
+     resourceDamageSeen.add(key);
+     const supply=resourceSupplyFor(r.persona,r.skill,String(name||""));
+     const buffMax=resourceMaximumFor(r.persona,String(name||""));
+     const localBuff=buffs.find(x=>String(x.name||"")===String(name||"")&&Number.isFinite(x.max));
+     const ceiling=Number.isFinite(buffMax)?buffMax:Number.isFinite(localBuff?.max)?localBuff.max:Infinity;
+     if(!supply.known||supply.unresolved||!Number.isFinite(supply.total))return;
+     const current=Math.max(0,Math.min(Number(supply.total),ceiling));
+     const value=Math.min(hardCap,Math.floor(current/unit)*amount);
+     if(value<=0)return;
+     if(supply.conditional){
+       conditionalDamageCandidates.push({
+         label:"ダメージ量",value,scope:"all",targets:Array.from({length:r.dieRows.length},(_,i)=>i),
+         diceValue:false,diceCount:false,conditional:true,afterResolution:false,
+         conditionCategories:["resource","trigger"],targetConditions:[],recipientScope:"selfOrUnspecified",
+         recipientUnresolved:false,excludedRecipient:false,resourceScaling:true,resourceName:String(name),
+         resourceSupply:supply.total,unresolved:false,source:String(source||name+" "+unit+"ごとにダメージ量+"+amount),
+         context:supply.notes.join(" / "),origin:origin||"人格効果"
+       });
+     }else common+=value;
+   };
+   for(const raw of [staticSkillText,...staticOther]){
+     const source=String(raw||"");
+     // Explicit 数値/N notation is a documented maximum-stack rule.
+     for(const m of source.matchAll(/([^\s。、]{1,20})\s*\/\s*(\d+)だけダメージ量増加/g))
+       addMaxResourceDamage(m[1],Number(m[2]),1);
+     // Ordinary N-per-resource scaling uses the amount currently supplied, capped by max.
+     for(const m of source.matchAll(/([^\s。、]{1,20}?)(\d+)ごとにダメージ量\s*(?:\+|＋)(\d+)/g))
+       addSuppliedResourceDamage(m[1],Number(m[2]),Number(m[3]),m[0],"人格効果");
    }
    for(const b of buffs){
      if(b.name==="武器"||!Number.isFinite(b.max))continue;
@@ -573,22 +602,18 @@ const domain=(()=>{
        const consumesCharge=/充電[^。\n]{0,30}消費|消費[^。\n]{0,30}充電/.test(skillText+" "+dieTexts.join(" "));
        if(consumesCharge){
          const wCorp=/W社/.test(String(r.persona?.affiliation||affiliationFromName(r.persona?.name||"")));
-         common+=Math.min(Math.floor(b.max)*(wCorp?2:1),wCorp?8:Infinity);
+         addSuppliedResourceDamage(b.name,1,wCorp?2:1,text,"固有バフ:"+b.name,wCorp?8:Infinity);
        }
        continue;
      }
      const numericScale=text.match(/数値\s*\/\s*(\d+)だけダメージ量増加/);
-     if(numericScale){
-       const key=String(b.name)+"/"+Number(numericScale[1]);
-       if(!resourceDamageSeen.has(key)){
-         resourceDamageSeen.add(key);
-         common+=Math.floor(b.max/Number(numericScale[1]));
-       }
-     }
+     if(numericScale)addMaxResourceDamage(b.name,Number(numericScale[1]),1);
      for(const line of text.split("\n")){
        if(/被ダメージ|受け|ダメージ量減少|付与|次R|次のR|回復|SAN|％|%/.test(line))continue;
-       for(const m of line.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加(?!\s*[（(]\s*最大)/g))common+=Math.floor(b.max/Number(m[1]))*Number(m[2]);
-       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))common+=b.max+Number(m[1]||0);
+       for(const m of line.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加(?!\s*[（(]\s*最大)/g))
+         addSuppliedResourceDamage(b.name,Number(m[1]),Number(m[2]),m[0],"固有バフ:"+b.name);
+       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))
+         addMaxResourceDamage(b.name,1,1);
      }
    }
 
