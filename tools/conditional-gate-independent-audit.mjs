@@ -106,6 +106,18 @@ function crossMetricBranchExcluded(persona,skill,x){
         if(source===sig||source===noCap||source.startsWith(noCap)||noCap.startsWith(source))return true;
       }
     }
+    // Same-metric replacement written as "N以上なら威力+Xへ変更".
+    const changeRe=new RegExp(metricRe.source+"(?=へ変更|に変更)","g");
+    for(const change of text.matchAll(changeRe)){
+      const altMetric=change[0],at=change.index,kind=metricKind(altMetric);
+      const prior=text.slice(Math.max(0,at-160),at);
+      const previous=[...prior.matchAll(new RegExp(metricRe.source,"g"))].pop();
+      if(!previous||!kind||metricKind(previous[0])!==kind)continue;
+      if(!/(?:なら|ならば|の場合|未満|以上|以下|超|高ければ|低ければ|状態|であれば|あれば)/.test(prior.slice(-90)))continue;
+      const sig=previous[0].replace(/\\s/g,"");
+      const noCap=sig.replace(/[（(]最大\\d+[）)]/g,"");
+      if(kind===kindFromLabel&&(source===sig||source===noCap||source.startsWith(noCap)||noCap.startsWith(source)))return true;
+    }
   }
   return false;
 }
