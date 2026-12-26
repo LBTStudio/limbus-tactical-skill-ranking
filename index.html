@@ -516,8 +516,10 @@ const domain=(()=>{
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
       if(!hit||!hit.conditional)continue;
       const context=String(hit.context||"").replace(dummy,original).replace(/\s/g,"");
-      const nextDieBonus=/次の(?:再使用)?ダイス/.test(context)&&ownIndex!==null;
-      const deferredDamage=/次のR|次R|マッチ敗北時|敵討伐時|過半数的中時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(context)&&!nextDieBonus;
+      const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
+      // Judge event timing from the modifier's own source line, not a wider
+      // context window that may include a previous, unrelated event line.
+      const deferredDamage=/次のR|次R|マッチ敗北時|敵討伐時|過半数的中時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(timingLead)&&!nextDieBonus;
       if(deferredDamage){
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
