@@ -117,7 +117,8 @@ const oberonRepeat = candidatesFor(oberon).find(x =>
   String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ+5"));
 check(!!oberonRepeat && oberonRepeat.conditional &&
   ctx.api.flatDamage(oberon).critDice.every(value => value === 0),
-  "Oberon's defeat/stagger re-use critical bonus was counted as static");
+  "Oberon's defeat/stagger re-use critical bonus was counted as static: " +
+   JSON.stringify({candidate:oberonRepeat,flat:ctx.api.flatDamage(oberon)}));
 const eshka = findRow("ぽんぽん派ボス エシュカ", "じゃ、殺りましょうか");
 const eshkaRepeat = candidatesFor(eshka).find(x =>
   String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+7"));
