@@ -404,13 +404,20 @@ check(!!chromDiscard && chromDiscard.value === 5 && chromDiscard.conditional &&
 // Lost-HP proportional damage from the appendix passive is a conditional
 // maximum candidate, not a guaranteed static +5.
 const shueKampanella = findRow("シュエ家家主候補 カンパネルラ", "こっち来んな");
-const lostHpBonus = candidatesFor(shueKampanella).find(x =>
+const shueCandidates = candidatesFor(shueKampanella);
+const lostHpBonus = shueCandidates.find(x =>
   String(x.source||"").replace(/\\s/g,"").includes("失ったHP10ごとに与ダメージ量+1") &&
   String(x.origin||"").includes("別冊パッシブ"));
-check(!!lostHpBonus && lostHpBonus.value === 5 && lostHpBonus.conditional &&
-  ctx.api.flatDamage(shueKampanella).flatDice.every(value => value === 0),
-  "Kampanella lost-HP passive was counted as unconditional +5: " +
-  JSON.stringify({candidate:lostHpBonus,flat:ctx.api.flatDamage(shueKampanella)}));
+check(!!lostHpBonus && lostHpBonus.value === 5 && lostHpBonus.conditional,
+  "Kampanella lost-HP passive candidate missing or has wrong cap: " + JSON.stringify(lostHpBonus));
+const assistedCountBonus = shueCandidates.find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("固定HPダメージ5を与える") &&
+  (x.conditionCategories||[]).includes("trigger") &&
+  (x.targetConditions||[]).some(t=>t.kind==="triggerCount"&&t.value==="援護攻撃"&&t.minimum===5));
+check(!!assistedCountBonus && assistedCountBonus.value === 5 && assistedCountBonus.conditional,
+  "Kampanella cumulative support-attack fixed damage was not gated: " + JSON.stringify(assistedCountBonus));
+check(ctx.api.flatDamage(shueKampanella).flatDice.every(value => value === 0),
+  "Kampanella conditional passive / buff leaked into static damage: " + JSON.stringify(ctx.api.flatDamage(shueKampanella).flatDice));
 
 // Gabner's "rupture count" clause is a target-state formula capped at 15.
 const gabnerRupture = findRow("ジア家家主候補 ガブナー", "呪殺殺到");
