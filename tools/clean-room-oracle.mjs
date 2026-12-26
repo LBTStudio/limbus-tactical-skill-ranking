@@ -7,6 +7,45 @@ const app=JSON.parse(dataText("appendix-data"));
 const PERSONAS=[...(db.normal_personas||[]),...(db.tokui_personas||[]),...app];
 const norm=t=>String(t||"").replace(/\s/g,"");
 const hpOf=p=>Number(p.hp||p.raw?.hp||0);
+// Independent pre-attack resource supply resolver (raw source only).
+// Resource maxima cap actual stacks; they do not create stacks by themselves.
+function suppliedResource(p,sk,name){
+ const clean=String(name||"").trim();if(!clean)return 0;
+ const esc=clean.replace(/[.*+?^${}()|[\]\\]/g,"\\const hpOf=p=>Number(p.hp||p.raw?.hp||0);");
+ const loose=[...clean].map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,"\\const hpOf=p=>Number(p.hp||p.raw?.hp||0);")).join("\\s*");
+ const grant=new RegExp("(?:"+loose+")\\s*(\\d+)\\s*を得(?:る|て)|(?:"+loose+")を\\s*(\\d+)\\s*(?:得る|得て|回復)|(?:"+loose+")\\s*(\\d+)\\s*回復","g");
+ const sources=[
+  [p.passive_effect||"","passive"],[p.passive_always||"","passive"],[p.passives||"","passive"],
+  ...[...(p.unique_buffs||[]),...(p.unique||[])].map(b=>[b.desc||b.effect||"","passive"]),
+  [sk.effect||"","skill"]
+ ];
+ let total=0;
+ for(const [raw,mode] of sources){
+  const text=String(raw||"");
+  for(const m of text.matchAll(grant)){
+   const at=m.index;
+   const start=Math.max(text.lastIndexOf("。",at-1),text.lastIndexOf("\\n",at-1))+1;
+   const before=text.slice(start,at);
+   const lookback=text.slice(Math.max(0,at-120),at);
+   const timings=[...lookback.matchAll(/戦闘開始時|舞台開始時|R開始時|R終了時|使用前|使用時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|攻撃前|攻撃後|攻撃時|的中時|過半数的中時|敵討伐時|被攻撃時|相殺時|クリティカル/g)];
+   const timing=timings.length?lookback.slice(timings[timings.length-1].index):before;
+   if(/次のR|次R/.test(timing))continue;
+   if(/マッチ勝利時|マッチ敗北時|攻撃後|攻撃時|的中時|過半数的中時|敵討伐時|被攻撃時|相殺時|クリティカル|R終了時/.test(timing))continue;
+   if(/(?:味方|対象|敵|相手|前方|後方|両隣)に/.test(before)&&!/(?:自分|自身|本人)に/.test(before))continue;
+   if(/自分を含めて|生存している|編成|人数|同じ所属/.test(before))continue;
+   const timely=mode==="skill"
+    ?/(?:使用前|使用時|マッチ開始時|マッチ進行時)/.test(timing)
+    :/(?:戦闘開始時|舞台開始時|R開始時)/.test(timing)||/(?:なら|ならば|であれば|の場合|保有|共鳴)/.test(before);
+   if(!timely)continue;
+   total+=Number(m[1]||m[2]||m[3]||0);
+  }
+ }
+ if(clean==="弾丸"&&Number(p.bullets)>0)total+=Number(p.bullets);
+ const maxima=PERSONAS.flatMap(record=>[...(record.unique_buffs||[]),...(record.unique||[])])
+  .filter(b=>String(b.name||"")===clean).map(b=>Number(b.max)).filter(n=>Number.isFinite(n)&&n>0);
+ return maxima.length?Math.min(total,Math.min(...maxima)):total;
+}
+
 const byName=new Map();for(const p of PERSONAS)if(p.name)byName.set(p.name,p);
 
 // doc 57: percent / ally / next-R / received / granted clauses are excluded
@@ -182,27 +221,28 @@ function oracleFlat(r){
  for(const t of all)for(const m of t.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g)){const v=Math.floor(hp/Number(m[1]))*Number(m[2]);for(let i=0;i<n;i++)flat[i]+=v;}
  // doc 27,30: resource per-unit resolution from buff max
  for(const b of buffs){
-  const d=String(b.desc||""),bm=Number(b.max)||0;
-  for(const m of d.matchAll(/数値(\d+)ごとにダメージ量が(\d+)増加/g)){const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);const v=cap?Number(cap[1]):Math.floor(bm/Number(m[1]))*Number(m[2]);for(let i=0;i<n;i++)flat[i]+=v;}
+  const d=String(b.desc||"");
+  for(const m of d.matchAll(/数値(\d+)ごとにダメージ量が(\d+)増加/g)){const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);const available=suppliedResource(p,sk,b.name);const v=Math.min(cap?Number(cap[1]):Infinity,Math.floor(available/Number(m[1]))*Number(m[2]));for(let i=0;i<n;i++)flat[i]+=v;}
   for(const m of d.matchAll(/数値(\d+)ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*(\d+)/g)){const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);const v=cap?Number(cap[1]):Number(m[2]);for(let i=0;i<n;i++)crit[i]+=v;}
   if(/1Rに最大\d+まで得られる/.test(d)&&/(?:影響を及ぼす|基本スキルのダメージ量が数値だけ増加)/.test(d)){const m=d.match(/1Rに最大(\d+)まで得られる/);for(let i=0;i<n;i++)flat[i]+=Number(m[1]);}
  }
  // doc 27: named-resource /N and generic 数値/N damage scaling.
  const resourceSeen=new Set();
- const addResource=(name,unit,amount=1)=>{
+ const addResource=(name,unit,amount=1,mode="max")=>{
   const b=buffs.find(x=>String(x.name||"")===String(name||"")&&Number.isFinite(x.max));
   if(!b||unit<=0)return;
-  const key=String(b.name)+"/"+unit;if(resourceSeen.has(key))return;resourceSeen.add(key);
-  const value=Math.floor(Number(b.max)/unit)*amount;
+  const key=String(b.name)+"/"+unit+"/"+mode;if(resourceSeen.has(key))return;resourceSeen.add(key);
+  const available=mode==="max"?Number(b.max):suppliedResource(p,sk,String(name));
+  const value=Math.floor(available/unit)*amount;
   for(let i=0;i<n;i++)flat[i]+=value;
  };
  for(const t of all){
-  for(const m of String(t||"").matchAll(/([^\s。、]{1,20})\s*\/\s*(\d+)だけダメージ量増加/g))addResource(m[1],Number(m[2]),1);
-  for(const m of String(t||"").matchAll(/([^\s。、]{1,20}?)(\d+)ごとにダメージ量\s*(?:\+|＋)(\d+)/g))addResource(m[1],Number(m[2]),Number(m[3]));
+  for(const m of String(t||"").matchAll(/([^\s。、]{1,20})\s*\/\s*(\d+)だけダメージ量増加/g))addResource(m[1],Number(m[2]),1,"max");
+  for(const m of String(t||"").matchAll(/([^\s。、]{1,20}?)(\d+)ごとにダメージ量\s*(?:\+|＋)(\d+)/g))addResource(m[1],Number(m[2]),Number(m[3]),"current");
  }
  for(const b of buffs){
   const m=String(b.desc||"").match(/数値\s*\/\s*(\d+)だけダメージ量増加/);
-  if(m)addResource(b.name,Number(m[1]),1);
+  if(m)addResource(b.name,Number(m[1]),1,"max");
  }
  // doc 31: slot-scoped combat sense
  for(const b of buffs){const d=String(b.desc||""),mx=Number(b.max)||0;let v=0;
@@ -210,9 +250,7 @@ function oracleFlat(r){
   if(/S4-2、S0-2のダメージ量が数値\+1だけ増加/.test(d)&&(sk.slot===4||sk.slot===0)&&sk.derivedIndex===2)v+=mx+1;
   for(let i=0;i<n;i++)flat[i]+=v;
  }
- // doc 35: named resource /3 damage increase
- const lh=(p.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
- if(lh){const b=buffs.find(x=>x.name===lh[1]);if(b){const v=Math.floor((Number(b.max)||0)/Number(lh[2]));for(let i=0;i<n;i++)flat[i]+=v;}}
+ // named-resource /N is already handled once by the raw-text pass above.
  // doc 20: fixed weapon + score-wAvg for fixed die
  const wbuf=(p.unique_buffs||[]).find(b=>b.name==="武器");
  if(wbuf){
