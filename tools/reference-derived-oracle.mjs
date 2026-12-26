@@ -247,13 +247,13 @@ function damageForSkill(persona,skill){
     for(const c of clauses(flatText)){
       const f=flatFromClause(c);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
-      const targets=last?[diceCount-1]:first?[0]:[i];
+      const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)flat[j]+=f;
     }
     for(const c of clauses(critText)){
       const k=critFromClause(c,buffMax(/ドッケビの火/));
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
-      const targets=last?[diceCount-1]:first?[0]:[i];
+      const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[diceCount-1]:first?[0]:next?(i+1<diceCount?[i+1]:[]):[i];
       for(const j of targets)crit[j]+=k;
     }
   }
