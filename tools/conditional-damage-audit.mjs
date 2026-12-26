@@ -259,6 +259,20 @@ check(veriteBranchProbe.some(x => x.label.includes("マッチ威力") && x.branc
 check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origin === "別冊パッシブ" && x.branchExcluded),
   "Verite alternative skill-power branch was not held out of EV");
 
+const diagnosticRow = (persona, skill) => {
+  const r=findRow(persona,skill),d=ctx.api.flatDamage(r);
+  return {persona,skill,flatDice:d.flatDice,critDice:d.critDice,
+    candidates:(d.damageCandidates||[]).map(x=>({source:x.source,label:x.label,value:x.value,conditional:x.conditional,metric:x.damageMetric,targets:x.targets,context:x.context,origin:x.origin}))};
+};
+const diagnosticCases=[
+ diagnosticRow("ぽんぽん派構成員 メオ","不意打ち"),
+ diagnosticRow("デッドラビッツ構成員 ハイド","打ち付けて潰す！潰す！潰す！"),
+ diagnosticRow("笑う顔たち ダザイ","屠す刃"),
+ diagnosticRow("南部シ協会5課フィクサー ジオ","苦しむ暇もねぇぞ"),
+ diagnosticRow("西部センク協会3課フィクサー トウテツ","決闘というのは如何に対象の隙を付くか"),
+ diagnosticRow("西部センク協会3課フィクサー スピノ","バレストラフォント"),
+ diagnosticRow("東部センク3課フィクサー シュン","作法に忠実であれ")
+];
 console.log(JSON.stringify({
   checked: 36,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
@@ -266,7 +280,8 @@ console.log(JSON.stringify({
   targetCondition: true,
   criticalSource: true,
   conditionalToggle: true,
-  veriteBranchProbe
+  veriteBranchProbe,
+  diagnosticCases
 }));
 } catch (error) {
   console.log(JSON.stringify({ checked: 0, error: String(error?.stack || error) }));
