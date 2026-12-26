@@ -59,7 +59,9 @@ const shunCritScale = candidatesFor(shunBurn).find(x =>
   x.damageMetric === "crit");
 check(!!shunCritScale && shunCritScale.value === 5 &&
   shunCritScale.targetConditions.some(x => x.kind === "targetStatus" && x.value === "火傷"),
-  "Shun target-burn critical damage /3 (max 5) was not represented as a target-conditioned critical candidate");
+  "Shun target-burn critical damage /3 (max 5) was not represented as a target-conditioned critical candidate: " +
+  JSON.stringify({passives:shunBurn.persona?.passives,passiveEffect:shunBurn.persona?.passive_effect,
+    flat:ctx.api.flatDamage(shunBurn),candidates:candidatesFor(shunBurn)}));
 
 // Recipient-targeted damage buffs must not be counted as this skill's outgoing damage.
 const grantOnly = findRow("南部親指カポIII ロンド", "徹底");
