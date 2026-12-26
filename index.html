@@ -902,7 +902,7 @@ const domain=(()=>{
     const resourceCondition=resourceConditionDetails(clauseBefore+after);
     if(selfDiscardCondition(clauseBefore))continue;
     // Match power does not use resource conditions/scaling or resonance; those remain separate from skill-power modifiers.
-    if(p.matchPower){const mpMarkers=["使用時：","使用時:","使用時、","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃時、","攻撃前：","攻撃前、","使用前：","的中時、","マッチ敗北時：","攻撃後：","攻撃後、","自分の","対象の","今回の戦闘の間","今回","戦闘中"];const mpStart=Math.max(clauseStart,...mpMarkers.map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));let mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);for(const t of mpMarkers){const i=src.indexOf(t,end);if(i>=0&&i<mpEnd)mpEnd=i;}if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd)))continue;}
+    if(p.matchPower){const mpMarkers=["使用時：","使用時:","使用時、","マッチ開始時：","マッチ開始時:","攻撃時：","攻撃時、","攻撃前：","攻撃前、","使用前：","的中時、","マッチ敗北時：","攻撃後：","攻撃後、","自分の","対象の","今回の戦闘の間","今回","戦闘中"];const mpStart=Math.max(clauseStart,...mpMarkers.map(t=>{const i=src.lastIndexOf(t,start);return i>=0?i+t.length:0;}));let mpEnd=clauseEnd>=0?clauseEnd:Math.min(src.length,end+20);for(const t of mpMarkers){const i=src.indexOf(t,end);if(i>=0&&i<mpEnd)mpEnd=i;}if(/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/.test(src.slice(mpStart,mpEnd))&&!resourceScaling?.self)continue;}
     const rangeValue=p.range?Number(m[3]||0):0;
     const explicitMax=p.range?Number(m[4]||0):Number(m[3]||0);
     const cap=p.kind==="signed"?(explicitMax||rangeValue):p.kind==="postfix"?Number(m[3]||0):p.kind==="cap"?Number(m[2]||0):p.kind==="dynamic"?Number(m[3]||0):0;
