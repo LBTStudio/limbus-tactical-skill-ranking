@@ -481,6 +481,8 @@ const domain=(()=>{
     if(recipient&&/(?:を付与|付与する|付与)/.test(tail))return false;
     // 「数値/3だけ」「出血3ごとに」等は資源スケール句であり、+Nを固定値として足さない。
     if(/(?:\d+ごとに|\d+につき|数だけ|数値.{0,8}だけ|\/\d+だけ|÷\s*\d+だけ|(?:失ったHP|減少したHP)\s*(?:\d+\s*ごとに|\/))/.test(lead))return false;
+    // Round-gated future passive bonuses (e.g. from R3 onward) are not current static damage.
+    if(/\d+R目以降/.test(lead))return false;
     if(/固定(?:HP)?ダメ[ー―]?ジで与える$/.test(before)){
      if(index==null)return false;
      const ownDie=dieTexts[index]||"";
@@ -509,8 +511,9 @@ const domain=(()=>{
     // A hit-triggered critical-damage bonus is resolved after the current hit.
     // It can affect a later die only when the source explicitly says "次のダイス".
     const postHitCritical=/(?:的中時|クリティカル的中時)/.test(previous)&&!/次の(?:再使用)?ダイス/.test(previous);
-    if(/SAN$/.test(trigger)||/(?:対象|敵|相手)(?:が|の)受ける[^。\n]{0,15}$/.test(trigger)||previousReuse||conditionalReuse||postHitCritical)return false;
-    if(/一方攻撃時|過半数的中時|再使用的中時|敵討伐時|マッチ敗北時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R|次の(?:再使用)?ダイス/.test(trigger))return false;
+    const currentHitPrelude=/(?:的中時|クリティカル的中時)[\s\S]{0,180}(?:破裂爆発|爆発|消費)/.test(reusePrelude);
+    if(/SAN$/.test(trigger)||/(?:対象|敵|相手)(?:が|の)受ける[^。\n]{0,15}$/.test(trigger)||previousReuse||conditionalReuse||postHitCritical||currentHitPrelude)return false;
+    if(/一方攻撃時|過半数的中時|再使用的中時|敵討伐時|マッチ敗北時|攻撃後|的中時|クリティカル的中時|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R|次の(?:再使用)?ダイス/.test(trigger))return false;
     if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|ごとに|につき|共鳴数|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)/.test(trigger))return false;
     return true;
    };
@@ -697,6 +700,13 @@ const domain=(()=>{
       resourceScaling:true,resourceName:"火傷",resourceSupply:null,label:"ダメージ量",
       source:m[0],context:m[0],targets:[target],value:Number(m[3]),damageMetric:"flat",origin
      });
+    }
+    // Round-threshold passive bonus: do not fold "3R目以降" into every skill.
+    const roundThresholdDamage=/(\d+)R目以降[\s\S]{0,80}?ダメージ量(?:増加|\s*(?:\+|＋))\s*(\d+)/g;
+    for(const m of String(raw||"").matchAll(roundThresholdDamage)){
+     const source=m[0],threshold=Number(m[1]),value=Number(m[2]);
+     addFormulaCandidate(source,value,source,[{kind:"roundThreshold",minimum:threshold,value:String(threshold)+"R目以降"}]);
+     text=text.replace(source,"");
     }
     // Explicitly capped formula forms which do not contain a literal +N.
     // These must become conditional candidates, never static damage.
