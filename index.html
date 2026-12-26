@@ -703,13 +703,6 @@ const domain=(()=>{
       source:m[0],context:m[0],targets:[target],value:Number(m[3]),damageMetric:"flat",origin
      });
     }
-    // Round-threshold passive bonus: do not fold "3R目以降" into every skill.
-    const roundThresholdDamage=/(\d+)R目以降[\s\S]{0,80}?ダメージ量(?:増加|\s*(?:\+|＋))\s*(\d+)/g;
-    for(const m of String(raw||"").matchAll(roundThresholdDamage)){
-     const source=m[0],threshold=Number(m[1]),value=Number(m[2]);
-     addFormulaCandidate(source,value,source,[{kind:"roundThreshold",minimum:threshold,value:String(threshold)+"R目以降"}]);
-     text=text.replace(source,"");
-    }
     // Explicitly capped formula forms which do not contain a literal +N.
     // These must become conditional candidates, never static damage.
     const addFormulaCandidate=(source,value,context,targetConditions,originIndex=null)=>{
@@ -734,6 +727,13 @@ const domain=(()=>{
       label:"ダメージ量",source,context,targets,value,damageMetric:"flat",origin
      });
     };
+    // Round-threshold passive bonus: do not fold "3R目以降" into every skill.
+    const roundThresholdDamage=/(\d+)R目以降[\s\S]{0,80}?ダメージ量(?:増加|\s*(?:\+|＋))\s*(\d+)/g;
+    for(const m of String(raw||"").matchAll(roundThresholdDamage)){
+     const source=m[0],threshold=Number(m[1]),value=Number(m[2]);
+     addFormulaCandidate(source,value,source,[{kind:"roundThreshold",minimum:threshold,value:String(threshold)+"R目以降"}]);
+     text=text.replace(source,"");
+    }
     const formulaSpecs=[
      {re:/(?:自分の|対象の)?失ったHP\s*\d+\s*ごとに(?:与)?ダメージ量\s*(?:\+|＋)\s*\d+\s*[（(]最大\s*\d+\s*[）)]/g,
       cap:/最大\s*(\d+)/,condition:[{kind:"hpLossPer",value:"HP"}]},
