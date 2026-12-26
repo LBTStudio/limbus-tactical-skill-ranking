@@ -424,7 +424,7 @@ for(const tr of ctx.api.records){
   for(const x of td.damageCandidates||[]){
     // The flat oracle compares only bonuses that can affect this attack. Recipient grants,
     // post-resolution effects and unresolved recipients are not outgoing damage.
-    if(x.excludedRecipient||x.recipientUnresolved||x.afterResolution||x.branchExcluded)continue;
+    if(x.conditional||x.excludedRecipient||x.recipientUnresolved||x.afterResolution||x.branchExcluded)continue;
     const value=ctx.api.candidateValue(x);
     if(!Number.isFinite(value))continue;
     for(const index of (x.targets||[])){
