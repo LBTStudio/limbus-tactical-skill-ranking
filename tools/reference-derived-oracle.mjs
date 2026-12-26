@@ -124,7 +124,7 @@ const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN
 // ---------------------------------------------------------------------------
 function hasNonAutomaticDamageCondition(text){
   const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
-  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
 }
 function flatFromClause(raw){
   // doc 35: 他者への付与は除外
@@ -164,7 +164,7 @@ function flatFromClause(raw){
   let v=0;
   // doc 61: ダメージ量+N~M は中央値
   for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))
-    v+=(Number(m[2])-Number(m[1]))/2;
+    v+=(Number(m[2])+Number(m[1]))/2;
   // doc 22: ダメージ量+N / 与ダメージ量+N
   for(const m of c.matchAll(/(?:与)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g)){
     const before=c.slice(Math.max(0,m.index-25),m.index);
@@ -195,7 +195,7 @@ function flatFromClause(raw){
   }
   for(const m of c.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){
     const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);
-    if(!/を受け|軽減|無効|防ぐ|耐える/.test(near)&&/を与え|的中時|対象に/.test(near))v+=(Number(m[2])-Number(m[1]))/2;
+    if(!/を受け|軽減|無効|防ぐ|耐える/.test(near)&&/を与え|的中時|対象に/.test(near))v+=(Number(m[2])+Number(m[1]))/2;
   }
   for(const m of c.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){
     const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);
@@ -248,6 +248,12 @@ function critFromClause(c,resource){
 // doc 21: first/last die applies only to skill effect and die effect.
 // doc 35: 他者付与は除外。doc 25: 味方クリティカルは明示的自我除外時のみ除外。
 // ---------------------------------------------------------------------------
+function stripDiscardBranches(raw){
+  let text=String(raw||"");
+  const parts=text.split(/(?=\n|。)|(?=(?:戦闘開始時|舞台開始時|R開始時|R終了時|使用時|使用前|使用後|攻撃前|攻撃後|攻撃時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|過半数的中時|敵討伐時|クリティカル成功時|クリティカル失敗時|相殺時|被攻撃時)[:：])/);
+  text=parts.filter(x=>!/(?:このスキル|この戦術スキル)が捨てられたなら/.test(x)).join("");
+  return text.replace(/このRで捨てたスキルランクに応じて以下の効果[\s\S]*?(?=\n(?=(?:使用時|使用前|攻撃前|攻撃後|戦闘開始時|R開始時|R終了時)[:：])|$)/g,"");
+}
 function damageForSkill(persona,skill){
   const diceCount=(skill.dice||[]).length||1;
   const flat=Array(diceCount).fill(0),crit=Array(diceCount).fill(0);
@@ -264,7 +270,7 @@ function damageForSkill(persona,skill){
   const allyText=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||""),String(persona.passive_effect||""),String(persona.passive_always||""),passiveBlock].join("\\n");
   // doc 25 (user correction): 自分以外 / 自分を除く / 使用させる / 味方1名 がある時だけ除外
   const explicitSelfExclusion=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
-  const texts=[String(skill.effect||""),String(persona.passive_effect||""),String(persona.passive_always||""),passiveBlock,...buffs.map(b=>scopeSlot(b.desc||"",skill))];
+  const texts=[stripDiscardBranches(String(skill.effect||"")),[persona.passive_cond,persona.passive_effect].filter(Boolean).join("\n"),String(persona.passive_always||""),passiveBlock,...buffs.map(b=>scopeSlot(stripDiscardBranches(b.desc||""),skill))];
   for(const [ti,text] of texts.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
@@ -277,6 +283,8 @@ function damageForSkill(persona,skill){
       for(const i of targets)flat[i]+=f;
     }
     for(const c of clauses(critText)){
+      const previousLine=String(text).slice(0,Math.max(0,String(text).indexOf(c))).split("\n").pop()||"";
+      if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件)/.test(previousLine))continue;
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
       const k=critFromClause(withoutPerNumeric,allyCrit?null:buffMax(/ドッケビの火/));
@@ -288,7 +296,7 @@ function damageForSkill(persona,skill){
   }
   // doc 16-21: ダイス効果は当該ダイスにのみ適用
   for(let i=0;i<diceCount;i++){
-    const text=scopeSlot(String(skill.dice[i].effect||""),skill);
+    const text=scopeSlot(stripDiscardBranches(String(skill.dice[i].effect||"")),skill);
     const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
     for(const c of clauses(flatText)){
       const f=flatFromClause(c);
