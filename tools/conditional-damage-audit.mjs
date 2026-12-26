@@ -84,6 +84,15 @@ const wCorpNoCharge = findRow("W社4級整理要員-CCA", "次元の狭間");
 check(ctx.api.flatDamage(wCorpNoCharge).flatDice.every(value => value === 0),
   "W Corp 負荷 was incorrectly applied to a non-consuming skill");
 
+// Damage increases granted for the next round / after a match result must not be
+// folded into the current attack's static direct-damage value.
+const cherik = findRow("中指末姉 チェリク", "お仕置き");
+check(ctx.api.flatDamage(cherik).flatDice.every(value => value === 0),
+  "next-round strike damage bonus leaked into the current attack");
+const campanella = findRow("中指末弟 カンパネルラ", "浴びせ蹴り");
+check(ctx.api.flatDamage(campanella).flatDice.every(value => value === 0),
+  "next-round envy damage bonus leaked into the current attack");
+
 // Cross-metric "代わりに" branch from appendix passive text.
 // Capture the current candidates before adding the branch gate to make the fixture auditable.
 const verite = findRow("マルチクラック事務所代表 ヴェリテ", "高圧斬断");
@@ -92,7 +101,7 @@ const veriteBranchProbe = [...(verite.passCandidates || []), ...(verite.effectCa
   .map(x => ({label:x.label, source:x.source, value:x.value, context:String(x.context||"").replace(/\\s/g,"").slice(0,90), origin:x.origin||""}));
 
 console.log(JSON.stringify({
-  checked: 8,
+  checked: 10,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
