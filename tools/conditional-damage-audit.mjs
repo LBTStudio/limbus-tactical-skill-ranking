@@ -104,7 +104,9 @@ const egeCrit = candidatesFor(ege).find(x =>
   String(x.source || "").replace(/\s/g,"").includes("クリティカルダメージ量+8"));
 check(!!egeCrit && egeCrit.damageMetric === "crit" &&
   egeCrit.targets.includes(ege.dieRows.length - 1),
-  "Ege conditional last-die critical +8 was not collected with correct scope");
+  "Ege conditional last-die critical +8 was not collected with correct scope: " +
+  JSON.stringify({flat:ctx.api.flatDamage(ege).flatDice,crit:ctx.api.flatDamage(ege).critDice,
+   candidates:candidatesFor(ege).map(x=>({source:x.source,metric:x.damageMetric,targets:x.targets,value:x.value,conditional:x.conditional,categories:x.conditionCategories,context:x.context,origin:x.origin}))}));
 
 // Target vibration scaling is conditional, not a flat unconditional +3.
 const toutetsu = findRow("カジノ警備員 トウテツ", "挙不者発見");
