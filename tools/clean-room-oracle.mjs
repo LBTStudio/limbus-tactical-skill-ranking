@@ -94,9 +94,15 @@ function dropReplaced(text,kind){
  return t;
 }
 // doc 16-37, 43-57: flat damage from a clause
+function hasNonAutomaticDamageCondition(text){
+ const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
+ return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+}
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
  const origClause=String(c);
+ if(hasNonAutomaticDamageCondition(origClause))return 0; // condition-state effects are separate candidates, never assumed in base EV
+
  // doc 162 + 81 (N以上ならは条件): 生JSON 三光斬「ダメージ量+1\n3以上なら」を +1 と 3以上なら に分離
  c=String(c).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
  c=String(c).replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/次のR[にで][^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,16}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,15}を付与/g,"").replace(/(?=\d+(?:以上)?[～~〜]?[：:])/g,"　").replace(/被ダメージ量\s*(?:\+|＋|増加|-|−)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/次のRに[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/次のR[のに][^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカルダメージ(?:量)?[^。]{0,40}?増加[^。]{0,12}?[（(]\s*最大\s*\d+\s*[）)]/g,""); // doc 25
@@ -144,6 +150,7 @@ function flatClause(c){
 }
 // doc 25: crit damage; ally-crit only excluded with explicit self-exclusion clause
 function critClause(c,allowAlly){
+ if(hasNonAutomaticDamageCondition(c))return 0;
  if(/被クリティカル|受け|SAN|[%％]|次のR|次R/.test(c))return 0;
  if(/クリティカルダメージ(?:量)?[^。]{0,15}を付与/.test(c))return 0;
  let v=0;
