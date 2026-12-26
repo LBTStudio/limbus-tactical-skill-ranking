@@ -240,7 +240,8 @@ function oracleFlat(r){
    const dieCritParts=clauses(critText);
    for(let ci=0;ci<dieCritParts.length;ci++){
     const c=dieCritParts[ci],previous=dieCritParts[ci-1]||"";
-    const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}),previous);
+    // A prior clause's trigger must not leak into a separate critical-damage clause.
+    const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[n-1]:first?[0]:next?(i+1<n?[i+1]:[]):[i];
     for(const k of targets)crit[k]+=cv;
