@@ -126,6 +126,59 @@ check(!!eshkaRepeat && eshkaRepeat.conditional &&
   ctx.api.flatDamage(eshka).flatDice[0] === 7,
   "Eshka's re-use damage bonus was counted in the initial hit or was not collected");
 
+// Black Beast rabbit: target-speed / target-rupture formula is a conditional max, not a guaranteed +5 or +8.
+const rabbitDazai = findRow("黒獣-卯筆頭 ダザイ", "刻呪殺剣 - 瞬歩");
+const rabbitDazaiFormula = candidatesFor(rabbitDazai).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("対象との速度差x対象の破裂数") &&
+  x.value === 5);
+check(!!rabbitDazaiFormula && rabbitDazaiFormula.conditional &&
+  rabbitDazaiFormula.targetConditions.some(x => x.kind === "targetStatus" && x.value === "破裂") &&
+  ctx.api.flatDamage(rabbitDazai).flatDice.every(value => value === 0),
+  "Rabbit Dazai's target-speed / rupture formula was not gated: " +
+   JSON.stringify({flat:ctx.api.flatDamage(rabbitDazai),formula:rabbitDazaiFormula}));
+
+const rabbitUltimate = findRow("黒獣-卯筆頭 ダザイ", "黒獣 卯 奥義-雲解顕現");
+const rabbitUltimateFormula = candidatesFor(rabbitUltimate).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("対象との速度差x対象の破裂数") &&
+  x.value === 8);
+check(!!rabbitUltimateFormula && rabbitUltimateFormula.conditional &&
+  ctx.api.flatDamage(rabbitUltimate).flatDice.every(value => value === 0),
+  "Rabbit Dazai's ultimate target formula was counted as static");
+
+const hundred = findRow("黒獣-卯 ハンドレッド", "月下に佇む孤独な獣");
+const hundredFormula = candidatesFor(hundred).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("対象との速度差x破裂の数") &&
+  x.value === 7);
+check(!!hundredFormula && hundredFormula.conditional &&
+  ctx.api.flatDamage(hundred).flatDice.every(value => value === 0),
+  "Hundred's target-speed / rupture formula was counted as static");
+
+// Selis: critical damage from poison and the 巳腕 state are both conditional,
+// despite the ranking's successful-critical assumption.
+const selis = findRow("黒獣-巳 セリス", "滑らかな受け流し");
+const selisPoisonCrit = candidatesFor(selis).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("呪殺【毒】だけ増加") &&
+  x.damageMetric === "crit");
+check(!!selisPoisonCrit && selisPoisonCrit.value === 5 && selisPoisonCrit.conditional &&
+  ctx.api.flatDamage(selis).critDice.every(value => value === 0),
+  "Selis target-poison critical scaling was counted as static");
+const selisArm = findRow("黒獣-巳 セリス", "絶巳剛腕");
+const selisArmCrit = candidatesFor(selisArm).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ量+5"));
+check(!!selisArmCrit && selisArmCrit.conditional &&
+  ctx.api.flatDamage(selisArm).critDice.every(value => value === 0),
+  "Selis 巳腕 critical damage bonus was counted as static");
+
+// Haid's self-burn formula targets the final die and is conditional, not a
+// flat +3 on both preceding dice.
+const haidAsh = findRow("炎拳事務所フィクサー ハイド", "灰燼一掃");
+const haidBurnDamage = candidatesFor(haidAsh).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("自分の火傷4ごとに最終ダイスのダメージ量+1"));
+check(!!haidBurnDamage && haidBurnDamage.value === 3 && haidBurnDamage.conditional &&
+  haidBurnDamage.targets.length === 1 && haidBurnDamage.targets[0] === 2 &&
+  ctx.api.flatDamage(haidAsh).flatDice.every(value => value === 0),
+  "Haid self-burn final-die scaling was counted as static or scoped incorrectly");
+
 // With all condition categories enabled, the appendix passive must add damage only
 // when the master conditional switch is enabled.
 el("includeConditional").checked = false;
@@ -429,7 +482,7 @@ const diagnosticCases=[
  diagnosticRow("東部センク3課フィクサー シュン","作法に忠実であれ")
 ];
 console.log(JSON.stringify({
-  checked: 54,
+  checked: 60,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
