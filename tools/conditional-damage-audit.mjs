@@ -256,6 +256,39 @@ check(!!toutetsuResCrit && toutetsuResCrit.conditional &&
   ctx.api.flatDamage(toutetsuShort).critDice.every(value => value === 0),
   "Tōtetsu resonance-scaled critical formula was not gated to the final die");
 
+// Team-transfer formula: the passive grants a ceiling but is only valid when its
+// transfer/formation condition is satisfied. It must never be a static +4 on every skill.
+const norman = findRow("南部ツヴァイ協会4課部長 ノーマン", "逆襲ノム！！");
+const normanTransfer = candidatesFor(norman).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("譲渡した保護と混乱保護") &&
+  x.origin === "別冊パッシブ");
+check(!!normanTransfer && normanTransfer.value === 4 && normanTransfer.conditional &&
+  normanTransfer.conditionCategories.includes("team") &&
+  ctx.api.flatDamage(norman).flatDice.every(value => value === 0),
+  "Norman's transferred-protection damage ceiling was counted as static or not collected: " +
+  JSON.stringify({candidate:normanTransfer,flat:ctx.api.flatDamage(norman)}));
+
+// Gabner: target must have used a defensive skill; do not include +3 as a guaranteed base value.
+const gabner = findRow("南部リウ協会5課部長 ガブナー", "靠撃");
+const gabnerDefense = candidatesFor(gabner).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+3") &&
+  x.targetConditions.some(t => t.kind === "targetAction" && t.value === "守備スキル使用"));
+check(!!gabnerDefense && gabnerDefense.value === 3 && gabnerDefense.conditional &&
+  ctx.api.flatDamage(gabner).flatDice.every(value => value === 0),
+  "Gabner's defense-skill target condition leaked into static damage: " +
+  JSON.stringify({candidate:gabnerDefense,flat:ctx.api.flatDamage(gabner)}));
+
+// Chrom: damage based on the ranks of discarded skills is conditional on this skill
+// surviving the discard selection, not a flat +5.
+const chrom = findRow("ロジックアトリエ所属フィクサー クロム", "おしゃべりな頭を吹き飛ばしてやろう");
+const chromDiscard = candidatesFor(chrom).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("捨てられたスキルのランクの合計だけダメージ量増加"));
+check(!!chromDiscard && chromDiscard.value === 5 && chromDiscard.conditional &&
+  chromDiscard.conditionCategories.includes("trigger") &&
+  ctx.api.flatDamage(chrom).flatDice.every(value => value === 0),
+  "Chrom's discard-rank conditional damage was assumed as static: " +
+  JSON.stringify({candidate:chromDiscard,flat:ctx.api.flatDamage(chrom)}));
+
 // Damage increases granted for the next round / after a match result must not be
 // folded into the current attack's static direct-damage value.
 const cherik = findRow("中指末姉 チェリク", "お仕置き");
@@ -343,7 +376,7 @@ const diagnosticCases=[
  diagnosticRow("東部センク3課フィクサー シュン","作法に忠実であれ")
 ];
 console.log(JSON.stringify({
-  checked: 43,
+  checked: 46,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
