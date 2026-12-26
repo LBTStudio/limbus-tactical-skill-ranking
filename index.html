@@ -515,7 +515,7 @@ const domain=(()=>{
       const fixedMeta=kind==="fixed"
        ? (original.match(/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)(?:\s*[~～〜]\s*(\d+))?/)||original.match(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/)||original.match(/(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/))
        : null;
-      const scaleMeta=String(kind).includes("scale")?original.match(/[（(]最大\s*(\d+)\s*[）)]/):null;
+      const scaleMeta=String(kind).toLowerCase().includes("scale")?original.match(/[（(]最大\s*(\d+)\s*[）)]/):null;
       const tail=fixedMeta||scaleMeta?{0:original}:original.match(/(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/);
       if(!tail)continue;
       const fixedRangeBefore=original.match(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/);
@@ -537,12 +537,12 @@ const domain=(()=>{
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
       }
-      const normalized=(kind==="fixed"||String(kind).includes("scale"))?"+1":tail[0].replace(/増加\s*/,"+").replace(/＋/g,"+").replace(/−/g,"-");
+      const normalized=(kind==="fixed"||String(kind).toLowerCase().includes("scale"))?"+1":tail[0].replace(/増加\s*/,"+").replace(/＋/g,"+").replace(/−/g,"-");
       const dummy="スキル威力"+normalized;
       const shadow=text.slice(0,m.index)+dummy+text.slice(m.index+original.length);
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
-      const formulaResourceCondition=String(kind).includes("scale")&&(
+      const formulaResourceCondition=String(kind).toLowerCase().includes("scale")&&(
        /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\//.test(original)||
        /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(hit?.context||timingLead)
       );
@@ -562,10 +562,10 @@ const domain=(()=>{
       if(!hasCondition)continue;
       const outgoingTargetDamage=/(?:敵|対象|相手)[^。\n]{0,18}に与えるダメージ量/.test(context);
       const baseHit=hit||{scope:"all",targets:Array.from({length:r.dieRows.length},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null};
-      const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"||String(kind).includes("scale")||consumptionCondition
-       ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"||String(kind).includes("scale")?false:baseHit.afterResolution,conditional:true,
-         conditionCategories:String(kind).includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),"resource"])]:baseHit.conditionCategories,
-         resourceScaling:String(kind).includes("scale")||consumptionCondition,resourceName:String(kind).includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
+      const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition
+       ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")?false:baseHit.afterResolution,conditional:true,
+         conditionCategories:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),"resource"])]:baseHit.conditionCategories,
+         resourceScaling:String(kind).toLowerCase().includes("scale")||consumptionCondition,resourceName:String(kind).toLowerCase().includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
       const hintedValue=Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit);
@@ -575,7 +575,7 @@ const domain=(()=>{
       const consumedAmount=consumedResource?Number(consumedResource[2]||consumedResource[4]||0):0;
       const consumedSupply=consumedResource?domain.resourceSupplyFor(r.persona,r.skill,consumedResource[1]):null;
       const insufficientConsumedResource=!!consumedResource&&(!consumedSupply?.known||consumedSupply.unresolved||Number(consumedSupply.total)<consumedAmount);
-      const value=insufficientConsumedResource?0:kind==="fixed"?fixedValue:String(kind).includes("scale")?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:resolvedDirect;
+      const value=insufficientConsumedResource?0:kind==="fixed"?fixedValue:String(kind).toLowerCase().includes("scale")?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:resolvedDirect;
       if(!Number.isFinite(value))continue;
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
