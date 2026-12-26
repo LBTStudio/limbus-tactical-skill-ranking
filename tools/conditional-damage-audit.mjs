@@ -98,7 +98,11 @@ check(ctx.api.flatDamage(campanella).flatDice.every(value => value === 0),
 const verite = findRow("マルチクラック事務所代表 ヴェリテ", "高圧斬断");
 const veriteBranchProbe = [...(verite.passCandidates || []), ...(verite.effectCandidates || [])]
   .filter(x => /マッチ威力|スキル威力/.test(String(x.label || "")))
-  .map(x => ({label:x.label, source:x.source, value:x.value, context:String(x.context||"").replace(/\\s/g,"").slice(0,90), origin:x.origin||""}));
+  .map(x => ({label:x.label, source:x.source, value:x.value, conditional:!!x.conditional, branchExcluded:!!x.branchExcluded, context:String(x.context||"").replace(/\\s/g,"").slice(0,90), origin:x.origin||""}));
+check(veriteBranchProbe.some(x => x.label.includes("マッチ威力") && x.branchExcluded),
+  "Verite alternative match-power branch was not held out of EV");
+check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origin === "別冊パッシブ" && x.branchExcluded),
+  "Verite alternative skill-power branch was not held out of EV");
 
 console.log(JSON.stringify({
   checked: 10,
