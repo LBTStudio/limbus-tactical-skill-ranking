@@ -613,7 +613,11 @@ const domain=(()=>{
    };
    const staticSkillText=stripConditionalDamage(stripDiscardBranches(skillText),null,"スキル効果");
    const staticDieTexts=dieTexts.map((raw,i)=>stripConditionalDamage(stripDiscardBranches(raw),i,"ダイス"+(i+1)));
-   const staticOther=other.map((raw,i)=>stripConditionalDamage(stripDiscardBranches(raw),null,"人格効果"+(i+1)));
+   const staticOther=other.map((raw,i)=>{
+    const alwaysText=norm(r.persona?.passive_always);
+    const origin=raw===ownPassive?"別冊パッシブ":raw===passiveEffectWithGate?"パッシブ":raw===alwaysText?"常時パッシブ":"人格効果"+(i+1);
+    return stripConditionalDamage(stripDiscardBranches(raw),null,origin);
+   });
    const resourceDamageSeen=new Set();
    const addMaxResourceDamage=(name,unit,amount)=>{
      const b=buffs.find(x=>String(x.name||"")===String(name||"")&&Number.isFinite(x.max));
