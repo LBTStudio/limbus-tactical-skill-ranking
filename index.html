@@ -544,7 +544,7 @@ const domain=(()=>{
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
       const context=String(hit?.context||timingLead).replace(dummy,original).replace(/\s/g,"");
       const formulaResourceCondition=String(kind).includes("scale")&&/(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\\s*\\/|減少したHP\\s*\\/)/.test(context+timingLead);
-      const consumptionCondition=kind==="fixed"&&/消費/.test(timingLead);
+      const consumptionCondition=/消費/.test(timingLead);
       const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
@@ -568,10 +568,11 @@ const domain=(()=>{
       const hintedValue=Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit);
       const resolvedDirect=directValue>0?Math.max(directValue,Number.isFinite(hintedValue)?hintedValue:0)
        :directValue<0?Math.min(directValue,Number.isFinite(hintedValue)?hintedValue:directValue):hintedValue;
-      const consumedResource=kind==="fixed"?timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)を(\\d+)消費/):null;
+      const consumedResource=timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\\s*(\\d+)|(\\s*)(\\d+)を)消費/);
+      const consumedAmount=consumedResource?Number(consumedResource[2]||consumedResource[4]||0):0;
       const consumedSupply=consumedResource?domain.resourceSupplyFor(r.persona,r.skill,consumedResource[1]):null;
-      const insufficientConsumedResource=!!consumedResource&&(!consumedSupply?.known||consumedSupply.unresolved||Number(consumedSupply.total)<Number(consumedResource[2]));
-      const value=kind==="fixed"?(insufficientConsumedResource?0:fixedValue):String(kind).includes("scale")?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:resolvedDirect;
+      const insufficientConsumedResource=!!consumedResource&&(!consumedSupply?.known||consumedSupply.unresolved||Number(consumedSupply.total)<consumedAmount);
+      const value=insufficientConsumedResource?0:kind==="fixed"?fixedValue:String(kind).includes("scale")?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:resolvedDirect;
       if(!Number.isFinite(value))continue;
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
