@@ -585,6 +585,8 @@ const domain=(()=>{
       const teamTransferFormula=/譲渡した保護と混乱保護/.test(original);
       const discardRankFormula=/このスキルが捨てられなければ|捨てられたスキルのランクの合計/.test(original+timingLead);
       const targetDefenseFormula=/守備スキルを使用した敵|防御スキルを使用した敵/.test(original+timingLead);
+      const speedComparisonFormula=/自分の速度が対象より高いなら/.test(original+timingLead);
+      const targetPoisonFormula=/対象に呪殺【毒】があるなら/.test(original+timingLead);
       const targetConsumedResource=/破裂|火傷|出血|沈潜|振動|束縛|麻痺|呪い|脆弱/.test(String(consumedResource?.[1]||""))&&!/(?:自分の|自身の|自分が)/.test(timingLead);
       const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た|このスキルが捨てられなければ|守備スキルを使用した敵|防御スキルを使用した敵|譲渡した保護)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition||reuseTrigger;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
@@ -602,7 +604,7 @@ const domain=(()=>{
       const baseHit=hit||{scope:"all",targets:Array.from({length:r.dieRows.length},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null};
       const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||consumptionCondition||reuseTrigger
        ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"||String(kind).toLowerCase().includes("scale")||reuseTrigger?false:baseHit.afterResolution,conditional:true,
-         conditionCategories:reuseTrigger?[...new Set([...(baseHit.conditionCategories||[]),"trigger"])]:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:targetConsumedResource?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
+         conditionCategories:reuseTrigger?[...new Set([...(baseHit.conditionCategories||[]),"trigger"])]:String(kind).toLowerCase().includes("scale")||consumptionCondition?[...new Set([...(baseHit.conditionCategories||[]),...(teamTransferFormula?["team"]:discardRankFormula?["trigger"]:targetDefenseFormula?["targetAction"]:(targetConsumedResource||speedComparisonFormula||targetPoisonFormula)?["targetStatus"]:["resource"])])]:baseHit.conditionCategories,
          resourceScaling:String(kind).toLowerCase().includes("scale")||consumptionCondition,resourceName:String(kind).toLowerCase().includes("scale")?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):consumptionCondition?(timingLead.match(/(?:自分の|対象の|自身の)?(あなたの盾|煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*\d+|\s*\d+を)消費/)?.[1]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
@@ -621,6 +623,7 @@ const domain=(()=>{
       if(/対象に呪殺【毒】があるなら/.test(context))targetScaleNames.push("呪殺【毒】");
       if(targetConsumedResource)targetScaleNames.push(String(consumedResource?.[1]||""));
       const targetActions=targetDefenseFormula?[{kind:"targetAction",value:"守備スキル使用"}]:[];
+      if(speedComparisonFormula)targetActions.push({kind:"targetSpeedComparison",value:"selfFasterThanTarget"});
       const namedMarks=[...context.matchAll(/(?:対象|敵|相手)が?(仕返し対象|復讐対象|指令対象)/g)].map(m=>m[1]);
       const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...targetScaleNames.map(value=>({kind:"targetStatus",value,minimum:targetConsumedResource?consumedAmount:undefined})),...targetActions,...namedMarks.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
       const localBefore=text.slice(Math.max(0,m.index-36),m.index);
