@@ -94,14 +94,14 @@ check(ctx.api.flatDamage(campanella).flatDice.every(value => value === 0),
   "next-round envy damage bonus leaked into the current attack");
 
 // Command Seal max 9 / 3 yields one +3 damage contribution, not +9 duplicate contributions.
-const rook = findRow("人差し指伝令：【紙片】ローク", "指令に従え");
-check(ctx.api.flatDamage(rook).flatDice.every(value => value === 3),
+const rookDamageScaleTest = findRow("人差し指伝令：【紙片】ローク", "指令に従え");
+check(ctx.api.flatDamage(rookDamageScaleTest).flatDice.every(value => value === 3),
   "Command Seal max/3 damage was not counted exactly once as +3");
 
 // Conditional critical damage on the last die must be collected and stay scoped there.
 const ege = findRow("人差し指遂行者：【紙片】エーゲ", "容赦なき処刑");
 const egeCrit = candidatesFor(ege).find(x =>
-  String(x.source || "").replace(/\\s/g,"").includes("クリティカルダメージ量+8"));
+  String(x.source || "").replace(/\s/g,"").includes("クリティカルダメージ量+8"));
 check(!!egeCrit && egeCrit.damageMetric === "crit" &&
   egeCrit.targets.includes(ege.dieRows.length - 1),
   "Ege conditional last-die critical +8 was not collected with correct scope");
@@ -109,14 +109,14 @@ check(!!egeCrit && egeCrit.damageMetric === "crit" &&
 // Target vibration scaling is conditional, not a flat unconditional +3.
 const toutetsu = findRow("カジノ警備員 トウテツ", "挙不者発見");
 const toutetsuDamage = candidatesFor(toutetsu).find(x =>
-  String(x.source || "").replace(/\\s/g,"").includes("ダメージ量+1"));
+  String(x.source || "").replace(/\s/g,"").includes("ダメージ量+1"));
 check(!!toutetsuDamage && toutetsuDamage.conditional,
   "Toutetsu target-vibration damage scaling was not collected as a condition");
 
 // Same-metric "代わりに" branches: keep the replacement value and exclude the prior one.
 function branchCandidate(row, phrase) {
   return [...(row.passCandidates || []), ...(row.effectCandidates || [])]
-    .find(x => String(x.source || "").replace(/\\s/g, "").includes(phrase));
+    .find(x => String(x.source || "").replace(/\s/g, "").includes(phrase));
 }
 const momo = findRow("20区ユロージヴィ団長 モモ", "あなたが犯人だね！");
 check(branchCandidate(momo, "スキルd値+2")?.branchExcluded === true,
@@ -135,7 +135,7 @@ check(branchCandidate(wCorpC, "スキル威力+1")?.branchExcluded === true,
   "W Corp C's <15 charge skill-power branch was not replaced by >=15");
 const teamLeader = findRow("20区ユロージヴィ 隊長", "犯人はあなただな！");
 const teamLeaderDieBranches = [...(teamLeader.passCandidates || []), ...(teamLeader.effectCandidates || [])]
-  .filter(x => /d値|d数/.test(String(x.label || "")) && /振動.{0,20}15未満/.test(String(x.context || "").replace(/\\s/g,"")));
+  .filter(x => /d値|d数/.test(String(x.label || "")) && /振動.{0,20}15未満/.test(String(x.context || "").replace(/\s/g,"")));
 check(teamLeaderDieBranches.some(x => x.branchExcluded === true),
   "Uroboros leader's <15 vibration d-value branch was not excluded: " +
   JSON.stringify(teamLeaderDieBranches.map(x => ({source:x.source,context:x.context,branchExcluded:x.branchExcluded,origin:x.origin}))));
@@ -145,7 +145,7 @@ check(teamLeaderDieBranches.some(x => x.branchExcluded === true),
 const verite = findRow("マルチクラック事務所代表 ヴェリテ", "高圧斬断");
 const veriteBranchProbe = [...(verite.passCandidates || []), ...(verite.effectCandidates || [])]
   .filter(x => /マッチ威力|スキル威力/.test(String(x.label || "")))
-  .map(x => ({label:x.label, source:x.source, value:x.value, conditional:!!x.conditional, branchExcluded:!!x.branchExcluded, context:String(x.context||"").replace(/\\s/g,"").slice(0,90), origin:x.origin||""}));
+  .map(x => ({label:x.label, source:x.source, value:x.value, conditional:!!x.conditional, branchExcluded:!!x.branchExcluded, context:String(x.context||"").replace(/\s/g,"").slice(0,90), origin:x.origin||""}));
 check(veriteBranchProbe.some(x => x.label.includes("マッチ威力") && x.branchExcluded),
   "Verite alternative match-power branch was not held out of EV");
 check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origin === "別冊パッシブ" && x.branchExcluded),
