@@ -1971,6 +1971,29 @@ function addPersona(p){
      if(Array.isArray(reasons)&&!reasons.includes(message))reasons.push(message);
     }
    }
+   // Same-metric replacement can also be written "5以上ならマッチ威力+5へ変更"
+   // without the literal word "代わりに". Exclude only the preceding value.
+   const changeRe=new RegExp(branchMetricRe.source+"(?=へ変更|に変更)","g");
+   for(const change of text.matchAll(changeRe)){
+    const altMetric=change[0],at=change.index,altKind=branchKindFromMetric(altMetric);
+    const prior=text.slice(Math.max(0,at-160),at);
+    const previous=[...prior.matchAll(new RegExp(branchMetricRe.source,"g"))].pop();
+    if(!previous||!altKind||branchKindFromMetric(previous[0])!==altKind)continue;
+    if(!/(?:なら|ならば|の場合|未満|以上|以下|超|高ければ|低ければ|状態|であれば|あれば)/.test(prior.slice(-90)))continue;
+    for(const x of (r[source.field]||[])){
+     if(branchKindFromCandidate(x)!==altKind)continue;
+     if(source.field==="passCandidates"&&String(x.origin||"")!==source.origin)continue;
+     const src=normalizeBranchText(x.source);
+     const metricCore=normalizeBranchText(previous[0]).replace(/[（(]最大\d+[）)]/g,"");
+     const exact=src&&(src===metricCore||src.startsWith(metricCore)||metricCore.startsWith(src));
+     const metricAt=text.indexOf(previous[0],Math.max(0,at-160));
+     const lead=text.slice(Math.max(0,metricAt-24),metricAt);
+     const signal=lead.slice(-10),ctx=normalizeBranchText(x.context);
+     if(!exact&&!(signal.length>=5&&ctx.includes(signal)))continue;
+     x.branchExcluded=true;
+     x.conditional=true;
+    }
+   }
   }
  }
 for(const r of records){
