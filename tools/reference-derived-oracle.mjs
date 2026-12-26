@@ -122,12 +122,18 @@ const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN
 // ---------------------------------------------------------------------------
 // doc 22-32, 43-57, 61, 69, 73, 85, 86: flat damage from one clause.
 // ---------------------------------------------------------------------------
+function hasNonAutomaticDamageCondition(text){
+  const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
+  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+}
 function flatFromClause(raw){
   // doc 35: 他者への付与は除外
   if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(raw))||
      /味方に[^。]{0,20}ダメージ量/.test(String(raw))||
      /味方のダメージ量/.test(String(raw)))return 0;
   const original=String(raw);
+  if(hasNonAutomaticDamageCondition(original))return 0; // condition-state effects are compared as separate candidates, not guaranteed base EV
+
   // doc 81 + 162: 「1ごとにダメージ量+1\n3以上なら」を +1 と条件 3以上なら に分離
   let c=String(raw).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
   // doc 35: クリティカル成功時に味方へ与えるダメージは除外
@@ -219,6 +225,7 @@ function flatFromClause(raw){
 // doc 25 + 29: crit damage. 味方クリティカルは明示的自我除外時のみ除外 (user correction).
 // ---------------------------------------------------------------------------
 function critFromClause(c,resource){
+  if(hasNonAutomaticDamageCondition(c))return 0;
   if(/被クリティカル|受け|SAN|[%％]|次のR|次R/.test(c))return 0;
   if(/クリティカルダメージ(?:量)?[^。]{0,15}を付与/.test(c))return 0;
   let v=0;
