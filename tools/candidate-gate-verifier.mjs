@@ -133,7 +133,7 @@ for(const r of ctx.api.records){
     total++;
     const tv=ctx.api.candidateValue(x),rv=refValue(x);
     if(tv!==rv&&badV.length<30)badV.push({p:r.persona.name,s:r.skill.name,src:x.source,label:x.label,tv,rv,unresolved:x.unresolved,ctx:String(x.context||"").slice(0,100)});
-    const tg=ctx.api.conditionModifierEnabled(x),rg=refGate(x,r.skill);
+    const tg=ctx.api.conditionModifierEnabled(x),rg=refGate(x,r.skill,r.persona);
     if(tg!==rg&&badG.length<30)badG.push({p:r.persona.name,s:r.skill.name,src:x.source,label:x.label,tg,rg,after:x.afterResolution,excl:x.excludedRecipient,unres:x.recipientUnresolved,cats:x.conditionCategories,origin:x.origin,passivesLen:String(r.persona.passives||"").length,rawPassivesLen:String(r.persona.raw?.passives||"").length,branchHelper:crossMetricBranchExcluded(r.persona,r.skill,x),passiveSnippet:String(r.persona.passives||r.persona.raw?.passives||"").replace(/\\s/g,"").slice(0,260)});
   }
 }
