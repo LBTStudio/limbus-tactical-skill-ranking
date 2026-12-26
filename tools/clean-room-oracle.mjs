@@ -96,7 +96,7 @@ function dropReplaced(text,kind){
 // doc 16-37, 43-57: flat damage from a clause
 function hasNonAutomaticDamageCondition(text){
  const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
- return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+ return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
 }
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
@@ -111,7 +111,7 @@ function flatClause(c){
  if(/攻撃後/.test(c)&&/「[^」]*ダメージ[^」]*」/.test(c)&&/付与/.test(c))return 0;
  if(/次のRに[^。]{0,40}ダメージ量[^。]{0,20}を得る/.test(c))return 0;
  let v=0;
- for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;
+ for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])+Number(m[1]))/2;
  for(const m of c.matchAll(/(?:与)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g)){
   const before=c.slice(Math.max(0,m.index-25),m.index);
   if(/対象数\d+名ごとに\s*$/.test(before))continue; // doc 86 one-per-target not doubled
@@ -130,7 +130,7 @@ function flatClause(c){
   const tm=after.match(/^\s*を\s*(\d+)\s*回/); // doc 46 fixed-damage repeats
   v+=(cap?Number(cap[1]):Number(m[1]))*(tm?Number(tm[1]):1);
  }
- for(const m of c.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);if(!/を受け|軽減|無効|防ぐ|耐える/.test(near)&&/を与え|的中時|対象に/.test(near))v+=(Number(m[2])-Number(m[1]))/2;}
+ for(const m of c.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);if(!/を受け|軽減|無効|防ぐ|耐える/.test(near)&&/を与え|的中時|対象に/.test(near))v+=(Number(m[2])+Number(m[1]))/2;}
  for(const m of c.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){
   const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);
   if(!/を与え|的中時|対象に|互いに与え/.test(near))continue;
@@ -173,6 +173,12 @@ function makeRecords(){
  return out;
 }
 const records=makeRecords();
+function stripDiscardBranches(raw){
+  let text=String(raw||"");
+  const parts=text.split(/(?=\n|。)|(?=(?:戦闘開始時|舞台開始時|R開始時|R終了時|使用時|使用前|使用後|攻撃前|攻撃後|攻撃時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|過半数的中時|敵討伐時|クリティカル成功時|クリティカル失敗時|相殺時|被攻撃時)[:：])/);
+  text=parts.filter(x=>!/(?:このスキル|この戦術スキル)が捨てられたなら/.test(x)).join("");
+  return text.replace(/このRで捨てたスキルランクに応じて以下の効果[\s\S]*?(?=\n(?=(?:使用時|使用前|攻撃前|攻撃後|戦闘開始時|R開始時|R終了時)[:：])|$)/g,"");
+}
 function oracleFlat(r){
  const {p,sk}=r,n=(sk.dice||[]).length||1;
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
@@ -185,7 +191,7 @@ function oracleFlat(r){
  const rawBuffs=[...(p.unique_buffs||[]),...(p.unique||[])].map(b=>({...b,desc:owned(b.name,b.desc||"",b.effect||"")}));
  const selfText=[p.passive_effect,p.passive_always,passiveBlock].filter(Boolean).join(" ").replace(/\\s/g,"");
  const buffs=rawBuffs.filter(b=>b.name!=="武器"&&!(String(b.desc||"").replace(/\\s/g,"").length>=4&&selfText.includes(String(b.desc||"").replace(/\\s/g,""))));
- const all=[String(sk.effect||""),String(p.passive_effect||""),String(p.passive_always||""),passiveBlock,...buffs.map(b=>scopeSlot(b.desc||"",sk))];
+ const all=[stripDiscardBranches(String(sk.effect||"")),[p.passive_cond,p.passive_effect].filter(Boolean).join("\n"),String(p.passive_always||""),passiveBlock,...buffs.map(b=>scopeSlot(stripDiscardBranches(b.desc||""),sk))];
  const allyText=[sk.effect||"",...(sk.dice||[]).map(d=>d.effect||""),(p.passive_effect||""),(p.passive_always||""),passiveBlock].join("\\n");
  const explicitAlly=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
   for(const [ti,t] of all.entries()){
@@ -199,6 +205,8 @@ function oracleFlat(r){
     for(const i of targets)flat[i]+=fv;
    }
    for(const c of clauses(critText)){
+    const previousLine=String(t).slice(0,Math.max(0,String(t).indexOf(c))).split("\n").pop()||"";
+    if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件)/.test(previousLine))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
@@ -208,7 +216,7 @@ function oracleFlat(r){
   }
   // doc 16-25: die-effect damage and crit apply to that die only
   for(let i=0;i<n;i++){
-   const t=scopeSlot(String(sk.dice[i].effect||""),sk);
+   const t=scopeSlot(stripDiscardBranches(String(sk.dice[i].effect||"")),sk);
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
    for(const c of clauses(flatText)){
     const fv=flatClause(c);
