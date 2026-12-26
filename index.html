@@ -1922,7 +1922,7 @@ function addPersona(p){
   if(r.persona!==p)continue;
   for(const source of branchSourcesFor(r)){
    const text=normalizeBranchText(source.text);
-   if(!text||!text.includes("代わりに"))continue;
+   if(!text)continue;
    const markers=[...text.matchAll(/代わりに/g)];
    for(const marker of markers){
     const at=marker.index;
