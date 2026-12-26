@@ -68,7 +68,7 @@ function clauses(text){
     .replace(/\n/g,"")
     .replace(/[（(]\s*最大\s*\n\s*(\d+)\s*[）)]/g,"（最大$1）")
     .replace(/[（(]\s*最大\s*(\d+)\s*[）)]/g,"（最大$1）").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"")
-  const re=new RegExp("(?=(?:"+TIMING+")[:：])|[。\\u000A]");
+  const re=new RegExp("(?<!一方)(?<!再使用)(?<!クリティカル)(?<!過半数)(?<!マッチ勝利)(?<!マッチ敗北)(?=(?:"+TIMING+")[:：])|[。\\u000A]");
   return joined.split(re).map(x=>x.trim()).filter(Boolean);
 }
 
