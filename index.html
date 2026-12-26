@@ -1898,8 +1898,17 @@ function addPersona(p){
  // candidates for explanation but exclude both from EV.
  const normalizeBranchText=text=>String(text||"").replace(/\s/g,"");
  const branchMetricRe=/(クリティカルダメージ(?:量)?|ダメージ量|マッチ威力|スキル威力|(?:斬撃|貫通|打撃|銃撃)?威力|d値|d数)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
- const branchKindFromMetric=metric=>/クリティカル/.test(metric)?"crit":/マッチ威力/.test(metric)?"match":/ダメージ量/.test(metric)?"damage":/d値|d数/.test(metric)?"dice":"power";
- const branchKindFromCandidate=x=>/クリティカル/.test(String(x.label||""))?"crit":/マッチ威力/.test(String(x.label||""))?"match":/ダメージ量/.test(String(x.label||""))?"damage":/d値|d数/.test(String(x.label||""))?"dice":/威力/.test(String(x.label||""))?"power":"";
+ const branchKindFromMetric=metric=>{
+  if(/クリティカル/.test(metric))return "crit";
+  if(/ダメージ量/.test(metric))return "damage";
+  if(/マッチ威力/.test(metric))return "matchPower";
+  if(/スキル威力|(?:斬撃|貫通|打撃|銃撃)?威力/.test(metric))return "skillPower";
+  if(/マッチd値|マッチd数/.test(metric))return "matchDice";
+  if(/スキルd値|スキルd数/.test(metric))return "skillDice";
+  if(/d値|d数/.test(metric))return "skillDice";
+  return "";
+ };
+ const branchKindFromCandidate=x=>branchKindFromMetric(String(x.source||x.label||""));
  const branchSourcesFor=(r)=>[
   {text:r.persona?.passive_effect,field:"passCandidates",origin:"パッシブ"},
   {text:r.persona?.passive_always,field:"passCandidates",origin:"常時パッシブ"},
@@ -1927,8 +1936,7 @@ function addPersona(p){
     const previous=priorMatches[priorMatches.length-1];
     if(!previous)continue;
     const previousMetric=previous[0],previousKind=branchKindFromMetric(previousMetric);
-    if(previousKind===altKind)continue; // same-metric replacement is handled by dropReplaced
-    const clause=prior.slice(Math.max(0,prior.lastIndexOf("。")+1));
+    if(!previousKind||!altKind)continue;
     const conditionContext=prior.slice(Math.max(0,prior.length-90));
     if(!/(?:なら|ならば|の場合|未満|以上|以下|超|高ければ|低ければ|状態|であれば|あれば)/.test(conditionContext))continue;
     const markCandidate=(candidate,metric,kind)=>{
@@ -1951,10 +1959,14 @@ function addPersona(p){
     let left=0,right=0;
     for(const x of (r[source.field]||[])){
      if(markCandidate(x,previousMetric,previousKind))left++;
-     if(markCandidate(x,altMetric,altKind))right++;
+     // A same-metric "代わりに" is a replacement: exclude the prior value only.
+     // Different metrics remain mutually exclusive when the text explicitly says so.
+     if(previousKind!==altKind&&markCandidate(x,altMetric,altKind))right++;
     }
-    if(left&&right){
-     const message="排他分岐（状態未確定・両候補をEVから保留）: "+previousMetric+" / 代わりに "+altMetric;
+    if(left){
+     const message=previousKind===altKind
+      ?"置換分岐（置換前を除外）: "+previousMetric+" → "+altMetric
+      :"排他分岐（状態未確定・両候補をEVから保留）: "+previousMetric+" / 代わりに "+altMetric;
      const reasons=source.field==="passCandidates"?r.passReasons:r.effectReasons;
      if(Array.isArray(reasons)&&!reasons.includes(message))reasons.push(message);
     }
