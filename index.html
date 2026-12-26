@@ -563,7 +563,7 @@ const domain=(()=>{
          resourceScaling:kind==="scale",resourceName:kind==="scale"?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
-      const value=kind==="fixed"?fixedValue:kind==="scale"?Number(scaleMeta?.[1]||0):!hit&&nextDieBonus?directValue:(Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit));
+      const value=kind==="fixed"?fixedValue:kind==="scale"?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:(Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit));
       if(!Number.isFinite(value))continue;
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
