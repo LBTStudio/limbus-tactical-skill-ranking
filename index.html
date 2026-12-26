@@ -455,7 +455,17 @@ const domain=(()=>{
     return t;
    };
    const damageModifierApplies=(text,index,at)=>{
-    const before=String(text||"").slice(Math.max(0,at-42),at).replace(/\s/g,"");
+    const src=String(text||"");
+    const before=src.slice(Math.max(0,at-42),at).replace(/\s/g,"");
+    const clauseStart=Math.max(src.lastIndexOf("。",at-1),src.lastIndexOf("\\n",at-1))+1;
+    const clauseEndCandidates=[src.indexOf("。",at),src.indexOf("\\n",at)].filter(x=>x>=0);
+    const clauseEnd=clauseEndCandidates.length?Math.min(...clauseEndCandidates):src.length;
+    const lead=src.slice(clauseStart,at).replace(/\\s/g,"");
+    const tail=src.slice(at,clauseEnd);
+    const recipient=/((?:ランダムな|自分以外の|自分を除く)?(?:親指所属の|W社所属の|味方|対象|敵|相手|前方|後方|両隣|キャラクター)[^、。\\n]{0,24}に)$/.test(lead);
+    // 「対象にダメージ量増加2と脆弱3を付与」のような受益者向けバフを、
+    // 対象へ与える攻撃ダメージと誤認しない。ダメージ命中の「与える」は除外しない。
+    if(recipient&&/(?:を付与|付与する|付与)/.test(tail))return false;
     if(/固定(?:HP)?ダメ[ー―]?ジで与える$/.test(before)){
      if(index==null)return false;
      const ownDie=dieTexts[index]||"";
