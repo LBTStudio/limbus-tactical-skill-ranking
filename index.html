@@ -543,7 +543,7 @@ const domain=(()=>{
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
       const context=String(hit?.context||timingLead).replace(dummy,original).replace(/\s/g,"");
-      const formulaResourceCondition=String(kind).includes("scale")&&/(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\\s*\\/|減少したHP\\s*\\/)/.test(context+timingLead);
+      const formulaResourceCondition=String(kind).includes("scale")&&/(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(context+timingLead);
       const consumptionCondition=/消費/.test(timingLead);
       const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
@@ -568,7 +568,7 @@ const domain=(()=>{
       const hintedValue=Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit);
       const resolvedDirect=directValue>0?Math.max(directValue,Number.isFinite(hintedValue)?hintedValue:0)
        :directValue<0?Math.min(directValue,Number.isFinite(hintedValue)?hintedValue:directValue):hintedValue;
-      const consumedResource=timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\\s*(\\d+)|(\\s*)(\\d+)を)消費/);
+      const consumedResource=timingLead.match(/(?:自分の|対象の|自身の)?(煙|充電|呼吸|弾丸|残弾|血餐|血染|電圧|振動|火傷|破裂|沈潜)(?:を\s*(\d+)|(\s*)(\d+)を)消費/);
       const consumedAmount=consumedResource?Number(consumedResource[2]||consumedResource[4]||0):0;
       const consumedSupply=consumedResource?domain.resourceSupplyFor(r.persona,r.skill,consumedResource[1]):null;
       const insufficientConsumedResource=!!consumedResource&&(!consumedSupply?.known||consumedSupply.unresolved||Number(consumedSupply.total)<consumedAmount);
@@ -592,7 +592,7 @@ const domain=(()=>{
     };
     collect("scale",/(?:嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴(?:数|\s*\/\s*\d+)?だけダメージ量(?:が)?増加(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("critScale",/クリティカルダメージ(?:量)?\s*\+\s*[（(]\s*対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/\s*\d+\s*[）)]\s*[（(]最大\s*\d+\s*[）)]/g);
-    collect("scale",/減少したHP\\s*\\/\\s*\\d+だけダメージ量\\s*\\+\\s*\\d+\\s*[（(]最大\\s*\\d+\\s*[）)]/g);
+    collect("scale",/減少したHP\s*\/\s*\d+だけダメージ量\s*\+\s*\d+\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("fixed",/(?:固定(?:HP)?ダメ[ー―]?ジ\s*\d+(?:\s*[~～〜]\s*\d+)?|\d+\s*[~～〜]\s*\d+\s*の固定(?:HP)?ダメ[ー―]?ジ|\d+\s*の固定(?:HP)?ダメ[ー―]?ジ)\s*を与える/g);
     collect("crit",/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("flat",/(?<!クリティカル)(?:与)?ダメージ量\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
