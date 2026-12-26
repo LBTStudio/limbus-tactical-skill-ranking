@@ -465,7 +465,7 @@ const domain=(()=>{
     const lead=src.slice(clauseStart,at).replace(/\s/g,"");
     const tail=src.slice(at,clauseEnd);
     if(/捨てられたなら|このRで捨てたスキルランク|1d100[^。\n]{0,30}最大値|土気低下効果/.test(lead))return false;
-    if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|共鳴数|嫉妬共鳴/.test(lead))return false;
+    if(/なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|共鳴数|嫉妬共鳴|一方攻撃時|消費した|消費し|減少したHP/.test(lead))return false;
     const nextDieTiming=/次の(?:再使用)?ダイス/.test(lead);
     const postResolution=/(?:マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時|次のR|次R)/.test(lead);
     if(postResolution&&!nextDieTiming)return false;
@@ -528,9 +528,9 @@ const domain=(()=>{
       const timingLead=text.slice(Math.max(text.lastIndexOf("。",m.index-1),text.lastIndexOf("\n",m.index-1))+1,m.index).replace(/\s/g,"");
       // Ordinary on-hit fixed HP damage is already part of the attack, not a
       // conditional bonus. Leave it in the static text for capped() to count.
-      const simpleOnHitFixed=kind==="fixed"&&/的中時/.test(timingLead)&&
-       !/(?:なら|ならば|であれば|あれば|場合|状態|対象|敵|相手|最大値|1d100|追加|捨てられ|再使用|再使用的中|攻撃後|戦闘開始時|R開始時|R終了時)/.test(timingLead);
-      if(simpleOnHitFixed)continue;
+      const simpleOnHitEffect=/(?:的中時|クリティカル成功時)/.test(timingLead)&&
+       !/(?:次のダイス|次R|次のR|なら|ならば|であれば|あれば|場合|状態|対象|敵|相手|最大値|1d100|追加|捨てられ|再使用|過半数|マッチ勝利|マッチ敗北|攻撃後|戦闘開始時|R開始時|R終了時)/.test(timingLead);
+      if(simpleOnHitEffect)continue;
       const nextDieTiming=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       const deferredTiming=/(?:次のR|次R|マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時)/.test(timingLead);
       if(deferredTiming&&!nextDieTiming){
@@ -548,7 +548,7 @@ const domain=(()=>{
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       // Judge event timing from the modifier's own source line, not a wider
       // context window that may include a previous, unrelated event line.
-      const deferredDamage=/次のR|次R|マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(timingLead)||(/的中時/.test(timingLead)&&kind!=="fixed"&&!nextDieBonus);
+      const deferredDamage=/次のR|次R|マッチ敗北時|敵討伐時|再使用的中時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時/.test(timingLead)||(/的中時/.test(timingLead)&&kind!=="fixed"&&!nextDieBonus&&!simpleOnHitEffect);
       if(deferredDamage){
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
