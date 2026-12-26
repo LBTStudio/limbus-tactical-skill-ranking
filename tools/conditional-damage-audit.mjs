@@ -400,6 +400,28 @@ check(!!chromDiscard && chromDiscard.value === 5 && chromDiscard.conditional &&
   "Chrom's discard-rank conditional damage was assumed as static: " +
   JSON.stringify({candidate:chromDiscard,flat:ctx.api.flatDamage(chrom)}));
 
+// Lost-HP proportional damage from the appendix passive is a conditional
+// maximum candidate, not a guaranteed static +5.
+const shueKampanella = findRow("シュエ家家主候補 カンパネルラ", "こっち来んな");
+const lostHpBonus = candidatesFor(shueKampanella).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("失ったHP10ごとに与ダメージ量+1") &&
+  String(x.origin||"").includes("別冊パッシブ"));
+check(!!lostHpBonus && lostHpBonus.value === 5 && lostHpBonus.conditional &&
+  ctx.api.flatDamage(shueKampanella).flatDice.every(value => value === 0),
+  "Kampanella lost-HP passive was counted as unconditional +5: " +
+  JSON.stringify({candidate:lostHpBonus,flat:ctx.api.flatDamage(shueKampanella)}));
+
+// Gabner's "rupture count" clause is a target-state formula capped at 15.
+const gabnerRupture = findRow("ジア家家主候補 ガブナー", "呪殺殺到");
+const ruptureFormula = candidatesFor(gabnerRupture).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("破裂の数だけダメージ量増加") &&
+  x.value === 15);
+check(!!ruptureFormula && ruptureFormula.conditional &&
+  ruptureFormula.targetConditions.some(x => x.kind === "targetStatus" && x.value === "破裂") &&
+  ctx.api.flatDamage(gabnerRupture).flatDice.every(value => value === 0),
+  "Gabner target rupture-count damage was counted as unconditional +15: " +
+  JSON.stringify({candidate:ruptureFormula,flat:ctx.api.flatDamage(gabnerRupture)}));
+
 // Damage increases granted for the next round / after a match result must not be
 // folded into the current attack's static direct-damage value.
 const cherik = findRow("中指末姉 チェリク", "お仕置き");
