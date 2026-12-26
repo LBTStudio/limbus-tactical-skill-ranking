@@ -543,7 +543,7 @@ const domain=(()=>{
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
       const formulaResourceCondition=String(kind).toLowerCase().includes("scale")&&(
-       /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\//.test(original)||
+       /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ/.test(original)||
        /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(hit?.context||timingLead)
       );
       const context=String(formulaResourceCondition?original:(hit?.context||timingLead)).replace(dummy,original).replace(/\s/g,"");
@@ -595,6 +595,7 @@ const domain=(()=>{
     };
     collect("scale",/(?:嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴(?:数|\s*\/\s*\d+)?だけダメージ量(?:が)?増加(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("critScale",/クリティカルダメージ(?:量)?\s*\+\s*[（(]\s*対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/\s*\d+\s*[）)]\s*[（(]最大\s*\d+\s*[）)]/g);
+        collect("critScale",/(?:傲慢|暴食|憂鬱|憤怒|嫉妬|色欲|怠惰)?共鳴数だけクリティカルダメージ(?:量)?増加\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("scale",/減少したHP\s*\/\s*\d+だけダメージ量\s*\+\s*\d+\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("fixed",/(?:固定(?:HP)?ダメ[ー―]?ジ\s*\d+(?:\s*[~～〜]\s*\d+)?|\d+\s*[~～〜]\s*\d+\s*の固定(?:HP)?ダメ[ー―]?ジ|\d+\s*の固定(?:HP)?ダメ[ー―]?ジ)\s*を与える/g);
     collect("crit",/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
