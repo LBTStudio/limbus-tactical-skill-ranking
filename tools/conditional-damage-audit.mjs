@@ -148,6 +148,29 @@ const benisakuraResonance = findRow("中指長弟 ベニサクラ", "貴様ら�
 check(ctx.api.flatDamage(benisakuraResonance).flatDice.every(value => value === 0),
   "Benisakura resonance-count damage was calculated as its max cap");
 
+// Ordinary on-hit fixed HP damage is part of the current attack's expected damage.
+const cherikTen = findRow("中指末姉 チェリク", "十倍返し");
+check(JSON.stringify(ctx.api.flatDamage(cherikTen).flatDice) === JSON.stringify([5,5]),
+  "ordinary on-hit fixed HP damage +5 per die was not counted in the base attack");
+check(!candidatesFor(cherikTen).some(x => String(x.source||"").replace(/\\s/g,"").includes("固定HPダメージ5を与える")),
+  "ordinary on-hit fixed HP damage was unnecessarily moved to conditional candidates");
+
+const eschkaOpen = findRow("ぽんぽん派ボス エシュカ", "少し本気で…");
+check(JSON.stringify(ctx.api.flatDamage(eschkaOpen).flatDice) === JSON.stringify([3,3,3,3]),
+  "ordinary on-hit fixed HP damage +3 per die was not counted");
+const eschkaKill = findRow("ぽんぽん派ボス エシュカ", "じゃ、殺りましょうか");
+check(ctx.api.flatDamage(eschkaKill).flatDice[0] === 7,
+  "ordinary on-hit fixed HP damage +7 was not counted");
+const chromeCut = findRow("ぽんぽん派構成員 クロム", "滅多斬り");
+check(ctx.api.flatDamage(chromeCut).flatDice[0] === 5,
+  "ordinary on-hit fixed HP damage +5 was not counted");
+const meoDouble = findRow("ぽんぽん派構成員 メオ", "滅多打ち");
+check(JSON.stringify(ctx.api.flatDamage(meoDouble).flatDice) === JSON.stringify([3,2,2]),
+  "multi-die ordinary on-hit fixed damage was not applied to the correct dice");
+const meoAmbush = findRow("ぽんぽん派構成員 メオ", "不意打ち");
+check(ctx.api.flatDamage(meoAmbush).flatDice.every(value => value === 0),
+  "one-sided attack damage bonus was assumed unconditionally");
+
 // A hit on die 1 grants the critical modifier to die 2; it is not unconditional
 // and must not be placed on the source die.
 const wuda = findRow("人差し指 遂行者：【紙片】ウダ", "純信");
@@ -232,7 +255,7 @@ check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origi
   "Verite alternative skill-power branch was not held out of EV");
 
 console.log(JSON.stringify({
-  checked: 30,
+  checked: 36,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
