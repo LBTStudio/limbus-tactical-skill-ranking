@@ -93,6 +93,26 @@ const campanella = findRow("中指末弟 カンパネルラ", "浴びせ蹴り")
 check(ctx.api.flatDamage(campanella).flatDice.every(value => value === 0),
   "next-round envy damage bonus leaked into the current attack");
 
+// Command Seal max 9 / 3 yields one +3 damage contribution, not +9 duplicate contributions.
+const rook = findRow("人差し指伝令：【紙片】ローク", "指令に従え");
+check(ctx.api.flatDamage(rook).flatDice.every(value => value === 3),
+  "Command Seal max/3 damage was not counted exactly once as +3");
+
+// Conditional critical damage on the last die must be collected and stay scoped there.
+const ege = findRow("人差し指遂行者：【紙片】エーゲ", "容赦なき処刑");
+const egeCrit = candidatesFor(ege).find(x =>
+  String(x.source || "").replace(/\\s/g,"").includes("クリティカルダメージ量+8"));
+check(!!egeCrit && egeCrit.damageMetric === "crit" &&
+  egeCrit.targets.includes(ege.dieRows.length - 1),
+  "Ege conditional last-die critical +8 was not collected with correct scope");
+
+// Target vibration scaling is conditional, not a flat unconditional +3.
+const toutetsu = findRow("カジノ警備員 トウテツ", "挙不者発見");
+const toutetsuDamage = candidatesFor(toutetsu).find(x =>
+  String(x.source || "").replace(/\\s/g,"").includes("ダメージ量+1"));
+check(!!toutetsuDamage && toutetsuDamage.conditional,
+  "Toutetsu target-vibration damage scaling was not collected as a condition");
+
 // Same-metric "代わりに" branches: keep the replacement value and exclude the prior one.
 function branchCandidate(row, phrase) {
   return [...(row.passCandidates || []), ...(row.effectCandidates || [])]
@@ -132,7 +152,7 @@ check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origi
   "Verite alternative skill-power branch was not held out of EV");
 
 console.log(JSON.stringify({
-  checked: 16,
+  checked: 19,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
