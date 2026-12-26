@@ -259,8 +259,7 @@ function damageForSkill(persona,skill){
   }
   // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
   const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
-  const critExtra=[critOnlyText(passiveBlock),...rawBuffs.map(b=>critOnlyText(b.desc))].join("\n");
-  for(const c of clauses(critExtra)){const k=critFromClause(c,null);for(let i=0;i<diceCount;i++)crit[i]+=k;}
+  // passiveBlock and owned rawBuffs are already included in texts above; do not add them twice here.
   for(const m of String(skill.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
    const b=[...(persona.unique_buffs||[]),...(persona.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
    if(b)for(let i=0;i<diceCount;i++)crit[i]+=b.max*Number(m[1]);
