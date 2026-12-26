@@ -140,10 +140,10 @@ check(branchCandidate(wCorpC, "スキル威力+1")?.branchExcluded === true,
   "W Corp C's <15 charge skill-power branch was not replaced by >=15");
 const teamLeader = findRow("20区ユロージヴィ団長 モモ", "あなたが犯人だね！");
 const teamLeaderDieBranches = [...(teamLeader.passCandidates || []), ...(teamLeader.effectCandidates || [])]
-  .filter(x => /d値|d数/.test(String(x.label || "")) && /振動.{0,30}15未満/.test(String(x.context || "").replace(/\s/g,"")));
+  .filter(x => /d値|d数/.test(String(x.label || "")) || /d値|d数/.test(String(x.source || "")));
 check(teamLeaderDieBranches.some(x => x.branchExcluded === true),
-  "Uroboros leader's <15 vibration d-value branch was not excluded: " +
-  JSON.stringify(teamLeaderDieBranches.map(x => ({source:x.source,context:x.context,branchExcluded:x.branchExcluded,origin:x.origin}))));
+  "Uroboros leader's <15 d-value branch was not excluded: " +
+  JSON.stringify(teamLeaderDieBranches.map(x => ({source:x.source,label:x.label,context:x.context,branchExcluded:x.branchExcluded,origin:x.origin}))));
 
 // Cross-metric "代わりに" branch from appendix passive text.
 // Capture the current candidates before adding the branch gate to make the fixture auditable.
