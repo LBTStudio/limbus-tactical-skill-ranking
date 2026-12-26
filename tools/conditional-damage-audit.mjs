@@ -93,6 +93,30 @@ const campanella = findRow("中指末弟 カンパネルラ", "浴びせ蹴り")
 check(ctx.api.flatDamage(campanella).flatDice.every(value => value === 0),
   "next-round envy damage bonus leaked into the current attack");
 
+// Same-metric "代わりに" branches: keep the replacement value and exclude the prior one.
+function branchCandidate(row, phrase) {
+  return [...(row.passCandidates || []), ...(row.effectCandidates || [])]
+    .find(x => String(x.source || "").replace(/\\s/g, "").includes(phrase));
+}
+const momo = findRow("20区ユロージヴィ団長 モモ", "あなたが犯人だね！");
+check(branchCandidate(momo, "スキルd値+2")?.branchExcluded === true,
+  "Momo's <15 d-value branch was not replaced by the >=15 branch");
+const anise = findRow("南部リウ協会5課フィクサー アニス", "メイド道南部陸式-鼓腹撃壌");
+check(branchCandidate(anise, "マッチ威力+3")?.branchExcluded === true,
+  "Anise's emotion-level 3 match-power branch was not replaced by level 5");
+const hank = findRow("南部リウ協会6課フィクサー ハンク", "旋炎体脚");
+check(branchCandidate(hank, "マッチd値+1")?.branchExcluded === true,
+  "Hank's match-d-value branch was not replaced by skill-d-value");
+const wCorpB = findRow("W社3級整理要員B", "空間切断");
+check(branchCandidate(wCorpB, "スキル威力+3")?.branchExcluded === true,
+  "W Corp B's <15 charge skill-power branch was not replaced by >=15");
+const wCorpC = findRow("W社3級整理要員C", "次元の狭間");
+check(branchCandidate(wCorpC, "スキル威力+1")?.branchExcluded === true,
+  "W Corp C's <15 charge skill-power branch was not replaced by >=15");
+const teamLeader = findRow("20区ユロージヴィ 隊長", "犯人はあなただな！");
+check(branchCandidate(teamLeader, "スキルd値+2")?.branchExcluded === true,
+  "Uroboros leader's <15 vibration d-value branch was not replaced by >=15");
+
 // Cross-metric "代わりに" branch from appendix passive text.
 // Capture the current candidates before adding the branch gate to make the fixture auditable.
 const verite = findRow("マルチクラック事務所代表 ヴェリテ", "高圧斬断");
@@ -105,7 +129,7 @@ check(veriteBranchProbe.some(x => x.label.includes("スキル威力") && x.origi
   "Verite alternative skill-power branch was not held out of EV");
 
 console.log(JSON.stringify({
-  checked: 10,
+  checked: 16,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
