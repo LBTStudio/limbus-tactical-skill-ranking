@@ -700,9 +700,16 @@ const domain=(()=>{
     const addFormulaCandidate=(source,value,context,targetConditions,originIndex=null)=>{
      const normalizedSource=String(source||"").replace(/\s/g,"");
      if(!normalizedSource||!Number.isFinite(value))return;
-     const exists=conditionalDamageCandidates.some(x=>
-       x.damageMetric==="flat"&&x.origin===origin&&String(x.source||"").replace(/\s/g,"")===normalizedSource);
-     if(exists)return;
+     const existing=conditionalDamageCandidates.find(x=>
+       x.damageMetric==="flat"&&x.origin===origin&&(
+        normalizedSource.includes(String(x.source||"").replace(/\s/g,""))||
+        String(x.source||"").replace(/\s/g,"").includes(normalizedSource)));
+     if(existing){
+      existing.targetConditions=[...(existing.targetConditions||[]),...targetConditions]
+       .filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
+      existing.resourceScaling=true;
+      return;
+     }
      const targets=originIndex!==null?[originIndex]:Array.from({length:r.dieRows.length},(_,i)=>i);
      conditionalDamageCandidates.push({
       scope:"all",diceValue:false,diceCount:false,conditional:true,afterResolution:false,
@@ -760,7 +767,7 @@ const domain=(()=>{
     // Fixed-damage clauses quoted inside a unique buff may be unlocked only
     // after a cumulative trigger (e.g. five support attacks). Extract them as
     // gated candidates rather than treating the quoted text as a current die.
-    const assistedFixedDamage=/(?:累計で)?援護攻撃を\s*(\d+)\s*回行う時[\s\S]{0,160}?固定HPダメージ\s*(\d+)\s*を与えて/g;
+    const assistedFixedDamage=/(?:累計で)?援護攻撃を\s*(\d+)\s*回行う時[\s\S]{0,160}?固\s*定\s*HP\s*ダメージ\s*(\d+)\s*を与えて/g;
     for(const m of rawSource.matchAll(assistedFixedDamage)){
      const threshold=Number(m[1]),amount=Number(m[2]);
      const source="固定HPダメージ"+amount+"を与える";
