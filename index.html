@@ -515,7 +515,7 @@ const domain=(()=>{
       const fixedMeta=kind==="fixed"
        ? (original.match(/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)(?:\s*[~～〜]\s*(\d+))?/)||original.match(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/)||original.match(/(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/))
        : null;
-      const scaleMeta=kind==="scale"?original.match(/[（(]最大\s*(\d+)\s*[）)]/):null;
+      const scaleMeta=String(kind).includes("scale")?original.match(/[（(]最大\s*(\d+)\s*[）)]/):null;
       const tail=fixedMeta||scaleMeta?{0:original}:original.match(/(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/);
       if(!tail)continue;
       const fixedRangeBefore=original.match(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/);
@@ -537,7 +537,7 @@ const domain=(()=>{
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
       }
-      const normalized=(kind==="fixed"||kind==="scale")?"+1":tail[0].replace(/増加\s*/,"+").replace(/＋/g,"+").replace(/−/g,"-");
+      const normalized=(kind==="fixed"||String(kind).includes("scale"))?"+1":tail[0].replace(/増加\s*/,"+").replace(/＋/g,"+").replace(/−/g,"-");
       const dummy="スキル威力"+normalized;
       const shadow=text.slice(0,m.index)+dummy+text.slice(m.index+original.length);
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
@@ -563,24 +563,29 @@ const domain=(()=>{
          resourceScaling:kind==="scale",resourceName:kind==="scale"?(original.match(/(嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴/)?.[0]||null):baseHit.resourceName}
        :baseHit;
       const directValue=Number(tail[0].match(/(?:\+|＋|増加|-|−)\s*(\d+)/)?.[1]||0);
-      const value=kind==="fixed"?fixedValue:kind==="scale"?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:(Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit));
+      const hintedValue=Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit);
+      const resolvedDirect=directValue>0?Math.max(directValue,Number.isFinite(hintedValue)?hintedValue:0)
+       :directValue<0?Math.min(directValue,Number.isFinite(hintedValue)?hintedValue:directValue):hintedValue;
+      const value=kind==="fixed"?fixedValue:String(kind).includes("scale")?Number(scaleMeta?.[1]||0):nextDieBonus?directValue:resolvedDirect;
       if(!Number.isFinite(value))continue;
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
       const statusNames=[...context.matchAll(/(出血|破裂|沈潜|火傷|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)(?:状態)?の(?:敵|対象|相手)/g)].map(m=>m[1]);
+      const targetScaleNames=[...context.matchAll(/対象の(火傷|出血|破裂|沈潜|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)\s*\//g)].map(m=>m[1]);
       const namedMarks=[...context.matchAll(/(?:対象|敵|相手)が?(仕返し対象|復讐対象|指令対象)/g)].map(m=>m[1]);
-      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...namedMarks.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
+      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...targetScaleNames.map(value=>({kind:"targetStatus",value})),...namedMarks.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
       const localBefore=text.slice(Math.max(0,m.index-36),m.index);
       const explicitDie=/最初の|1番目/.test(localBefore)?0:/最後の|最終/.test(localBefore)?Math.max(0,r.dieRows.length-1):null;
       if(nextDieBonus)targets=targets.filter(i=>i>=0&&i<r.dieRows.length);
       else if(explicitDie!==null)targets=targets.includes(explicitDie)?[explicitDie]:[];
       else if(ownIndex!==null)targets=targets.filter(i=>i===ownIndex);
       if(!targets.length)continue;
-      conditionalDamageCandidates.push({...normalizedHit,targetConditions,label:kind==="crit"?"クリティカルダメージ量":kind==="fixed"?"固定HPダメージ":"ダメージ量",source:original,context,targets,value,conditional:true,damageMetric:kind==="crit"?"crit":"flat",origin});
+      conditionalDamageCandidates.push({...normalizedHit,targetConditions,label:kind==="crit"||kind==="critScale"?"クリティカルダメージ量":kind==="fixed"?"固定HPダメージ":"ダメージ量",source:original,context,targets,value,conditional:true,damageMetric:kind==="crit"||kind==="critScale"?"crit":"flat",origin});
       text=text.slice(0,m.index)+text.slice(m.index+original.length);
      }
     };
     collect("scale",/(?:嫉妬|暴食|憂鬱|憤怒|傲慢|色欲|怠惰)?共鳴(?:数|\s*\/\s*\d+)?だけダメージ量(?:が)?増加(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
+    collect("critScale",/クリティカルダメージ(?:量)?\s*\+\s*[（(]\s*対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/\s*\d+\s*[）)]\s*[（(]最大\s*\d+\s*[）)]/g);
     collect("fixed",/(?:固定(?:HP)?ダメ[ー―]?ジ\s*\d+(?:\s*[~～〜]\s*\d+)?|\d+\s*[~～〜]\s*\d+\s*の固定(?:HP)?ダメ[ー―]?ジ|\d+\s*の固定(?:HP)?ダメ[ー―]?ジ)\s*を与える/g);
     collect("crit",/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("flat",/(?<!クリティカル)(?:与)?ダメージ量\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
