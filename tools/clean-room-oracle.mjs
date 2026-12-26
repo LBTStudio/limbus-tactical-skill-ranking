@@ -244,7 +244,7 @@ function oracleFlat(r){
    for(let ci=0;ci<dieCritParts.length;ci++){
     const c=dieCritParts[ci],previous=dieCritParts[ci-1]||"";
     // Carry only explicit re-use / extra-attack triggers across clause boundaries.
-    const critPrevious=/(?:再使用|敵討伐時|討伐または混乱|混乱状態にしたなら|過半数的中時|一方攻撃時|マッチ勝利時)/.test(previous)?previous:"";
+    const critPrevious=/(?:再使用|敵討伐時|討伐または混乱|混乱状態にしたなら|過半数的中時|一方攻撃時|マッチ勝利時|破裂爆発|消費)/.test(previous)?previous:"";
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}),critPrevious);
     const last=/最後の(?:再使用)?ダイス|最終(?:の)?ダイス/.test(c),first=/最初のダイス/.test(c);
     const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[n-1]:first?[0]:next?(i+1<n?[i+1]:[]):[i];
