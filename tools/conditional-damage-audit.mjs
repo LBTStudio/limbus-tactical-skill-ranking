@@ -179,7 +179,8 @@ const wudaCandidates = candidatesFor(wuda).map(x => ({
   damageMetric:x.damageMetric, targets:x.targets, context:x.context, origin:x.origin
 }));
 const wudaNextDie = candidatesFor(wuda).find(x =>
-  String(x.source||"").replace(/\\s/g,"").includes("次のダイスのクリティカルダメージ量+4"));
+  String(x.source||"").replace(/\\s/g,"").includes("クリティカルダメージ量+4") &&
+  String(x.context||"").replace(/\\s/g,"").includes("次のダイス"));
 check(!!wudaNextDie && wudaNextDie.conditional && wudaNextDie.damageMetric === "crit" &&
   wudaNextDie.targets.length === 1 && wudaNextDie.targets[0] === 1 && wudaNextDie.value === 4,
   "Wuda next-die critical +4 was not scoped to die 2 as a conditional candidate: "+JSON.stringify(wudaCandidates));
