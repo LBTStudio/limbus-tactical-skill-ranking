@@ -36,10 +36,28 @@ check(hasCandidate(anis, "ダメージ量+2"), "Anis appendix passive +2 was not
 // Appendix passive: self-state conditions must be toggle-controlled too.
 const hide = findRow("デッドラビッツ構成員 ハイド", "バッドで潰す");
 check(hasCandidate(hide, "ダメージ量+2"), "Hide appendix passive +2 was not collected");
+const hidePassiveDamage = candidatesFor(hide).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+2") &&
+  String(x.origin||"").includes("人格効果"));
+check(!!hidePassiveDamage && hidePassiveDamage.value === 2,
+  "Hide's direct appendix passive +2 was detected but resolved as zero");
+const hideSkill = findRow("デッドラビッツ構成員 ハイド", "打ち付けて潰す！潰す！潰す！");
+const hideHpScale = candidatesFor(hideSkill).find(x =>
+  String(x.context||"").replace(/\\s/g,"").includes("減少したHP/5") &&
+  String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+1"));
+check(!!hideHpScale && hideHpScale.value === 5 && hideHpScale.conditional,
+  "Hide's HP-cost damage scaling was not kept as a +5 conditional candidate");
 
 // Skill-effect direct damage: target-status thresholds are conditional candidates.
 const shogo = findRow("黒雲会若衆 ショウゴ", "そぉい！！！");
 check(hasCandidate(shogo, "ダメージ量+1", "スキル効果"), "Shogo target-bleed damage scaling was not collected");
+const shunBurn = findRow("東部センク3課フィクサー シュン", "作法に忠実であれ");
+const shunCritScale = candidatesFor(shunBurn).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("対象の火傷/3") &&
+  x.damageMetric === "crit");
+check(!!shunCritScale && shunCritScale.value === 5 &&
+  shunCritScale.targetConditions.some(x => x.kind === "targetStatus" && x.value === "火傷"),
+  "Shun target-burn critical damage /3 (max 5) was not represented as a target-conditioned critical candidate");
 
 // Recipient-targeted damage buffs must not be counted as this skill's outgoing damage.
 const grantOnly = findRow("南部親指カポIII ロンド", "徹底");
@@ -187,6 +205,32 @@ check(!!wudaNextDie && wudaNextDie.conditional && wudaNextDie.damageMetric === "
 check(ctx.api.flatDamage(wuda).critDice.every(value => value === 0),
   "Wuda next-die critical +4 was incorrectly added to base critical damage");
 
+// Resource-spend bonuses are not assumed when the required stack is unavailable.
+const smokeDazai = findRow("笑う顔たち ダザイ", "屠す刃");
+const smokeDazaiSupply = ctx.api.resourceSupplyFor(smokeDazai.persona, smokeDazai.skill, "煙");
+const smokeDazaiDamage = candidatesFor(smokeDazai).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("ダメージ量+4"));
+const smokeDazaiExpected = smokeDazaiSupply.known && !smokeDazaiSupply.unresolved &&
+  Number(smokeDazaiSupply.total) >= 2 ? 4 : 0;
+check(!!smokeDazaiDamage && smokeDazaiDamage.resourceName === "煙" &&
+  smokeDazaiDamage.conditionCategories.includes("resource") &&
+  smokeDazaiDamage.value === smokeDazaiExpected,
+  "Dazai smoke-2 damage bonus assumed an unavailable resource: " +
+  JSON.stringify({supply:smokeDazaiSupply,candidate:smokeDazaiDamage}));
+
+const smokeFlorul = findRow("笑う顔たち フロル", "欲を満たすために");
+const smokeFlorulSupply = ctx.api.resourceSupplyFor(smokeFlorul.persona, smokeFlorul.skill, "煙");
+const smokeFlorulFixed = candidatesFor(smokeFlorul).find(x =>
+  String(x.source||"").replace(/\\s/g,"").includes("固定ダメージ8を与える"));
+const smokeFlorulExpected = smokeFlorulSupply.known && !smokeFlorulSupply.unresolved &&
+  Number(smokeFlorulSupply.total) >= 4 ? 8 : 0;
+check(!!smokeFlorulFixed && smokeFlorulFixed.conditional &&
+  smokeFlorulFixed.resourceName === "煙" &&
+  smokeFlorulFixed.conditionCategories.includes("resource") &&
+  smokeFlorulFixed.value === smokeFlorulExpected,
+  "Florul smoke-4 fixed damage was omitted or assumed without smoke: " +
+  JSON.stringify({supply:smokeFlorulSupply,candidate:smokeFlorulFixed}));
+
 // Damage increases granted for the next round / after a match result must not be
 // folded into the current attack's static direct-damage value.
 const cherik = findRow("中指末姉 チェリク", "お仕置き");
@@ -274,7 +318,7 @@ const diagnosticCases=[
  diagnosticRow("東部センク3課フィクサー シュン","作法に忠実であれ")
 ];
 console.log(JSON.stringify({
-  checked: 36,
+  checked: 41,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
