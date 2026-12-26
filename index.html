@@ -719,6 +719,28 @@ const domain=(()=>{
       value:n,damageMetric:metric,origin
      });
     }
+    // Fixed-damage clauses quoted inside a unique buff may be unlocked only
+    // after a cumulative trigger (e.g. five support attacks). Extract them as
+    // gated candidates rather than treating the quoted text as a current die.
+    const assistedFixedDamage=/(?:累計で)?援護攻撃を\s*(\d+)\s*回行う時[\s\S]{0,160}?固定HPダメージ\s*(\d+)\s*を与えて/g;
+    for(const m of rawSource.matchAll(assistedFixedDamage)){
+     const threshold=Number(m[1]),amount=Number(m[2]);
+     const source="固定HPダメージ"+amount+"を与える";
+     const exists=conditionalDamageCandidates.some(x=>
+      x.damageMetric==="flat"&&x.value===amount&&String(x.source||"")===source&&
+      (x.targetConditions||[]).some(t=>t.kind==="triggerCount"&&t.value==="援護攻撃"&&t.minimum===threshold));
+     if(exists)continue;
+     conditionalDamageCandidates.push({
+      scope:"all",diceValue:false,diceCount:false,conditional:true,afterResolution:false,
+      conditionCategories:["trigger"],
+      targetConditions:[{kind:"triggerCount",value:"援護攻撃",minimum:threshold}],
+      recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,
+      resourceScaling:false,resourceName:null,resourceSupply:null,label:"ダメージ量",
+      source,context:"援護攻撃を"+threshold+"回行う時",targets:Array.from({length:r.dieRows.length},(_,i)=>i),
+      value:amount,damageMetric:"flat",origin
+     });
+    }
+    text=text.replace(assistedFixedDamage,"");
     return text;
    };
    const staticSkillText=stripConditionalDamage(stripDiscardBranches(skillText),null,"スキル効果");
