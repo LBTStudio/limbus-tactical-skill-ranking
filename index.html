@@ -520,7 +520,7 @@ const domain=(()=>{
       const timingLead=text.slice(Math.max(text.lastIndexOf("。",m.index-1),text.lastIndexOf("\n",m.index-1))+1,m.index).replace(/\s/g,"");
       const nextDieTiming=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       const deferredTiming=/(?:次のR|次R|マッチ敗北時|敵討伐時|過半数的中時|攻撃後|R終了時|ターン終了時|相殺時|被攻撃時|死亡時|退却時)/.test(timingLead);
-      if(deferredTiming&&!nextDieTiming){
+      if(deferredTiming&&!nextDieTiming&&kind!=="fixed"){
        text=text.slice(0,m.index)+text.slice(m.index+original.length);
        continue;
       }
@@ -529,8 +529,9 @@ const domain=(()=>{
       const shadow=text.slice(0,m.index)+dummy+text.slice(m.index+original.length);
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
-      if(!hit||!hit.conditional)continue;
-      const context=String(hit.context||"").replace(dummy,original).replace(/\s/g,"");
+      const context=String(hit?.context||timingLead).replace(dummy,original).replace(/\s/g,"");
+      const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た)/.test(context+timingLead);
+      if((!hit||!hit.conditional)&&!explicitStateCondition)continue;
       const nextDieBonus=/次の(?:再使用)?ダイス/.test(timingLead)&&ownIndex!==null;
       // Judge event timing from the modifier's own source line, not a wider
       // context window that may include a previous, unrelated event line.
@@ -542,15 +543,17 @@ const domain=(()=>{
       const hasCondition=/(?:なら|ならば|であれば|あれば|なければ|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超|高ければ|低ければ|状態|保有|共鳴|消費|吸収|死亡|戦闘開始時|舞台開始時|R開始時|R終了時|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ勝利時|マッチ敗北時|マッチ開始時|敵討伐時|味方)/.test(context);
       if(!hasCondition)continue;
       const outgoingTargetDamage=/(?:敵|対象|相手)[^。\n]{0,18}に与えるダメージ量/.test(context);
-      const normalizedHit=outgoingTargetDamage||nextDieBonus
-       ?{...hit,excludedRecipient:outgoingTargetDamage?false:hit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:hit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":hit.recipientScope,afterResolution:nextDieBonus?false:hit.afterResolution}
-       :hit;
+      const baseHit=hit||{scope:"all",targets:Array.from({length:r.dieRows.length},(_,i)=>i),diceValue:false,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["other"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,resourceScaling:false,resourceName:null,resourceSupply:null};
+      const normalizedHit=outgoingTargetDamage||nextDieBonus||kind==="fixed"
+       ?{...baseHit,excludedRecipient:outgoingTargetDamage?false:baseHit.excludedRecipient,recipientUnresolved:outgoingTargetDamage?false:baseHit.recipientUnresolved,recipientScope:outgoingTargetDamage?"selfOrUnspecified":baseHit.recipientScope,afterResolution:nextDieBonus||kind==="fixed"?false:baseHit.afterResolution,conditional:true}
+       :baseHit;
       const value=kind==="fixed"?fixedValue:(Number.isFinite(normalizedHit.value)?normalizedHit.value:domain.candidateValue(normalizedHit));
       if(!Number.isFinite(value))continue;
       let targets=Array.isArray(normalizedHit.targets)?normalizedHit.targets.slice():Array.from({length:r.dieRows.length},(_,i)=>i);
       if(nextDieBonus)targets=[ownIndex+1];
       const statusNames=[...context.matchAll(/(出血|破裂|沈潜|火傷|振動|束縛|麻痺|恐慌|混乱|呪い|脆弱|武装解除|虚弱|毒)(?:状態)?の(?:敵|対象|相手)/g)].map(m=>m[1]);
-      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
+      const namedMarks=[...context.matchAll(/(?:対象|敵|相手)が?(仕返し対象|復讐対象|指令対象)/g)].map(m=>m[1]);
+      const targetConditions=[...(normalizedHit.targetConditions||[]),...statusNames.map(value=>({kind:"targetStatus",value})),...namedMarks.map(value=>({kind:"targetStatus",value}))].filter((item,i,all)=>all.findIndex(y=>y.kind===item.kind&&y.value===item.value)===i);
       const localBefore=text.slice(Math.max(0,m.index-36),m.index);
       const explicitDie=/最初の|1番目/.test(localBefore)?0:/最後の|最終/.test(localBefore)?Math.max(0,r.dieRows.length-1):null;
       if(nextDieBonus)targets=targets.filter(i=>i>=0&&i<r.dieRows.length);
