@@ -1886,26 +1886,72 @@ function addPersona(p){
  // 排他分岐（reference.md:285）。前件の補正は内訳に残すが EV から外し、
  // マッチ威力は offset でダメージ側の減算を維持する。
  // 変更先が威力・d値でない「破壊不能ダイスに変更」などは別効果なので対象外。
- const isPowerChange=c=>/代わりに[^。]{0,24}(?:威力|d値|d数)/.test(c)||/(?:マッチ威力|スキル威力|威力|d値|d数)[^。]{0,6}(?:へ変更|に変更)/.test(c);
- const BRANCH_COND=/\d+(?:以上かつ\d+未満|以上|未満|以下|超)なら/;
+ // Explicit cross-metric "代わりに" branches can occur in passive / appendix text,
+ // unique buffs, skill effects and die effects. If the state is not represented in
+ // the ranking inputs, neither side is safe to assume simultaneously; retain both
+ // candidates for explanation but exclude both from EV.
+ const normalizeBranchText=text=>String(text||"").replace(/\s/g,"");
+ const branchMetricRe=/(クリティカルダメージ(?:量)?|ダメージ量|マッチ威力|スキル威力|(?:斬撃|貫通|打撃|銃撃)?威力|d値|d数)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
+ const branchKindFromMetric=metric=>/クリティカル/.test(metric)?"crit":/マッチ威力/.test(metric)?"match":/ダメージ量/.test(metric)?"damage":/d値|d数/.test(metric)?"dice":"power";
+ const branchKindFromCandidate=x=>/クリティカル/.test(String(x.label||""))?"crit":/マッチ威力/.test(String(x.label||""))?"match":/ダメージ量/.test(String(x.label||""))?"damage":/d値|d数/.test(String(x.label||""))?"dice":/威力/.test(String(x.label||""))?"power":"";
+ const branchSourcesFor=(r)=>[
+  {text:r.persona?.passive_effect,field:"passCandidates",origin:"パッシブ"},
+  {text:r.persona?.passive_always,field:"passCandidates",origin:"常時パッシブ"},
+  {text:r.persona?.passives,field:"passCandidates",origin:"別冊パッシブ"},
+  ...(r.persona?.unique_buffs||[]).map(b=>({text:uniqueEffectText(b),field:"passCandidates",origin:"固有バフ:"+String(b.name||"名称不明")})),
+  ...(r.persona?.unique||[]).map(b=>({text:uniqueEffectText(b),field:"passCandidates",origin:"固有バフ:"+String(b.name||"名称不明")})),
+  {text:r.skill?.effect,field:"effectCandidates",origin:""},
+  ...(r.skill?.dice||[]).map((d,i)=>({text:d.effect,field:"effectCandidates",origin:""}))
+ ];
  for(const r of records){
   if(r.persona!==p)continue;
-  const clauses=String(r.skill?.effect||"").replace(/\s/g,"").split("。").filter(Boolean);
-  if(!clauses.some(isPowerChange))continue;
-  for(let i=0;i<clauses.length;i++){
-   if(!BRANCH_COND.test(clauses[i]))continue;
-   if(!clauses.slice(i+1).some(c=>BRANCH_COND.test(c)||isPowerChange(c)))continue;
-   if(!clauses.slice(i+1).some(isPowerChange))continue;
-   const seg=clauses[i].split(/[。、：\n]/).find(s2=>BRANCH_COND.test(s2))||"";
-   const prefix=seg.match(/(\d+(?:以上かつ\d+未満|以上|未満|以下|超)なら)/)?.[1]||"";
-   if(!prefix)continue;
-   for(const field of CANDIDATE_FIELDS)for(const x of (r[field]||[])){
-    if(x.manualExcluded||x.branchExcluded)continue;
-    const label=String(x.label||"");
-    if(!/マッチ威力|威力|d値|d数/.test(label))continue;
-    if(!String(x.context||"").replace(/\s/g,"").includes(prefix))continue;
-    x.branchExcluded=true;
-    if(/マッチ威力/.test(label))r.manualMatchOffset=(r.manualMatchOffset||0)+(Number.isFinite(x.value)?x.value:domain.candidateValue(x));
+  for(const source of branchSourcesFor(r)){
+   const text=normalizeBranchText(source.text);
+   if(!text||!text.includes("代わりに"))continue;
+   const markers=[...text.matchAll(/代わりに/g)];
+   for(const marker of markers){
+    const at=marker.index;
+    const after=text.slice(at+marker[0].length);
+    const alt=branchMetricRe.exec(after);
+    branchMetricRe.lastIndex=0;
+    if(!alt)continue;
+    const altMetric=alt[0],altKind=branchKindFromMetric(altMetric);
+    const prior=text.slice(Math.max(0,at-160),at);
+    const priorMatches=[...prior.matchAll(new RegExp(branchMetricRe.source,"g"))];
+    const previous=priorMatches[priorMatches.length-1];
+    if(!previous)continue;
+    const previousMetric=previous[0],previousKind=branchKindFromMetric(previousMetric);
+    if(previousKind===altKind)continue; // same-metric replacement is handled by dropReplaced
+    const clause=prior.slice(Math.max(0,prior.lastIndexOf("。")+1));
+    const conditionContext=prior.slice(Math.max(0,prior.length-90));
+    if(!/(?:なら|ならば|の場合|未満|以上|以下|超|高ければ|低ければ|状態|であれば|あれば)/.test(conditionContext))continue;
+    const markCandidate=(candidate,metric,kind)=>{
+     if(branchKindFromCandidate(candidate)!==kind)return false;
+     if(source.field==="passCandidates"&&String(candidate.origin||"")!==source.origin)return false;
+     const sourceText=normalizeBranchText(candidate.source);
+     const metricCore=normalizeBranchText(metric).replace(/[（(]最大\d+[）)]/g,"");
+     const exact=sourceText&&(sourceText===metricCore||sourceText.startsWith(metricCore)||metricCore.startsWith(sourceText));
+     const metricAt=text.indexOf(metric,Math.max(0,at-160));
+     const lead=text.slice(Math.max(0,metricAt-24),metricAt);
+     const context=normalizeBranchText(candidate.context);
+     const contextSignal=lead.slice(-10);
+     const contextMatch=contextSignal.length>=5&&context.includes(contextSignal);
+     if(!exact&&!contextMatch)return false;
+     if(candidate.branchExcluded)return true;
+     candidate.branchExcluded=true;
+     candidate.conditional=true;
+     return true;
+    };
+    let left=0,right=0;
+    for(const x of (r[source.field]||[])){
+     if(markCandidate(x,previousMetric,previousKind))left++;
+     if(markCandidate(x,altMetric,altKind))right++;
+    }
+    if(left&&right){
+     const message="排他分岐（状態未確定・両候補をEVから保留）: "+previousMetric+" / 代わりに "+altMetric;
+     const reasons=source.field==="passCandidates"?r.passReasons:r.effectReasons;
+     if(Array.isArray(reasons)&&!reasons.includes(message))reasons.push(message);
+    }
    }
   }
  }
