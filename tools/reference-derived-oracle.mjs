@@ -122,9 +122,13 @@ const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN
 // ---------------------------------------------------------------------------
 // doc 22-32, 43-57, 61, 69, 73, 85, 86: flat damage from one clause.
 // ---------------------------------------------------------------------------
-function hasNonAutomaticDamageCondition(text){
-  const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
-  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|一方攻撃時|土気低下効果|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+function hasNonAutomaticDamageCondition(text,allowSimpleOnHit=false){
+  const raw=String(text||"");
+  const source=raw.replace(/(?:自分が)?クリティカル成功時/g,"");
+  const simpleOnHit=/(?:的中時|クリティカル的中時)/.test(source)&&
+   !/(?:次のR|次R|マッチ勝利|マッチ敗北|敵討伐|過半数|攻撃後|R終了|ターン終了|相殺|被攻撃|死亡|退却|消費|減少したHP|なら|ならば|場合|未満|以上|以下|ごと|につき|対象の|敵の|状態|保有|共鳴)/.test(source);
+  const checked=allowSimpleOnHit&&simpleOnHit?source.replace(/(?:的中時|クリティカル的中時)/g,""):source;
+  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|マッチ勝利的中時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|一方攻撃時|土気低下効果|消費|減少したHP\\s*\\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\\s*\\/|\\d+\\s*[〜～~]\\s*[：:])/.test(checked);
 }
 function flatFromClause(raw){
   // doc 35: 他者への付与は除外
@@ -133,7 +137,7 @@ function flatFromClause(raw){
      /味方のダメージ量/.test(String(raw)))return 0;
   const original=String(raw);
   if(/(?:被ダメージ|受けるダメージ|から受けるダメージ)/.test(original))return 0;
-  if(hasNonAutomaticDamageCondition(original))return 0; // condition-state effects are compared as separate candidates, not guaranteed base EV
+  if(hasNonAutomaticDamageCondition(original,true))return 0; // condition-state effects are compared as separate candidates, not guaranteed base EV
 
   // doc 81 + 162: 「1ごとにダメージ量+1\n3以上なら」を +1 と条件 3以上なら に分離
   let c=String(raw).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
@@ -226,7 +230,7 @@ function flatFromClause(raw){
 // doc 25 + 29: crit damage. 味方クリティカルは明示的自我除外時のみ除外 (user correction).
 // ---------------------------------------------------------------------------
 function critFromClause(c,resource){
-  if(hasNonAutomaticDamageCondition(c))return 0;
+  if(hasNonAutomaticDamageCondition(c,true))return 0;
   if(/被クリティカル|受け|SAN|[%％]|次のR|次R/.test(c))return 0;
   if(/クリティカルダメージ(?:量)?[^。]{0,15}を付与/.test(c))return 0;
   let v=0;
