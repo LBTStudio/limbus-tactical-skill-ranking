@@ -124,7 +124,7 @@ const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN
 // ---------------------------------------------------------------------------
 function hasNonAutomaticDamageCondition(text){
   const source=String(text||"").replace(/(?:自分が)?クリティカル成功時/g,"");
-  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
+  return /(?:なら|ならば|の場合|であれば|あれば|なければ|ごとに|につき|数値|敵の数だけ|対象数\\d+名ごと|前のRとは違う対象|連続で同じ対象|再使用的中時|敵討伐時|マッチ勝利時|マッチ敗北時|過半数的中時|攻撃後|R終了時|次のR|次R|状態|保有|共鳴|次の(?:再使用)?ダイス|一方攻撃時|土気低下効果|\\d+\\s*[〜～~]\\s*[：:])/.test(source);
 }
 function flatFromClause(raw){
   // doc 35: 他者への付与は除外
@@ -132,6 +132,7 @@ function flatFromClause(raw){
      /味方に[^。]{0,20}ダメージ量/.test(String(raw))||
      /味方のダメージ量/.test(String(raw)))return 0;
   const original=String(raw);
+  if(/(?:被ダメージ|受けるダメージ|から受けるダメージ)/.test(original))return 0;
   if(hasNonAutomaticDamageCondition(original))return 0; // condition-state effects are compared as separate candidates, not guaranteed base EV
 
   // doc 81 + 162: 「1ごとにダメージ量+1\n3以上なら」を +1 と条件 3以上なら に分離
@@ -275,6 +276,8 @@ function damageForSkill(persona,skill){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
     for(const c of clauses(flatText)){
+      const previousLine=String(text).slice(0,Math.max(0,String(text).indexOf(c))).split("\\n").pop()||"";
+      if(ti>0&&/(?:[一二三四五六七八九十0-9]+x|保有|共鳴|発動条件|土気低下効果)/.test(previousLine))continue;
       const f=flatFromClause(c);
       // doc 21: 最初/最後のダイス指定はスキル効果・ダイス効果のみ（ti===0）
       const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
