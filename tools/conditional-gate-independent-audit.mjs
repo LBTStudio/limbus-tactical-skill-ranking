@@ -59,7 +59,16 @@ function rawClause(p,x){
 function crossMetricBranchExcluded(persona,skill,x){
   const origin=String(x?.origin||""),source=String(x?.source||"").replace(/\s/g,"");
   const label=String(x?.label||"");
-  const kindFromLabel=/クリティカル/.test(label)?"crit":/マッチ威力/.test(label)?"match":/ダメージ量/.test(label)?"damage":/d値|d数/.test(label)?"dice":/威力/.test(label)?"power":"";
+  const metricKind=metric=>{
+    if(/クリティカル/.test(metric))return "crit";
+    if(/ダメージ量/.test(metric))return "damage";
+    if(/マッチ威力/.test(metric))return "matchPower";
+    if(/スキル威力|(?:斬撃|貫通|打撃|銃撃)?威力/.test(metric))return "skillPower";
+    if(/マッチd値|マッチd数/.test(metric))return "matchDice";
+    if(/スキルd値|スキルd数|d値|d数/.test(metric))return "skillDice";
+    return "";
+  };
+  const kindFromLabel=metricKind(source||label);
   if(!kindFromLabel||!source)return false;
   const own=text=>{
     let value=String(text||"");
@@ -75,8 +84,7 @@ function crossMetricBranchExcluded(persona,skill,x){
     const name=origin.slice("固有バフ:".length);
     sources=[...(persona?.unique_buffs||[]),...(persona?.unique||[])].filter(b=>String(b.name||"")===name).map(b=>b.desc||"");
   }else sources=[skill?.effect||"",...(skill?.dice||[]).map(d=>d.effect||"")];
-  const metricRe=/(クリティカルダメージ(?:量)?|ダメージ量|マッチ威力|スキル威力|威力|d値|d数)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
-  const metricKind=m=>/クリティカル/.test(m)?"crit":/マッチ威力/.test(m)?"match":/ダメージ量/.test(m)?"damage":/d値|d数/.test(m)?"dice":"power";
+  const metricRe=/(クリティカルダメージ(?:量)?|ダメージ量|マッチ威力|スキル威力|マッチd値|マッチd数|スキルd値|スキルd数|威力|d値|d数)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
   for(const raw of sources){
     const text=own(raw);
     for(const marker of text.matchAll(/代わりに/g)){
@@ -85,9 +93,13 @@ function crossMetricBranchExcluded(persona,skill,x){
       if(!alt)continue;
       const prior=text.slice(Math.max(0,at-160),at);
       const previous=[...prior.matchAll(new RegExp(metricRe.source,"g"))].pop();
-      if(!previous||metricKind(previous[0])===metricKind(alt[0]))continue;
+      if(!previous)continue;
+      const previousKind=metricKind(previous[0]),altKind=metricKind(alt[0]);
+      if(!previousKind||!altKind)continue;
       if(!/(?:なら|ならば|の場合|未満|以上|以下|超|高ければ|低ければ|状態|であれば|あれば)/.test(prior.slice(-90)))continue;
-      const sides=[previous[0],alt[0]].filter(m=>metricKind(m)===kindFromLabel);
+      const sides=previousKind===altKind
+        ?(kindFromLabel===previousKind?[previous[0]]:[])
+        :[previous[0],alt[0]].filter(m=>metricKind(m)===kindFromLabel);
       for(const side of sides){
         const sig=side.replace(/\s/g,"");
         const noCap=sig.replace(/[（(]最大\d+[）)]/g,"");
