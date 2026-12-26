@@ -7,7 +7,7 @@ const sandbox = loadApp({ checkedIds: FILTER_IDS });
 const { ctx, run, el } = sandbox;
 
 try {
-run("records,flatDamage,damageValue,critRateValue,candidateValue");
+run("records,flatDamage,candidateValue,damageValue:domain.damageValue,critRateValue:domain.critRateValue");
 const normalized = value => String(value || "").replace(/\s/g, "");
 const rows = ctx.api.records;
 function findRow(persona, skill) {
@@ -41,6 +41,11 @@ check(hasCandidate(hide, "ダメージ量+2"), "Hide appendix passive +2 was not
 const shogo = findRow("黒雲会若衆 ショウゴ", "そぉい！！！");
 check(hasCandidate(shogo, "ダメージ量+1", "スキル効果"), "Shogo target-bleed damage scaling was not collected");
 
+// Recipient-targeted damage buffs must not be counted as this skill's outgoing damage.
+const grantOnly = findRow("南部親指カポIII ロンド", "徹底");
+check(ctx.api.flatDamage(grantOnly).flatDice.every(value => value === 0),
+  "damage bonus granted to absorbed ally was counted as outgoing skill damage");
+
 // The UI's documented 100% critical-success assumption is unchanged, but the source
 // detector must now see appendix passives as well.
 const lektor = findRow("第四銀工房弓派フィクサー レクトル", "奴が対象だって言うんだな？");
@@ -66,7 +71,7 @@ const shogoStatic = ctx.api.flatDamage(shogo);
 check(shogoStatic.damageCandidates.length > 0, "conditional damage audit had zero candidates");
 
 console.log(JSON.stringify({
-  checked: 4,
+  checked: 5,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
