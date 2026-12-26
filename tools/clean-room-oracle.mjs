@@ -197,11 +197,11 @@ function oracleFlat(r){
   for(let i=0;i<n;i++)flat[i]+=value;
  };
  for(const t of all){
-  for(const m of String(t||"").matchAll(/([^\\s。、]{1,20})\\s*\\/\\s*(\\d+)だけダメージ量増加/g))addResource(m[1],Number(m[2]),1);
-  for(const m of String(t||"").matchAll(/([^\\s。、]{1,20}?)(\\d+)ごとにダメージ量\\s*(?:\\+|＋)(\\d+)/g))addResource(m[1],Number(m[2]),Number(m[3]));
+  for(const m of String(t||"").matchAll(/([^\s。、]{1,20})\s*\/\s*(\d+)だけダメージ量増加/g))addResource(m[1],Number(m[2]),1);
+  for(const m of String(t||"").matchAll(/([^\s。、]{1,20}?)(\d+)ごとにダメージ量\s*(?:\+|＋)(\d+)/g))addResource(m[1],Number(m[2]),Number(m[3]));
  }
  for(const b of buffs){
-  const m=String(b.desc||"").match(/数値\\s*\\/\\s*(\\d+)だけダメージ量増加/);
+  const m=String(b.desc||"").match(/数値\s*\/\s*(\d+)だけダメージ量増加/);
   if(m)addResource(b.name,Number(m[1]),1);
  }
  // doc 31: slot-scoped combat sense
