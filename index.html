@@ -676,6 +676,24 @@ const domain=(()=>{
     collect("fixed",/(?:固定(?:HP)?ダメ[ー―]?ジ\s*\d+(?:\s*[~～〜]\s*\d+)?|\d+\s*[~～〜]\s*\d+\s*の固定(?:HP)?ダメ[ー―]?ジ|\d+\s*の固定(?:HP)?ダメ[ー―]?ジ)\s*を与える/g);
     collect("crit",/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
     collect("flat",/(?<!クリティカル)(?:与)?ダメージ量\s*(?:\+|＋|増加|-|−)\s*\d+(?:\s*[~～〜]\s*\d+)?(?:\s*[（(]最大\s*\d+\s*[）)])?/g);
+    // Fallback for explicit on-hit self-burn scaling into the final die. Some
+    // OCR line breaks split the cap from the modifier, so keep this clause-level
+    // recognizer independent from the generic "+N" pass above.
+    const finalBurnFormula=/(?:的中時[、：:]?\s*)?自分の火傷\s*(\d+)\s*ごとに(?:最後の|最終)ダイスのダメージ量\s*(?:\+|＋)\s*(\d+)\s*[（(]最大\s*(\d+)\s*[）)]/g;
+    for(const m of String(raw||"").matchAll(finalBurnFormula)){
+     const normalizedSource=String(m[0]).replace(/\s/g,"");
+     const target=Math.max(0,r.dieRows.length-1);
+     const exists=conditionalDamageCandidates.some(x=>
+       x.damageMetric==="flat"&&x.origin===origin&&String(x.source||"").replace(/\s/g,"")===normalizedSource);
+     if(exists)continue;
+     conditionalDamageCandidates.push({
+      scope:"all",diceValue:false,diceCount:false,conditional:true,afterResolution:false,
+      conditionCategories:["resource"],targetConditions:[{kind:"selfStatus",value:"火傷",minimum:Number(m[1])}],
+      recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,
+      resourceScaling:true,resourceName:"火傷",resourceSupply:null,label:"ダメージ量",
+      source:m[0],context:m[0],targets:[target],value:Number(m[3]),damageMetric:"flat",origin
+     });
+    }
     // Fallback for event-linked re-use bonuses that span a newline or sentence
     // boundary and therefore may not be attached to the immediate timing token.
     const rawSource=String(raw||"");
