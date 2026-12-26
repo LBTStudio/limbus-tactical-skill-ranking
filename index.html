@@ -314,7 +314,7 @@ const domain=(()=>{
  function sourceText(r,withBuffNames=false){
   const p=r.persona||{},buffs=[...(p.unique_buffs||[]),...(p.unique||[])];
   return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),p.passive_effect||"",p.passive_always||"",
-   uniqueEffectText({name:"",desc:p.passives||""}),...buffs.map(b=>withBuffNames?uniqueEffectText(b):String(b.desc||""))].join(" ");
+   uniqueEffectText({name:"",desc:p.passives||""}),...buffs.map(b=>uniqueEffectText({...b,name:withBuffNames?b.name:""}))].join(" ");
  }
  function friendFoe(r){return /敵味方識別不可/.test(sourceText(r));}
  function critRateValue(r){const all=sourceText(r,true);const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
