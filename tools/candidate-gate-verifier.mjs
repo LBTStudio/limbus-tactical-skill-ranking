@@ -52,10 +52,51 @@ function branchExcluded(skill,src){
   const rest=clauses.slice(idx+1);
   return rest.some(isPowerChange)&&rest.some(c=>BRANCH_COND.test(c)||isPowerChange(c));
 }
-function refGate(x,skill){
+function crossMetricBranchExcluded(persona,skill,x){
+  const origin=String(x?.origin||""),source=String(x?.source||"").replace(/\s/g,"");
+  const label=String(x?.label||"");
+  const kindFromLabel=/クリティカル/.test(label)?"crit":/マッチ威力/.test(label)?"match":/ダメージ量/.test(label)?"damage":/d値|d数/.test(label)?"dice":/威力/.test(label)?"power":"";
+  if(!kindFromLabel||!source)return false;
+  const own=text=>{
+    let value=String(text||"");
+    const boundary=value.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\d+SAN\d+/);
+    if(boundary>=0)value=value.slice(0,boundary);
+    return value.replace(/\s/g,"");
+  };
+  let sources=[];
+  if(origin==="別冊パッシブ")sources=[persona?.passives||""];
+  else if(origin==="パッシブ")sources=[persona?.passive_effect||""];
+  else if(origin==="常時パッシブ")sources=[persona?.passive_always||""];
+  else if(origin.startsWith("固有バフ:")){
+    const name=origin.slice("固有バフ:".length);
+    sources=[...(persona?.unique_buffs||[]),...(persona?.unique||[])].filter(b=>String(b.name||"")===name).map(b=>b.desc||"");
+  }else sources=[skill?.effect||"",...(skill?.dice||[]).map(d=>d.effect||"")];
+  const metricRe=/(クリティカルダメージ(?:量)?|ダメージ量|マッチ威力|スキル威力|威力|d値|d数)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
+  const metricKind=m=>/クリティカル/.test(m)?"crit":/マッチ威力/.test(m)?"match":/ダメージ量/.test(m)?"damage":/d値|d数/.test(m)?"dice":"power";
+  for(const raw of sources){
+    const text=own(raw);
+    for(const marker of text.matchAll(/代わりに/g)){
+      const at=marker.index,after=text.slice(at+marker[0].length);
+      metricRe.lastIndex=0;const alt=metricRe.exec(after);metricRe.lastIndex=0;
+      if(!alt)continue;
+      const prior=text.slice(Math.max(0,at-160),at);
+      const previous=[...prior.matchAll(new RegExp(metricRe.source,"g"))].pop();
+      if(!previous||metricKind(previous[0])===metricKind(alt[0]))continue;
+      if(!/(?:なら|ならば|の場合|未満|以上|以下|超|高ければ|低ければ|状態|であれば|あれば)/.test(prior.slice(-90)))continue;
+      const sides=[previous[0],alt[0]].filter(m=>metricKind(m)===kindFromLabel);
+      for(const side of sides){
+        const sig=side.replace(/\s/g,"");
+        const noCap=sig.replace(/[（(]最大\d+[）)]/g,"");
+        if(source===sig||source===noCap||source.startsWith(noCap)||noCap.startsWith(source))return true;
+      }
+    }
+  }
+  return false;
+}
+function refGate(x,skill,persona){
   // ref 193: 事後効果・他者付与・受け手未確定は除外
   if(x.afterResolution||x.excludedRecipient||x.recipientUnresolved)return false;
-  if(branchExcluded(skill,x.source))return false;
+  if(branchExcluded(skill,x.source)||crossMetricBranchExcluded(persona,skill,x))return false;
   const v=refValue(x);
   // ref 172: 負の記述は負のまま（正に転換しない）。加算は正の候補だけ（ref 190）
   // ref 170: 数値確定は負でもそのまま。ref 172: 未解決の負は加算しない
