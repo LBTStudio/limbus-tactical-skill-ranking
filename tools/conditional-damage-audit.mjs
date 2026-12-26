@@ -180,7 +180,9 @@ const haidBurnDamage = candidatesFor(haidAsh).find(x =>
 check(!!haidBurnDamage && haidBurnDamage.value === 3 && haidBurnDamage.conditional &&
   haidBurnDamage.targets.length === 1 && haidBurnDamage.targets[0] === 2 &&
   ctx.api.flatDamage(haidAsh).flatDice.every(value => value === 0),
-  "Haid self-burn final-die scaling was counted as static or scoped incorrectly");
+  "Haid self-burn final-die scaling was counted as static or scoped incorrectly: " +
+   JSON.stringify({effect:haidAsh.skill?.effect,dice:haidAsh.skill?.dice?.map(d=>d.effect),
+    candidate:haidBurnDamage,flat:ctx.api.flatDamage(haidAsh)}));
 
 // With all condition categories enabled, the appendix passive must add damage only
 // when the master conditional switch is enabled.
