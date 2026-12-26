@@ -5,9 +5,9 @@ import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
 
 const sandbox = loadApp({ checkedIds: FILTER_IDS });
 const { ctx, run, el } = sandbox;
-run("records,flatDamage,damageValue,critRateValue,candidateValue");
 
 try {
+run("records,flatDamage,damageValue,critRateValue,candidateValue");
 const normalized = value => String(value || "").replace(/\s/g, "");
 const rows = ctx.api.records;
 function findRow(persona, skill) {
