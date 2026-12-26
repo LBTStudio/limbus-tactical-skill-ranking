@@ -167,13 +167,13 @@ function oracleFlat(r){
    for(const c of clauses(flatText)){
     const fv=flatClause(c);
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
-    const targets=last?[n-1]:first?[0]:[i];
+    const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[n-1]:first?[0]:next?(i+1<n?[i+1]:[]):[i];
     for(const k of targets)flat[k]+=fv;
    }
    for(const c of clauses(critText)){
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
-    const targets=last?[n-1]:first?[0]:[i];
+    const next=/次の(?:再使用)?ダイス/.test(c);const targets=last?[n-1]:first?[0]:next?(i+1<n?[i+1]:[]):[i];
     for(const k of targets)crit[k]+=cv;
    }
   }
