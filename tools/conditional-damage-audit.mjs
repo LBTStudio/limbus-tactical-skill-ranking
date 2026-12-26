@@ -84,13 +84,21 @@ const wCorpNoCharge = findRow("W社4級整理要員-CCA", "次元の狭間");
 check(ctx.api.flatDamage(wCorpNoCharge).flatDice.every(value => value === 0),
   "W Corp 負荷 was incorrectly applied to a non-consuming skill");
 
+// Cross-metric "代わりに" branch from appendix passive text.
+// Capture the current candidates before adding the branch gate to make the fixture auditable.
+const verite = findRow("マルチクラック事務所代表 ヴェリテ", "高圧斬断");
+const veriteBranchProbe = [...(verite.passCandidates || []), ...(verite.effectCandidates || [])]
+  .filter(x => /マッチ威力|スキル威力/.test(String(x.label || "")))
+  .map(x => ({label:x.label, source:x.source, value:x.value, context:String(x.context||"").replace(/\\s/g,"").slice(0,90), origin:x.origin||""}));
+
 console.log(JSON.stringify({
   checked: 8,
   candidates: rows.reduce((sum, r) => sum + (ctx.api.flatDamage(r).damageCandidates || []).length, 0),
   appendixPassive: true,
   targetCondition: true,
   criticalSource: true,
-  conditionalToggle: true
+  conditionalToggle: true,
+  veriteBranchProbe
 }));
 } catch (error) {
   console.log(JSON.stringify({ checked: 0, error: String(error?.stack || error) }));
