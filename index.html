@@ -542,8 +542,11 @@ const domain=(()=>{
       const shadow=text.slice(0,m.index)+dummy+text.slice(m.index+original.length);
       const probe=domain.kindMods(shadow,r.skill?.type||"",r.skill?.dice||[],r.persona,r.skill).reasons;
       const hit=probe.find(x=>String(x.source||"").replace(/\s/g,"").startsWith(dummy.replace(/\s/g,"")));
-      const context=String(hit?.context||timingLead).replace(dummy,original).replace(/\s/g,"");
-      const formulaResourceCondition=String(kind).includes("scale")&&/(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(context+timingLead);
+      const formulaResourceCondition=String(kind).includes("scale")&&(
+       /減少したHP\s*\/|対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\//.test(original)||
+       /(?:対象の(?:火傷|出血|破裂|沈潜|振動|束縛|呪い|脆弱|麻痺|恐慌)\s*\/|減少したHP\s*\/)/.test(hit?.context||timingLead)
+      );
+      const context=String(hit?.context||(formulaResourceCondition?original:timingLead)).replace(dummy,original).replace(/\s/g,"");
       const consumptionCondition=/消費/.test(timingLead);
       const explicitStateCondition=/(?:なら|ならば|であれば|あれば|の場合|未満|以上|以下|超|最大値が出た)/.test(context+timingLead)||formulaResourceCondition||consumptionCondition;
       if((!hit||!hit.conditional)&&!explicitStateCondition&&!nextDieTiming)continue;
