@@ -177,12 +177,13 @@ check(!!selisArmCrit && selisArmCrit.conditional &&
 const haidAsh = findRow("炎拳事務所フィクサー ハイド", "灰燼一掃");
 const haidBurnDamage = candidatesFor(haidAsh).find(x =>
   String(x.source||"").replace(/\\s/g,"").includes("自分の火傷4ごとに最終ダイスのダメージ量+1"));
-check(!!haidBurnDamage && haidBurnDamage.value === 3 && haidBurnDamage.conditional &&
-  haidBurnDamage.targets.length === 1 && haidBurnDamage.targets[0] === 2 &&
-  ctx.api.flatDamage(haidAsh).flatDice.every(value => value === 0),
-  "Haid self-burn final-die scaling was counted as static or scoped incorrectly: " +
-   JSON.stringify({effect:haidAsh.skill?.effect,dice:haidAsh.skill?.dice?.map(d=>d.effect),
-    candidate:haidBurnDamage,flat:ctx.api.flatDamage(haidAsh)}));
+check(!!haidBurnDamage, "Haid self-burn formula candidate missing");
+check(haidBurnDamage.value === 3, "Haid self-burn formula must resolve to cap 3: " + JSON.stringify(haidBurnDamage));
+check(haidBurnDamage.conditional === true, "Haid self-burn formula must remain conditional: " + JSON.stringify(haidBurnDamage));
+check(haidBurnDamage.targets.length === 1 && haidBurnDamage.targets[0] === 2,
+  "Haid self-burn formula must target only the final die: " + JSON.stringify(haidBurnDamage));
+check(ctx.api.flatDamage(haidAsh).flatDice.every(value => value === 0),
+  "Haid self-burn formula leaked into static damage: " + JSON.stringify(ctx.api.flatDamage(haidAsh).flatDice));
 
 // With all condition categories enabled, the appendix passive must add damage only
 // when the master conditional switch is enabled.
