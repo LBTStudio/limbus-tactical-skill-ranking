@@ -96,7 +96,7 @@ function flatClause(c){
  }
  for(const m of c.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){
   const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+30);
-  if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(near))continue;
+  if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|クリティカルダメージ|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(near))continue;
   v-=Number(m[1]);
  }
  // doc 31-32 + 69: 上限付き増加。SAN/被ダメージ/次R/付与は句節単位で除外（生JSON: エドガー SAN、LCE 四色次元、ジャーマ 次R）
@@ -115,7 +115,8 @@ function critClause(c,allowAlly){
  const f=c.match(/クリティカルダメージ(?:量)?\s*(?:\+|＋)?\s*[（(][^）)]{0,40}[）)]\s*[（(]\s*最大\s*(\d+)\s*[）)]/);if(f)v+=Number(f[1]);
  // doc 29: LCD ドッケビの火 max20・15超過 → +5（ダイス効果にもバフ最大値を供給）
  if(/数値が\d+を超過したなら|数値が\d+を超えたなら/.test(c)){const m=c.match(/数値が(\d+)/);if(m&&allowAlly)v+=Math.max(0,allowAlly.max-Number(m[1]));}
- return v;
+ for(const m of c.matchAll(/クリティカルダメージ(?:量)?\s*[-−]\s*(\d+)/g))v-=Number(m[1]);
+  return v;
 }
 function makeRecords(){
  const out=[];
@@ -127,6 +128,7 @@ function makeRecords(){
  return out;
 }
 const records=makeRecords();
+function appliesToSkillClause(clause,skill){const m=String(clause||"").match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);return !m||String(skill?.type||"").includes(m[1]);}
 function oracleFlat(r){
  const {p,sk}=r,n=(sk.dice||[]).length||1;
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
@@ -138,11 +140,14 @@ function oracleFlat(r){
  const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,b.desc,b.effect].filter(Boolean).join(" "),sk));
  const all=[String(sk.effect||""),...passiveSources,...buffTexts];
  const allyText=[sk.effect||"",...(sk.dice||[]).map(d=>d.effect||""),...passiveSources,...buffTexts].join("\n");
+ const allClauses=[...all,...(sk.dice||[]).map(d=>String(d.effect||""))].flatMap(clauses);
+ const hasDifferentTargetBranch=allClauses.some(c=>/前のRとは違う対象/.test(c));
  const explicitAlly=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
   for(const [ti,t] of all.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
    for(const c of clauses(flatText)){
+    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
     const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
@@ -150,6 +155,7 @@ function oracleFlat(r){
     for(const i of targets)flat[i]+=fv;
    }
    for(const c of clauses(critText)){
+    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
@@ -162,12 +168,14 @@ function oracleFlat(r){
    const t=scopeSlot(String(sk.dice[i].effect||""),sk);
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
    for(const c of clauses(flatText)){
+    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:[i];
     for(const k of targets)flat[k]+=fv;
    }
    for(const c of clauses(critText)){
+    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:[i];
