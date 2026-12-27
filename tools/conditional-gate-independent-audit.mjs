@@ -18,7 +18,7 @@ const normalizeRaw=s=>String(s||"")
  .replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1")
  .replace(/\s/g,"");
 function rawTexts(p){
-  const out=[String(p.passive_cond||""),[p.passive_cond,p.passive_effect].filter(Boolean).join(" "),String(p.passive_effect||""),String(p.passive_always||""),String(p.passives||"")];
+  const out=[String(p.passive_cond||""),passiveSourceWithConditions(String(p.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[p.passive_cond,c].filter(Boolean).join(" ")).join("\n")),String(p.passive_effect||""),String(p.passive_always||""),String(p.passives||"")];
   for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push(String(b.desc||""));
   for(const s of (p.skills||[])){
     out.push(String(s.effect||""));
@@ -35,7 +35,8 @@ const UNRESOLVED=/(?:ランダムな|最も[^。]{0,16}|前方の|後方の|両�
 // 分割キーにして、連結された生JSONの本文を句単位へ戻す（doc 153-160 / 69）。
 const HEADING=/スキル[0-9０-９]|パッシブ[0-9０-９]|発動条件|常時発動|効果|名称|HP[0-9０-９]+SAN[0-9０-９]+|\[[^\]]{1,30}\]/g;
 function passiveSourceWithConditions(raw){
- const lines=String(raw||"").replace(/\r/g,"").split("\n"),out=[];let pending="";
+ const normalized=String(raw||"").replace(/\r/g,"").replace(/クリ\s*\n\s*ティカル/g,"クリティカル").replace(/マッ\s*\n\s*チ/g,"マッチ").replace(/威\s*\n\s*力/g,"威力").replace(/ダメージ\s*\n\s*量/g,"ダメージ量").replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1");
+ const lines=normalized.split("\n"),out=[];let pending="";
  const conditionHeader=/(?:x|×)\s*\d+\s*(?:保有|共鳴)|(?:HP|SAN|速度|失ったHP|減少HP).{0,24}(?:以上|以下|未満|なら|の場合)|(?:所属|味方).{0,24}\d+名以上|(?:自分|対象).{0,24}(?:以上|以下|未満|なら|の場合)|(?:保有|共鳴)$/;
  const effectLine=/(?:ダメージ|威力|ダイス|得る|付与|回復|消費|変更|固定|指定|除去|吸収|分配|解除|増加|減少|与える|受ける|なら|時|ごとに|以上|以下|未満|超過|攻撃|防御|回避|マッチ|使用|戦闘|R開始|R終了|クイック|パワー|クリティカル|対象)/;
  for(const line of lines){const t=line.trim();if(!t)continue;if(/(?:数値|\d+)(?:ごとに|だけ).{0,30}以下の効果をすべて得る/.test(t)){pending=t;continue;}const effect=effectLine.test(t);if(conditionHeader.test(t)&&!effect){pending=t;continue;}if(!effect){pending="";out.push(t);continue;}out.push(pending?pending+" "+t:t);}
@@ -44,7 +45,7 @@ function passiveSourceWithConditions(raw){
 function rawFields(p){
  const out=[];
  const add=(label,t)=>{const s=normalizeRaw(t);if(s)out.push({label,text:s});};
- add("passive_cond",p.passive_cond);add("passive_effect",p.passive_effect);add("passive_effect-with-condition",[p.passive_cond,p.passive_effect].filter(Boolean).join(" "));add("passive_always",p.passive_always);add("passives",p.passives);add("passives-with-conditions",passiveSourceWithConditions(p.passives));
+ add("passive_cond",p.passive_cond);add("passive_effect",p.passive_effect);add("passive_effect-with-condition",passiveSourceWithConditions(String(p.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[p.passive_cond,c].filter(Boolean).join(" ")).join("\n")));add("passive_always",p.passive_always);add("passives",p.passives);add("passives-with-conditions",passiveSourceWithConditions(p.passives));
  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,[b.name,b.desc].filter(Boolean).join(" "));add("buff-combined:"+b.name,[b.name,b.desc,b.effect].filter(Boolean).join(" "));add("buff-expanded:"+b.name,[b.name,String(b.desc||"").replace(/数値/g,String(b.name||"数値"))].join(" "));add("buff-effect:"+b.name,b.effect);}
  for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);add("skill-combined:"+s.name,[s.name,s.effect,...(s.dice||[]).map(d=>d.effect)].filter(Boolean).join(" "));for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
  return out;
