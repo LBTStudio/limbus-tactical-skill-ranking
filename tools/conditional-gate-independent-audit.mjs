@@ -118,4 +118,4 @@ for(const r of ctx.api.records){
 }
 const result={checked,mismatch,damageCandidateChecked,damageMissingRaw,damageStructureBad,samples:bad};
 writeFileSync("tmp/conditional-gate-independent.json",JSON.stringify(result,null,1),"utf8");
-console.log(JSON.stringify({checked,mismatch,damageCandidateChecked,damageMissingRaw,damageStructureBad}));
+console.log(JSON.stringify({checked,mismatch,damageCandidateChecked,damageMissingRaw,damageStructureBad,samples:bad.slice(0,20)}));
