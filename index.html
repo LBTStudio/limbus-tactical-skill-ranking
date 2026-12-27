@@ -477,7 +477,7 @@ const domain=(()=>{
      if(!flatValue&&!critValue)continue;
      const scopedLast=/(?:最後の|最終の)ダイス/.test(clause),scopedFirst=/(?:最初の|1番目の)ダイス/.test(clause);
      const targets=ownDie!==null?[ownDie]:scopedFirst?[0]:scopedLast?[Math.max(0,r.dieRows.length-1)]:Array.from({length:r.dieRows.length},(_,i)=>i);
-     conditionalDamageCandidates.push({source:clause,context:clause,origin,value:flatValue,critValue,targets,conditional:true,conditionCategories:domain.conditionClasses(clause),targetConditions:domain.targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
+     conditionalDamageCandidates.push({source:clause,context:clause,origin,value:flatValue,critValue,targets,conditional:true,conditionCategories:conditionClasses(clause),targetConditions:targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
     }
    };
    addConditionalDamageSource(skillText,"スキル効果");
@@ -493,7 +493,7 @@ const domain=(()=>{
     const b=buffs.find(x=>x.name===m[1]||x.name.endsWith(m[1])||m[1].endsWith(x.name));
     if(!b||!Number.isFinite(b.max))continue;
     const value=Math.max(0,b.max-Number(m[2]));
-    if(value)conditionalDamageCandidates.push({source:m[0],context:clause,origin:"ダイス"+(i+1),value:0,critValue:value,targets:[i],conditional:true,conditionCategories:domain.conditionClasses(clause),targetConditions:domain.targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
+    if(value)conditionalDamageCandidates.push({source:m[0],context:clause,origin:"ダイス"+(i+1),value:0,critValue:value,targets:[i],conditional:true,conditionCategories:conditionClasses(clause),targetConditions:targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
    }
    const conditionalFlatByDie=Array(r.dieRows.length).fill(0),conditionalCritByDie=Array(r.dieRows.length).fill(0);
    for(const x of conditionalDamageCandidates)if(domain.conditionModifierEnabled(x))for(const i of x.targets){if(i<0||i>=r.dieRows.length)continue;conditionalFlatByDie[i]+=x.value||0;conditionalCritByDie[i]+=x.critValue||0;}

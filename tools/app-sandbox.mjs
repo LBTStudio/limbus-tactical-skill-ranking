@@ -19,7 +19,6 @@ export const APP_DEFS = {
   includeEffect: { type: "checkbox", checked: false },
   includeExtra: { type: "checkbox", checked: true },
   includeConditional: { type: "checkbox", checked: false },
-  excludeEvade: { type: "checkbox", checked: false },
 };
 
 export function loadApp(options = {}) {
