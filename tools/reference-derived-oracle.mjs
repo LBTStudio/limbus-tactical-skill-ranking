@@ -51,7 +51,7 @@ function trimProfileBoundary(text){
 const isNonImmediateDamageBuffClause=c=>/(?:ダメージ量(?:増加|\s*(?:\+|＋)\s*\d+)|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+)[^。]{0,120}(?:を得る|を獲得)/.test(String(c||""));
 const isFutureDamageClause=c=>/(?:次のR|次R)[^。]{0,80}(?:ダメージ量|クリティカルダメージ)/.test(String(c||""));
 function scopeSlot(text,skill){
-  const rank=String(skill?.rank||"").match(/(?:スキル|S)(\\d+)(?:[-－](\\d+))?/);
+  const rank=String(skill?.rank||"").match(/(?:スキル|S)(\d+)(?:[-－](\d+))?/);
   const slot=Number.isFinite(Number(skill?.slot))?Number(skill.slot):(rank?Number(rank[1]):null);
   const dIdx=skill?.derivedIndex??skill?.derived_index??(rank&&rank[2]?Number(rank[2]):null);
   return String(text||"").split("\n").filter(line=>{
