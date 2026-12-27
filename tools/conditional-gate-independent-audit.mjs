@@ -44,7 +44,7 @@ function passiveSourceWithConditions(raw){
 }
 function rawFields(p){
  const out=[];
- const add=(label,t)=>{const s=normalizeRaw(t);if(s)out.push({label,text:s});};
+ const add=(label,t)=>{const raw=String(t||"").replace(/\r/g,"");const s=normalizeRaw(raw);if(s)out.push({label,text:s,raw});};
  add("passive_cond",p.passive_cond);add("passive_effect",p.passive_effect);add("passive_effect-with-condition",passiveSourceWithConditions(String(p.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[p.passive_cond,c].filter(Boolean).join(" ")).join("\n")));add("passive_always",p.passive_always);add("passives",p.passives);add("passives-with-conditions",passiveSourceWithConditions(p.passives));
  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,[b.name,b.desc].filter(Boolean).join(" "));add("buff-combined:"+b.name,[b.name,b.desc,b.effect].filter(Boolean).join(" "));add("buff-expanded:"+b.name,[b.name,String(b.desc||"").replace(/数値/g,String(b.name||"数値"))].join(" "));add("buff-effect:"+b.name,b.effect);}
  for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);add("skill-combined:"+s.name,[s.name,s.effect,...(s.dice||[]).map(d=>d.effect)].filter(Boolean).join(" "));for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
@@ -59,7 +59,7 @@ function rawClause(p,x){
    const ff=flatField(f.text);
    if(!ff.includes(src))continue;
    let common=0;for(let i=0;i<Math.min(40,ctx.length,ff.length);i++){if(ctx[i]===ff[i])common++;else break;}
-   if(common>score){score=common;best=f.text;}
+   if(common>score){score=common;best=f.raw||f.text;}
   }
   if(!best)return ctx;
   // doc 69: 句節は見出し・改行・タイミング記号でも切れる。
@@ -67,9 +67,9 @@ function rawClause(p,x){
   for(let i=0;i<headingCuts.length-1;i++){
    const chunk=best.slice(headingCuts[i],headingCuts[i+1]);
    const pieces=chunk.split(/\n|(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時|相殺時|次のR)\s*[:：、])|[。]/g);
-   for(const piece of pieces){const fp=flatField(piece);if(fp.includes(src))return fp;}
+   for(const piece of pieces){const fp=flatField(piece);if(fp.includes(src))return piece;}
   }
-  return flatField(best);
+  return best;
 }
 function expectedGate(raw,x,persona,skill){
   if((x.conditionCategories||[]).includes("deferred")){globalThis.__gr='deferred';return !x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved;}
@@ -77,9 +77,10 @@ function expectedGate(raw,x,persona,skill){
   const src=String(x.source||"").replace(/\s/g,"");
   const ctx=String(x.context||"").replace(/\s/g,"");
   const base=rawClause(persona||{},x);
-  const parts=base.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。]/).filter(Boolean);
-  const clause=parts.find(t=>t.includes(src))||base;
-  const at=clause.indexOf(src),before=at<0?clause:clause.slice(0,at),after=at<0?"":clause.slice(at+src.length);
+  const parts=base.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|\n|[。]/).filter(Boolean);
+  const clause=parts.find(t=>t.replace(/\s/g,"").includes(src))||base;
+  const flatClause=clause.replace(/\s/g,"");
+  const at=flatClause.indexOf(src),before=at<0?flatClause:flatClause.slice(0,at),after=at<0?"":flatClause.slice(at+src.length);
   // doc 184: 条件成立時に使用するスキルは攻撃後イベントでも条件付き候補として有効
   if(/条件成立時に使用するスキル|(?:に|へ)変更/.test(String(x.label||"")+src)){globalThis.__gr='conditional-skill';return !x.excludedRecipient&&!x.recipientUnresolved;}
   // doc 285「代わりに」は排他分岐。原典のスキル効果を句（。区切り）に分け、
