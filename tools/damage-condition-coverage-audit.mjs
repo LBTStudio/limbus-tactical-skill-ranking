@@ -10,19 +10,20 @@ function appWithConditional(enabled) {
 }
 const on = appWithConditional(true);
 const off = appWithConditional(false);
+const db = JSON.parse(on.html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 const people = [
-  ...(JSON.parse(on.html.match(/<script id="persona-data" type="application\\/json">([\\s\\S]*?)<\\/script>/)[1]).normal_personas || []),
-  ...(JSON.parse(on.html.match(/<script id="persona-data" type="application\\/json">([\\s\\S]*?)<\\/script>/)[1]).tokui_personas || []),
-  ...(JSON.parse(on.html.match(/<script id="persona-data" type="application\\/json">([\\s\\S]*?)<\\/script>/)[1]).egos || []),
-  ...JSON.parse(on.html.match(/<script id="appendix-data" type="application\\/json">([\\s\\S]*?)<\\/script>/)[1])
+  ...(db.normal_personas || []),
+  ...(db.tokui_personas || []),
+  ...(db.egos || []),
+  ...JSON.parse(on.html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1])
 ];
-const norm = s => String(s || "").replace(/\\s/g, "");
-const split = s => String(s || "").replace(/(最大\\s*)\\n(\\s*\\d+)/g, "$1$2")
-  .split(/(?=(?:マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\\n]/)
+const norm = s => String(s || "").replace(/\s/g, "");
+const split = s => String(s || "").replace(/(最大\s*)\n(\s*\d+)/g, "$1$2")
+  .split(/(?=(?:マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)
   .map(x => x.trim()).filter(Boolean);
 const conditional = s => /(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を)|速度差|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら)|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)/.test(s);
-const directDamage = s => /(?:ダメージ量\\s*(?:\\+|＋|増加)\\s*\\d+|クリティカルダメージ(?:量)?\\s*(?:\\+|＋|増加)\\s*\\d+|固定(?:HP)?ダメ[ー―]?ジ\\s*\\d+\\s*を与える)/.test(s);
-const nonSelf = s => /(?:対象|敵|相手)に[^。]{0,36}ダメージ量\\s*(?:増加|\\+|＋)\\s*\\d+[^。]{0,20}を付与/.test(s);
+const directDamage = s => /(?:ダメージ量\s*(?:\+|＋|増加)\s*\d+|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+|固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/.test(s);
+const nonSelf = s => /(?:対象|敵|相手)に[^。]{0,36}ダメージ量\s*(?:増加|\+|＋)\s*\d+[^。]{0,20}を付与/.test(s);
 const recordsByPersona = new Map();
 for (const r of on.records) {
   const a = recordsByPersona.get(r.persona.name) || [];
@@ -85,7 +86,7 @@ function checkCase(spec) {
   const field = spec.kind === "crit" ? "critDice" : "flatDice";
   const diff = af[field].reduce((s,x)=>s+x,0) - bf[field].reduce((s,x)=>s+x,0);
   const expected = (spec.kind === "crit" ? candidate.critValue : candidate.value) * candidate.targets.length;
-  return { ...spec, value: candidate.kind === "crit" ? candidate.critValue : candidate.value,
+  return { ...spec, value: spec.kind === "crit" ? candidate.critValue : candidate.value,
     targetCount: candidate.targets.length, diff, expected, ok: Math.abs(diff-expected)<1e-9 && expected>0 };
 }
 const cases = [
