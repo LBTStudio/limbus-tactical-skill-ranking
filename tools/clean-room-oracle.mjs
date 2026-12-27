@@ -210,12 +210,6 @@ function oracleFlat(r){
    }
   }
  // HP- and resource-scaled bonuses are audited as conditional candidates, not base damage.
-// doc 31: slot-scoped combat sense
- for(const b of buffs){const d=String(b.desc||""),mx=Number(b.max)||0;let v=0;
-  if(/S4-1のダメージ量が数値だけ増加/.test(d)&&sk.slot===4&&sk.derivedIndex!==2)v+=mx;
-  if(/S4-2、S0-2のダメージ量が数値\+1だけ増加/.test(d)&&(sk.slot===4||sk.slot===0)&&sk.derivedIndex===2)v+=mx+1;
-  for(let i=0;i<n;i++)flat[i]+=v;
- }
  // 資源量に依存する /N 補正は条件付き候補として別監査し、基礎値には混ぜない。
  // doc 20: fixed weapon + score-wAvg for fixed die
  const wbuf=(p.unique_buffs||[]).find(b=>b.name==="武器");
