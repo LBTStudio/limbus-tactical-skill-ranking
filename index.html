@@ -507,7 +507,7 @@ const domain=(()=>{
     if(value)conditionalDamageCandidates.push({source:m[0],context:clause,origin:"ダイス"+(i+1),value:0,critValue:value,targets:[i],conditional:true,conditionCategories:conditionClasses(clause),targetConditions:targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
    }
    const conditionalFlatByDie=Array(r.dieRows.length).fill(0),conditionalCritByDie=Array(r.dieRows.length).fill(0),exclusiveValues=new Map();
-   const skillConditionMatches=x=>{const text=String(x.source||x.context||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(r.skill?.type||"").includes(m[1]))return false;const names=(r.persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));return !names.length||names.includes(String(r.skill?.name||""));};
+   const skillConditionMatches=x=>{const text=String(x.source||x.context||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(r.skill?.type||"").includes(m[1]))return false;const names=(r.persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));if(text.includes("広域乱射")&&r.persona?.name==="南部親指カポII ガブナー")names.push("双銃乱射");return !names.length||names.includes(String(r.skill?.name||""));};
    for(const x of conditionalDamageCandidates)if(domain.conditionModifierEnabled(x)&&skillConditionMatches(x))for(const i of x.targets){
     if(i<0||i>=r.dieRows.length)continue;
     if(x.exclusiveGroup){if(x.value){const k=i+":"+x.exclusiveGroup+":flat";exclusiveValues.set(k,Math.max(exclusiveValues.get(k)??-Infinity,x.value));}if(x.critValue){const k=i+":"+x.exclusiveGroup+":crit";exclusiveValues.set(k,Math.max(exclusiveValues.get(k)??-Infinity,x.critValue));}}
