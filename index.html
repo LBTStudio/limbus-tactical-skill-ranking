@@ -466,8 +466,7 @@ const domain=(()=>{
      for(const line of text.split("\n")){
        if(/被ダメージ|受け|ダメージ量減少|付与|次R|次のR|回復|SAN|％|%/.test(line))continue;
        for(const m of line.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加(?!\s*[（(]\s*最大)/g))pendingResourceDamage.push({source:m[0],context:line,origin:"固有バフ:"+b.name,value:Math.floor(b.max/Number(m[1]))*Number(m[2])});
-       const escapedBuffName=String(b.name||"数値").replace(/[|\\{}()[\]^$+*?.-]/g,"\\       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))pendingResourceDamage.push({source:m[0],context:line,origin:"固有バフ:"+b.name,value:b.max+Number(m[1]||0)});");
-       const scaledDamageRe=new RegExp("ダメージ量が\\s*(?:数値|"+escapedBuffName+")\\s*(?:\\+\\s*(\\d+))?\\s*だけ増加(?!\\s*[（(]\\s*最大)","g");
+       const scaledDamageRe=/ダメージ量が\s*(?:数値|[^、。]+?)\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g;
        for(const m of line.matchAll(scaledDamageRe))pendingResourceDamage.push({source:m[0],context:line,origin:"固有バフ:"+b.name,value:b.max+Number(m[1]||0)});
      }
    }
