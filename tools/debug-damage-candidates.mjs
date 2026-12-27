@@ -17,7 +17,8 @@ const targets=[
  ["NightS42","夜明事務所フィクサーA","射出-正午"],
  ["LCCB","LCCB係長","必要経費ですよ"],
  ["Elize","終止符事務所代表 エリーゼ","かくあらねばならぬか？"],
- ["Garuda","ラ・マンチャランド神父 ガルーダ","罪は消えない"]
+ ["Garuda","ラ・マンチャランド神父 ガルーダ","罪は消えない"],
+ ["NightB","夜明事務所フィクサーB","後悔"]
 ];
 const out=targets.map(([id,pname,sname])=>{
  const r=A.records.find(x=>x.persona.name.includes(pname)&&x.skill.name===sname);
@@ -29,4 +30,4 @@ const out=targets.map(([id,pname,sname])=>{
  base:{flat:db.flatDice,crit:db.critDice},active:{flat:d.flatDice,crit:d.critDice},
  candidates:d.conditionalDamageCandidates.map(x=>({source:x.source,value:x.value,critValue:x.critValue,afterResolution:x.afterResolution,cats:x.conditionCategories}))};
 });
-console.log(JSON.stringify(out.filter(x=>["Night","NightS4","NightS42","LCCB","Elize","Garuda"].includes(x.id))));
+console.log(JSON.stringify(out.filter(x=>["Night","NightS4","NightS42","LCCB","Elize","Garuda","NightB"].includes(x.id))));
