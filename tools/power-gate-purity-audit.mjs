@@ -14,11 +14,18 @@ const app = JSON.parse(dataText("appendix-data"));
 const PERSONAS = [...(data.normal_personas || []), ...(data.tokui_personas || []), ...(data.egos || []), ...app];
 
 const HEADING = /スキル[0-9０-９]|パッシブ[0-9０-９]|発動条件|常時発動|効果|名称|HP[0-9０-９]+SAN[0-9０-９]+|\[[^\]]{1,30}\]/g;
+function passiveSourceWithConditions(raw){
+  const lines=String(raw||"").replace(/\r/g,"").split("\n"),out=[];let pending="";
+  const conditionHeader=/(?:x|×)\s*\d+\s*(?:保有|共鳴)|(?:HP|SAN|速度|失ったHP|減少HP).{0,24}(?:以上|以下|未満|なら|の場合)|(?:所属|味方).{0,24}\d+名以上|(?:自分|対象).{0,24}(?:以上|以下|未満|なら|の場合)|(?:保有|共鳴)$/;
+  const effectLine=/(?:ダメージ|威力|ダイス|得る|付与|回復|消費|変更|増加|減少|与える|受ける|なら|時|ごとに|以上|以下|未満|超過|攻撃|防御|回避|マッチ|使用|戦闘|R開始|R終了|クイック|パワー|クリティカル|対象)/;
+  for(const line of lines){const t=line.trim();if(!t)continue;const effect=effectLine.test(t);if(conditionHeader.test(t)&&!effect){pending=t;continue;}if(!effect){pending="";out.push(t);continue;}out.push(pending?pending+" "+t:t);}
+  return out.join("\n");
+}
 function rawFields(p) {
   const out = [];
   const add = (label, t) => { const s = String(t || "").replace(/\s/g, ""); if (s) out.push({ label, text: s }); };
-  add("passive_effect", p.passive_effect); add("passive_always", p.passive_always); add("passives", p.passives);
-  for (const b of [...(p.unique_buffs || []), ...(p.unique || [])]) add("buff:" + b.name, b.desc);
+  add("passive_effect", p.passive_effect); add("passive_always", p.passive_always); add("passives", p.passives); add("passives-with-conditions", passiveSourceWithConditions(p.passives));
+  for (const b of [...(p.unique_buffs || []), ...(p.unique || [])]) { add("buff:" + b.name, [b.name, b.desc].filter(Boolean).join(" ")); add("buff-expanded:" + b.name, String(b.desc || "").replace(/数値/g, String(b.name || "数値"))); add("buff-effect:" + b.name, b.effect); }
   for (const s of (p.skills || [])) { add("skill:" + s.name, s.effect); for (const d of (s.dice || [])) add("dice:" + s.name, d.effect); }
   return out;
 }
