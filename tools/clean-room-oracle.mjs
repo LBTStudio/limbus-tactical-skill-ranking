@@ -191,8 +191,8 @@ function oracleFlat(r){
   for(let i=0;i<n;i++)flat[i]+=v;
  }
  // doc 35: named resource /3 damage increase
- const passiveJoined=[p.passive_effect,p.passive_always,p.passives].filter(Boolean).join("").replace(/\s/g,"");
- const formulaSources=[String(p.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!passiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
+ const formulaPassiveJoined=[p.passive_effect,p.passive_always,p.passives].filter(Boolean).join("").replace(/\s/g,"");
+ const formulaSources=[String(p.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!formulaPassiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
  for(const source of formulaSources)for(const lh of source.matchAll(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/g)){
   const b=buffs.find(x=>x.name===lh[1]);if(b){const v=(Number(b.max)||0)/Number(lh[2]);for(let i=0;i<n;i++)flat[i]+=v;}
  }
