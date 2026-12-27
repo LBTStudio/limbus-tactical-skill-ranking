@@ -10,6 +10,13 @@ const data=JSON.parse(dataText("persona-data"));
 const app=JSON.parse(dataText("appendix-data"));
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...app];
 
+const normalizeRaw=s=>String(s||"")
+ .replace(/クリ\s*\n\s*ティカル/g,"クリティカル")
+ .replace(/マッ\s*\n\s*チ/g,"マッチ")
+ .replace(/威\s*\n\s*力/g,"威力")
+ .replace(/ダメージ\s*\n\s*量/g,"ダメージ量")
+ .replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1")
+ .replace(/\s/g,"");
 function rawTexts(p){
   const out=[String(p.passive_cond||""),[p.passive_cond,p.passive_effect].filter(Boolean).join(" "),String(p.passive_effect||""),String(p.passive_always||""),String(p.passives||"")];
   for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push(String(b.desc||""));
@@ -17,7 +24,7 @@ function rawTexts(p){
     out.push(String(s.effect||""));
     for(const d of (s.dice||[]))out.push(String(d.effect||""));
   }
-  return out.map(x=>x.replace(/\s/g,"")).join("。");
+  return out.map(normalizeRaw).join("。");
 }
 
 // Derive expected enabled flag from the raw clause (verbatim context from raw JSON).
@@ -36,10 +43,10 @@ function passiveSourceWithConditions(raw){
 }
 function rawFields(p){
  const out=[];
- const add=(label,t)=>{const s=String(t||"").replace(/\s/g,"");if(s)out.push({label,text:s});};
+ const add=(label,t)=>{const s=normalizeRaw(t);if(s)out.push({label,text:s});};
  add("passive_cond",p.passive_cond);add("passive_effect",p.passive_effect);add("passive_effect-with-condition",[p.passive_cond,p.passive_effect].filter(Boolean).join(" "));add("passive_always",p.passive_always);add("passives",p.passives);add("passives-with-conditions",passiveSourceWithConditions(p.passives));
- for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,[b.name,b.desc].filter(Boolean).join(" "));add("buff-expanded:"+b.name,[b.name,String(b.desc||"").replace(/数値/g,String(b.name||"数値"))].join(" "));add("buff-effect:"+b.name,b.effect);}
- for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
+ for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,[b.name,b.desc].filter(Boolean).join(" "));add("buff-combined:"+b.name,[b.name,b.desc,b.effect].filter(Boolean).join(" "));add("buff-expanded:"+b.name,[b.name,String(b.desc||"").replace(/数値/g,String(b.name||"数値"))].join(" "));add("buff-effect:"+b.name,b.effect);}
+ for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);add("skill-combined:"+s.name,[s.name,s.effect,...(s.dice||[]).map(d=>d.effect)].filter(Boolean).join(" "));for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
  return out;
 }
 function rawClause(p,x){
