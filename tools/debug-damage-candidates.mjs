@@ -14,14 +14,17 @@ const targets=[
  ["LCCB","LCCB係長 エシュカ","標的破壊射撃"],
  ["Night","夜明事務所フィクサーA","正午の解体"],
  ["NightS4","夜明事務所フィクサーA","射出"],
- ["NightS42","夜明事務所フィクサーA","射出-正午"]
+ ["NightS42","夜明事務所フィクサーA","射出-正午"],
+ ["LCCB","LCCB係長","必要経費ですよ"],
+ ["Elize","終止符事務所代表 エリーゼ","かくあらねばならぬか？"],
+ ["Garuda","ラ・マンチャランド神父 ガルーダ","罪は消えない"]
 ];
 const out=targets.map(([id,pname,sname])=>{
  const r=A.records.find(x=>x.persona.name.includes(pname)&&x.skill.name===sname);
  const rb=B.records.find(x=>x.persona.name.includes(pname)&&x.skill.name===sname);
  if(!r||!rb)return {id,missing:true};
  const d=A.domain.flatDamage(r),db=B.domain.flatDamage(rb),m=A.domain.passiveBonus(r.persona,r.skill);
- return {id,persona:r.persona.name,skill:r.skill.name,passiveCond:r.persona.passive_cond,passive:r.persona.passive_effect,passives:r.persona.passives,
+ return {id,persona:r.persona.name,skill:r.skill.name,passiveCond:r.persona.passive_cond,passive:r.persona.passive_effect,passives:r.persona.passives,uniqueBuffs:r.persona.unique_buffs,unique:r.persona.unique,skillEffect:r.skill.effect,
  modifierText:m.text,modifierCandidates:(m.candidates||[]).map(x=>({label:x.label,source:x.source,value:x.value,conditional:x.conditional,context:x.context,kind:x.kind})),modifierReasons:m.reasons,
  base:{flat:db.flatDice,crit:db.critDice},active:{flat:d.flatDice,crit:d.critDice},
  candidates:d.conditionalDamageCandidates.map(x=>({source:x.source,value:x.value,critValue:x.critValue,afterResolution:x.afterResolution,cats:x.conditionCategories}))};
