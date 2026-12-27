@@ -191,8 +191,11 @@ function oracleFlat(r){
   for(let i=0;i<n;i++)flat[i]+=v;
  }
  // doc 35: named resource /3 damage increase
- const lh=(p.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
- if(lh){const b=buffs.find(x=>x.name===lh[1]);if(b){const v=Math.floor((Number(b.max)||0)/Number(lh[2]));for(let i=0;i<n;i++)flat[i]+=v;}}
+ const passiveJoined=[p.passive_effect,p.passive_always,p.passives].filter(Boolean).join("").replace(/\s/g,"");
+ const formulaSources=[String(p.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!passiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
+ for(const source of formulaSources)for(const lh of source.matchAll(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/g)){
+  const b=buffs.find(x=>x.name===lh[1]);if(b){const v=(Number(b.max)||0)/Number(lh[2]);for(let i=0;i<n;i++)flat[i]+=v;}
+ }
  // doc 20: fixed weapon + score-wAvg for fixed die
  const wbuf=(p.unique_buffs||[]).find(b=>b.name==="武器");
  if(wbuf){
@@ -225,13 +228,6 @@ function oracleFlat(r){
   for(const m of String(sk.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
    const b=[...(p.unique_buffs||[]),...(p.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
    if(b)for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=b.max*Number(m[1]);
-  }
-  // 原典: 付録人格の固有バフにある資源スケール句（例: 狂信 数値2ごとにダメージ量+1）
-  for(const b of (p.unique||[])){
-   const t=String(b.desc||"").split(/[。\n]/).filter(l=>/数値\s*\d+\s*ごとに|ダメージ量が\s*数値/.test(l)).join("\n");
-   for(const m of t.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加/g))
-    for(let i=0;i<(sk.dice||[]).length;i++)flat[i]+=Math.floor(Number(b.max||0)/Number(m[1]))*Number(m[2]);
-   for(const n of t.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加/g))for(let i=0;i<(sk.dice||[]).length;i++)flat[i]+=Number(b.max||0)+Number(n[1]||0);
   }
  return {flat,crit};
 }
