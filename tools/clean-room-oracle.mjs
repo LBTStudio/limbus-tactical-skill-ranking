@@ -81,6 +81,8 @@ function dropReplaced(text,kind,preserveLineBreaks=false){
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/(?:味方への|味方に対する|味方の)\s*ダメージ量/.test(String(c)))return 0; // doc 35 他者付与
  const origClause=String(c);
+  // 状態異常ダメージと追撃ダメージはスキル本体の直接ダメージではない。
+  if(/(?:破裂|振動|火傷|出血|沈潜|煙|呪殺|束縛|麻痺)(?:・(?:破裂|振動|火傷|出血|沈潜|煙|呪殺|束縛|麻痺))*ダメージ量|追撃ダメージ量/.test(origClause))return 0;
  // 数値バフの保有量に応じたダメージ補正は、通常値ではなく条件付き候補として別管理する。
  if(/ダメージ量が\s*数値(?:\s*(?:\+|＋)\s*\d+)?だけ増加/.test(origClause))return 0;
  // doc 162 + 81 (N以上ならは条件): 生JSON 三光斬「ダメージ量+1\n3以上なら」を +1 と 3以上なら に分離
