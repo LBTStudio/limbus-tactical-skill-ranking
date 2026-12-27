@@ -296,8 +296,11 @@ function damageForSkill(persona,skill){
     for(let i=0;i<diceCount;i++)flat[i]+=v;
   }
   // doc 27: 固有バフ /3 だけダメージ量増加
-  const lh=String(persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
-  if(lh){const b=buffs.find(x=>x.name===lh[1]);if(b){const v=Math.floor((Number(b.max)||0)/Number(lh[2]));for(let i=0;i<diceCount;i++)flat[i]+=v;}}
+  const passiveJoined=[persona.passive_effect,persona.passive_always,persona.passives].filter(Boolean).join("").replace(/\s/g,"");
+  const formulaSources=[String(persona.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!passiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
+  for(const source of formulaSources)for(const lh of source.matchAll(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/g)){
+    const b=buffs.find(x=>x.name===lh[1]);if(b){const v=(Number(b.max)||0)/Number(lh[2]);for(let i=0;i<diceCount;i++)flat[i]+=v;}
+  }
   // doc 199-202: 武器スコア平均（属性一致 +2 / それ以外 -2）。平均は一度だけ丸める。
   const weaponBuff=(persona.unique_buffs||[]).find(b=>b.name==="武器");
   if(weaponBuff){
@@ -338,13 +341,6 @@ function damageForSkill(persona,skill){
     const e=String(skill.dice[i].effect||"");
     const cm=e.match(/最大(\d+)まで消費/),mm=e.match(/の数\d+ごとにこのダイスのダメージ量が(\d+)増加/);
     if(cm&&mm)flat[i]+=Number(cm[1])*Number(mm[1]);
-  }
-  // 原典: 付録人格の固有バフにある資源スケール句（例: 狂信 数値2ごとにダメージ量+1）
-  for(const b of (persona.unique||[])){
-   const t=String(b.desc||"").split(/[。\n]/).filter(l=>/数値\s*\d+\s*ごとに|ダメージ量が\s*数値/.test(l)).join("\n");
-   for(const m of t.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加/g))
-    for(let i=0;i<diceCount;i++)flat[i]+=Math.floor(Number(b.max||0)/Number(m[1]))*Number(m[2]);
-   for(const n of t.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加/g))for(let i=0;i<diceCount;i++)flat[i]+=Number(b.max||0)+Number(n[1]||0);
   }
   return {flat,crit};
 }
