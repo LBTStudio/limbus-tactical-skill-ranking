@@ -77,7 +77,7 @@ function expectedGate(raw,x,persona,skill){
   const src=String(x.source||"").replace(/\s/g,"");
   const ctx=String(x.context||"").replace(/\s/g,"");
   const base=rawClause(persona||{},x);
-  const parts=base.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|\n|[。]/).filter(Boolean);
+  const parts=base.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：、])|\n|[。]/).filter(Boolean);
   const clause=parts.find(t=>t.replace(/\s/g,"").includes(src))||base;
   const flatClause=clause.replace(/\s/g,"");
   const at=flatClause.indexOf(src),before=at<0?flatClause:flatClause.slice(0,at),after=at<0?"":flatClause.slice(at+src.length);
@@ -98,7 +98,7 @@ function expectedGate(raw,x,persona,skill){
     globalThis.__gr='alt-branch';return false;
    }
   }
-  if(at>=0){const marks=[...before.matchAll(/(?:マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|使用前|使用時|攻撃前|攻撃時)/g)];if(marks.length&&AFTER.test(marks[marks.length-1][0])){globalThis.__gr='after';return false;}}
+  if(at>=0){const marks=[...before.matchAll(/(?:マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|使用前|使用時|攻撃前|攻撃時|マッチ開始時|マッチ進行時|R開始時|戦闘開始時)/g)];if(marks.length&&AFTER.test(marks[marks.length-1][0])){globalThis.__gr='after';return false;}}
   if(at>=0&&/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before)){globalThis.__gr='target';return false;}
   globalThis.__gr='ok';return true;
 }
@@ -151,7 +151,7 @@ for(const r of ctx.api.records){
     const got=!!ctx.api.conditionModifierEnabled(x);
     // damage candidates may have only critValue; the other candidate families use candidateValue().
     const valueOk=isDamage?(Number(x.value||0)!==0||Number(x.critValue||0)!==0):ctx.api.candidateValue(x)>0;
-    if(valueOk&&want!==got){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,field,src:x.source,ctx:String(x.context||"").replace(/\s/g,"").slice(0,90),want,got,after:!!x.afterResolution,excl:!!x.excludedRecipient,unres:!!x.recipientUnresolved,cats:x.conditionCategories,val:x.value,critValue:x.critValue,reason});}
+    if(valueOk&&want!==got){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,field,src:x.source,ctx:String(x.context||"").replace(/\s/g,"").slice(0,90),want,got,after:!!x.afterResolution,excl:!!x.excludedRecipient,unres:!!x.recipientUnresolved,cats:x.conditionCategories,val:x.value,critValue:x.critValue,reason,origin:x.origin,raw:rawClause(persona,x).replace(/\s/g,"").slice(0,220)});}
   }
 }
 const result={checked,mismatch,damageCandidateChecked,damageMissingRaw,damageStructureBad,samples:bad};
