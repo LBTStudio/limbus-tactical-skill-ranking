@@ -183,17 +183,8 @@ function oracleFlat(r){
     for(const k of targets)crit[k]+=cv;
    }
   }
- // doc 28: lost HP proportional
- const hp=hpOf(p);
- for(const t of all)for(const m of t.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g)){const v=Math.floor(hp/Number(m[1]))*Number(m[2]);for(let i=0;i<n;i++)flat[i]+=v;}
- // doc 27,30: resource per-unit resolution from buff max
- for(const b of buffs){
-  const d=String(b.desc||""),bm=Number(b.max)||0;
-  for(const m of d.matchAll(/数値(\d+)ごとにダメージ量が(\d+)増加/g)){const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);const v=cap?Number(cap[1]):Math.floor(bm/Number(m[1]))*Number(m[2]);for(let i=0;i<n;i++)flat[i]+=v;}
-  for(const m of d.matchAll(/数値(\d+)ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*(\d+)/g)){const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);const v=cap?Number(cap[1]):Number(m[2]);for(let i=0;i<n;i++)crit[i]+=v;}
-  if(/1Rに最大\d+まで得られる/.test(d)&&/(?:影響を及ぼす|基本スキルのダメージ量が数値だけ増加)/.test(d)){const m=d.match(/1Rに最大(\d+)まで得られる/);for(let i=0;i<n;i++)flat[i]+=Number(m[1]);}
- }
- // doc 31: slot-scoped combat sense
+ // HP- and resource-scaled bonuses are audited as conditional candidates, not base damage.
+// doc 31: slot-scoped combat sense
  for(const b of buffs){const d=String(b.desc||""),mx=Number(b.max)||0;let v=0;
   if(/S4-1のダメージ量が数値だけ増加/.test(d)&&sk.slot===4&&sk.derivedIndex!==2)v+=mx;
   if(/S4-2、S0-2のダメージ量が数値\+1だけ増加/.test(d)&&(sk.slot===4||sk.slot===0)&&sk.derivedIndex===2)v+=mx+1;
