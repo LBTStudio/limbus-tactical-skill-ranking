@@ -128,7 +128,7 @@ function makeRecords(){
  return out;
 }
 const records=makeRecords();
-function appliesToSkillClause(clause,skill){const m=String(clause||"").match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);return !m||String(skill?.type||"").includes(m[1]);}
+function appliesToSkillClause(clause,skill,persona){const text=String(clause||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(skill?.type||"").includes(m[1]))return false;const names=(persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));return !names.length||names.includes(String(skill?.name||""));}
 function oracleFlat(r){
  const {p,sk}=r,n=(sk.dice||[]).length||1;
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
@@ -147,7 +147,7 @@ function oracleFlat(r){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
    for(const c of clauses(flatText)){
-    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+    if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
     const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
@@ -155,7 +155,7 @@ function oracleFlat(r){
     for(const i of targets)flat[i]+=fv;
    }
    for(const c of clauses(critText)){
-    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+    if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
@@ -168,14 +168,14 @@ function oracleFlat(r){
    const t=scopeSlot(String(sk.dice[i].effect||""),sk);
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
    for(const c of clauses(flatText)){
-    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+    if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:[i];
     for(const k of targets)flat[k]+=fv;
    }
    for(const c of clauses(critText)){
-    if(!appliesToSkillClause(c,sk)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+    if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:[i];
