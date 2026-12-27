@@ -86,5 +86,5 @@ for (const r of ctx.api.records) {
 }
 const result = { applied, conditionalSkipped: conditional, leaks, samples: bad };
 writeFileSync("tmp/power-gate-purity.json", JSON.stringify(result, null, 1), "utf8");
-console.log(JSON.stringify({ conditionalSkipped: conditional, applied, leaks }));
+console.log(JSON.stringify({ conditionalSkipped: conditional, applied, leaks, samples: bad.slice(0,10) }));
 process.exit(leaks ? 1 : 0);
