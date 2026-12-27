@@ -97,7 +97,7 @@ function expectedGate(raw,x,persona,skill){
     globalThis.__gr='alt-branch';return false;
    }
   }
-  if(at>=0&&AFTER.test(before)){globalThis.__gr='after';return false;}
+  if(at>=0){const marks=[...before.matchAll(/(?:マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|使用前|使用時|攻撃前|攻撃時)/g)];if(marks.length&&AFTER.test(marks[marks.length-1][0])){globalThis.__gr='after';return false;}}
   if(at>=0&&/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before)){globalThis.__gr='target';return false;}
   globalThis.__gr='ok';return true;
 }
