@@ -28,7 +28,13 @@ function passiveSourceWithConditions(raw){
   return out.join("\n");
 }
 const isConditionalDamageClause=c=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|使用時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら))/.test(String(c||""));
-function trimProfileBoundary(text){const s=String(text||"");const i=s.search(/[「『][^」』]{1,120}?の[\\s\\u3000]*人[\\s\\u3000]*格[」』]|HP\\s*\\d+\\s*SAN\\s*\\d+/);return i>=0?s.slice(0,i):s;}\nconst isNonImmediateDamageBuffClause=c=>/(?:ダメージ量(?:増加|\\s*(?:\\+|＋)\\s*\\d+)|クリティカルダメージ(?:量)?\\s*(?:\\+|＋|増加)\\s*\\d+)[^。]{0,24}(?:を得る|を獲得)/.test(String(c||""));\nfunction scopeSlot(text,skill){
+function trimProfileBoundary(text){
+ const s=String(text||"");
+ const i=s.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\s*\d+\s*SAN\s*\d+/);
+ return i>=0?s.slice(0,i):s;
+}
+const isNonImmediateDamageBuffClause=c=>/(?:ダメージ量(?:増加|\s*(?:\+|＋)\s*\d+)|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+)[^。]{0,24}(?:を得る|を獲得)/.test(String(c||""));
+function scopeSlot(text,skill){
  const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
  return String(text||"").split("\n").filter(line=>{
   const toks=[...line.matchAll(/S(\d+)(?:-(\d+))?/g)];if(!toks.length)return true;
