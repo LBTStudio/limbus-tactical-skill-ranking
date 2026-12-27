@@ -1,7 +1,17 @@
 import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
 const sandbox=loadApp({defs:APP_DEFS});
 const {records,domain}=sandbox.run("records,domain");
-const r=records.find(x=>x.persona.name==="人差し指遂行者：【紙片】エーゲ"&&x.skill.name==="容赦なき処刑");
-if(!r)throw new Error("record missing");
-const d=domain.flatDamage(r);
-console.log(JSON.stringify({flatDice:d.flatDice,critDice:d.critDice,candidates:d.conditionalDamageCandidates}));
+const specs=[
+ ["人差し指遂行者：【紙片】エーゲ","容赦なき処刑"],
+ ["双鉤海賊団副船長アリス","フェアリーダスト"],
+ ["南部親指カポII ガブナー","双銃乱射"],
+ ["東部センク3課フィクサー シュン","我が身、貫いて進ぜよう"],
+ ["東部センク3課フィクサー シュン","作法に忠実であれ"]
+];
+const result=specs.map(([p,s])=>{
+ const r=records.find(x=>x.persona.name===p&&x.skill.name===s);
+ if(!r)return {p,s,error:"missing"};
+ const d=domain.flatDamage(r);
+ return {p,s,type:r.skill.type,flatDice:d.flatDice,critDice:d.critDice,candidates:d.conditionalDamageCandidates};
+});
+console.log(JSON.stringify(result));
