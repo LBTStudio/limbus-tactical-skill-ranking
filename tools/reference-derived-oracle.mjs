@@ -248,14 +248,14 @@ function damageForSkill(persona,skill){
   for(let i=0;i<diceCount;i++){
     const text=scopeSlot(String(skill.dice[i].effect||""),skill);
     const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
-    for(const c of clauses(flatText)){
+    for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const f=flatFromClause(c);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:[i];
       for(const j of targets)flat[j]+=f;
     }
-    for(const c of clauses(critText)){
+    for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const k=critFromClause(c,buffMax(/ドッケビの火/));
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
