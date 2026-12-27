@@ -31,7 +31,7 @@ function rawFields(p){
  const out=[];
  const add=(label,t)=>{const s=String(t||"").replace(/\s/g,"");if(s)out.push({label,text:s});};
  add("passive_effect",p.passive_effect);add("passive_always",p.passive_always);add("passives",p.passives);
- for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,b.desc);add("buff-effect:"+b.name,b.effect);}
+ for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,[b.name,b.desc].filter(Boolean).join(" "));add("buff-expanded:"+b.name,[b.name,String(b.desc||"").replace(/数値/g,String(b.name||"数値"))].join(" "));add("buff-effect:"+b.name,b.effect);}
  for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
  return out;
 }
@@ -104,7 +104,7 @@ for(const r of ctx.api.records){
       const src=String(x.source||"").replace(/\s/g,"");
       const found=rawFields(persona).some(f=>String(f.text||"").includes(src));
       if(!src||!found){damageMissingRaw++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,field,src,issue:"source-not-in-raw"});}
-      const diceN=(r.skill.dice||[]).length;
+      const diceN=(r.dieRows||[]).length;
       if(!Array.isArray(x.targets)||x.targets.some(i=>!Number.isInteger(i)||i<0||i>=diceN)||!Number.isFinite(x.value)||!Number.isFinite(x.critValue)||(!x.value&&!x.critValue)){
         damageStructureBad++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,field,src,issue:"invalid-target-or-value",targets:x.targets,value:x.value,critValue:x.critValue,diceN});
       }
