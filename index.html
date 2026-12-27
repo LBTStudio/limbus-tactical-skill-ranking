@@ -441,16 +441,18 @@ const domain=(()=>{
     for(const clause of t.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/このダイス|最後のダイス|最終のダイス|最初のダイス|1番目のダイス/.test(clause))continue;if(/被ダメージ量|ダメージ量減少|次のR|次R|付与|回復|SAN|％|%|与えたダメージ量|受ける/.test(clause))continue;for(const m of clause.matchAll(/(?<!クリティカル)ダメージ量\s*(?:が)?[^。]{0,24}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
    const damageClauseSplit=raw=>String(raw||"").replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/).map(x=>x.trim()).filter(Boolean);
    const isConditionalDamageClause=clause=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を)|速度差|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら)|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)/.test(clause);
-   const stripConditionalDamage=raw=>damageClauseSplit(raw).filter(c=>!isConditionalDamageClause(c)).join("。");
+   const isNonSelfDamageClause=clause=>/(?:対象|敵|相手)に[^。]{0,36}ダメージ量\s*(?:増加|\+|＋)\s*\d+[^。]{0,20}を付与/.test(clause);
+   const stripConditionalDamage=raw=>damageClauseSplit(raw).filter(c=>!isConditionalDamageClause(c)&&!isNonSelfDamageClause(c)).join("。");
    const capped=raw=>cappedAll(stripConditionalDamage(raw));
+   const pendingResourceDamage=[];
    for(const b of buffs){
      if(b.name==="武器"||!Number.isFinite(b.max))continue;
-     const text=scopeSlotText(b.desc,r.skill);
+     const text=scopeSlotText(uniqueEffectText(b),r.skill);
      if(/代わりに/.test(text)&&/ダメージ量/.test(text))continue;
      for(const line of text.split("\n")){
        if(/被ダメージ|受け|ダメージ量減少|付与|次R|次のR|回復|SAN|％|%/.test(line))continue;
-       for(const m of line.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加(?!\s*[（(]\s*最大)/g))common+=Math.floor(b.max/Number(m[1]))*Number(m[2]);
-       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))common+=b.max+Number(m[1]||0);
+       for(const m of line.matchAll(/数値\s*(\d+)\s*ごとにダメージ量が\s*(\d+)\s*増加(?!\s*[（(]\s*最大)/g))pendingResourceDamage.push({source:m[0],context:line,origin:"固有バフ:"+b.name,value:Math.floor(b.max/Number(m[1]))*Number(m[2])});
+       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))pendingResourceDamage.push({source:m[0],context:line,origin:"固有バフ:"+b.name,value:b.max+Number(m[1]||0)});
      }
    }
    const critCappedAll=(raw)=>{raw=dropReplaced(raw,"crit");let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}  // 原典「集中を全て消費し消費数x2だけクリティカルダメージ量増加」は
@@ -462,10 +464,11 @@ const domain=(()=>{
    return v;};
    const critCapped=raw=>critCappedAll(stripConditionalDamage(raw));
    const conditionalDamageCandidates=[];
+   for(const pending of pendingResourceDamage)conditionalDamageCandidates.push({source:pending.source,context:pending.context,origin:pending.origin,value:pending.value,critValue:0,targets:Array.from({length:r.dieRows.length},(_,i)=>i),conditional:true,conditionCategories:["resource"],targetConditions:[],afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
    const addConditionalDamageSource=(raw,origin,ownDie=null)=>{
     const seen=new Set();
     for(const clause of damageClauseSplit(raw)){
-     if(!isConditionalDamageClause(clause))continue;
+     if(!isConditionalDamageClause(clause)||isNonSelfDamageClause(clause))continue;
      const normalized=clause.replace(/\s/g,"");
      if(ownDie===null&&seen.has(normalized))continue;
      seen.add(normalized);
