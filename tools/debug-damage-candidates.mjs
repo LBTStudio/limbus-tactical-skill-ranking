@@ -9,7 +9,12 @@ const targets=[
  ["Jeffta","終止符事務所フィクサー ジェフタ","リセット"],
  ["Pecod","ピークォド号一等航海士","掘り穿つ"],
  ["Thumb","蜘蛛の巣 親指の子方","剣先で測る"],
- ["Gabner","南部リウ協会5課部長","靠撃"]
+ ["Gabner","南部リウ協会5課部長","靠撃"],
+ ["Elize","終止符事務所代表 エリーゼ","かくあらなければならない！"],
+ ["LCCB","LCCB係長 エシュカ","標的破壊射撃"],
+ ["Night","夜明事務所フィクサーA","正午の解体"],
+ ["NightS4","夜明事務所フィクサーA","射出"],
+ ["NightS42","夜明事務所フィクサーA","射出-正午"]
 ];
 const out=targets.map(([id,pname,sname])=>{
  const r=A.records.find(x=>x.persona.name.includes(pname)&&x.skill.name===sname);
