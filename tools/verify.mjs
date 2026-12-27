@@ -29,6 +29,7 @@ const checks = [
   { file: "critical-success-coverage-audit.mjs", expect: /"missingRaw":0,"mismatches":0/, min: { total: 2000, checked: 2000 } },
   { file: "match-power-independent-audit.mjs", expect: /"missing":\s*0,"extra":\s*0,"valueBad":\s*0/, min: { checked: 2000 } },
   { file: "conditional-gate-independent-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
+  { file: "damage-condition-coverage-audit.mjs", expect: /"missingRawClauses":0/, min: { records: 2000, conditionalCandidates: 100, expectedRawConditionalClauses: 100 } },
   { file: "ui-filter-consistency-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
   { file: "power-ev-purity-audit.mjs", expect: /"leaks":0,"conditionalSkillCandidates":0/, min: { applied: 1800 } },
   { file: "power-gate-purity-audit.mjs", expect: /"leaks":0/, min: { conditionalSkipped: 2000 } },
