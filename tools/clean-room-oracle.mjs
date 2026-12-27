@@ -154,7 +154,7 @@ function oracleFlat(r){
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
  const allBuffs=[...(p.unique_buffs||[]),...(p.unique||[])];
  const buffs=allBuffs.filter((b,i)=>b.name!=="武器"&&allBuffs.findIndex(x=>x.name===b.name&&x.desc===b.desc)===i);
- const passiveSources=[[p.passive_cond,p.passive_effect].filter(Boolean).join(" "),passiveSourceWithConditions(p.passive_always),passiveSourceWithConditions(p.passives)].filter(Boolean).map(trimProfileBoundary).map(String);
+ const passiveSources=[[p.passive_cond,p.passive_effect].filter(Boolean).join(" "),passiveSourceWithConditions(p.passive_always),passiveSourceWithConditions(p.passives)].filter(Boolean).map(trimProfileBoundary).map(s=>String(s).replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1"));
  const passiveJoined=passiveSources.join("").replace(/\s/g,"");
  const seenBuffTexts=new Set();
  const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,passiveSourceWithConditions(trimProfileBoundary(b.desc)),b.effect].filter(Boolean).join(" "),sk));
