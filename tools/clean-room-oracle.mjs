@@ -152,7 +152,7 @@ function oracleFlat(r){
   for(const [ti,t] of all.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(t,"dmg",ti>0),critText=dropReplaced(t,"crit",ti>0);
-   for(const c of clauses(flatText)){
+   for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
@@ -160,7 +160,7 @@ function oracleFlat(r){
     const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
     for(const i of targets)flat[i]+=fv;
    }
-   for(const c of clauses(critText)){
+   for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
@@ -173,14 +173,14 @@ function oracleFlat(r){
   for(let i=0;i<n;i++){
    const t=scopeSlot(String(sk.dice[i].effect||""),sk);
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
-   for(const c of clauses(flatText)){
+   for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:[i];
     for(const k of targets)flat[k]+=fv;
    }
-   for(const c of clauses(critText)){
+   for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
