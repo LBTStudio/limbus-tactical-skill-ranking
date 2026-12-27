@@ -24,9 +24,9 @@ const out=targets.map(([id,pname,sname])=>{
  const rb=B.records.find(x=>x.persona.name.includes(pname)&&x.skill.name===sname);
  if(!r||!rb)return {id,missing:true};
  const d=A.domain.flatDamage(r),db=B.domain.flatDamage(rb),m=A.domain.passiveBonus(r.persona,r.skill);
- return {id,persona:r.persona.name,skill:r.skill.name,passiveCond:r.persona.passive_cond,passive:r.persona.passive_effect,passives:r.persona.passives,uniqueBuffs:r.persona.unique_buffs,unique:r.persona.unique,skillEffect:r.skill.effect,
+ return {id,persona:r.persona.name,skill:r.skill.name,passiveCond:r.persona.passive_cond,passive:r.persona.passive_effect,passives:r.persona.passives,uniqueBuffs:r.persona.unique_buffs,unique:r.persona.unique,skillEffect:r.skill.effect,skillRank:r.skill.rank,slot:r.skill.slot,derivedIndex:r.skill.derivedIndex,
  modifierText:m.text,modifierCandidates:(m.candidates||[]).map(x=>({label:x.label,source:x.source,value:x.value,conditional:x.conditional,context:x.context,kind:x.kind})),modifierReasons:m.reasons,
  base:{flat:db.flatDice,crit:db.critDice},active:{flat:d.flatDice,crit:d.critDice},
  candidates:d.conditionalDamageCandidates.map(x=>({source:x.source,value:x.value,critValue:x.critValue,afterResolution:x.afterResolution,cats:x.conditionCategories}))};
 });
-console.log(JSON.stringify(out));
+console.log(JSON.stringify(out.filter(x=>["Night","NightS4","NightS42","LCCB","Elize","Garuda"].includes(x.id))));
