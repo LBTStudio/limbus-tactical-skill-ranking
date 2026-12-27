@@ -37,18 +37,31 @@ for (const r of records) {
   const raw = rawFor(r);
   if (!raw) { missingRaw++; if (samples.length < 12) samples.push({ kind: "raw-unmatched", persona: r.persona?.name, skill: r.skill?.name }); continue; }
   const { p, s } = raw;
-  const source = [
-    s.effect, ...(s.dice || []).map(d => d.effect),
-    p.passive_cond, p.passive_effect, p.passive_always, p.passives,
-    ...(p.unique_buffs || []).flatMap(b => [b.name, b.desc]),
-    ...(p.unique || []).flatMap(b => [b.name, b.desc]),
-  ].filter(Boolean).join(" ");
-  const expected = /呼吸|クリティカル/.test(source) ? 1 : 0;
+  const rawParts = [
+    ["skill.effect", s.effect], ...(s.dice || []).map((d, i) => ["skill.dice" + (i + 1), d.effect]),
+    ["passive_cond", p.passive_cond], ["passive_effect", p.passive_effect],
+    ["passive_always", p.passive_always], ["passives", p.passives],
+    ...(p.unique_buffs || []).flatMap((b, i) => [["unique_buffs[" + i + "].name", b.name], ["unique_buffs[" + i + "].desc", b.desc]]),
+    ...(p.unique || []).flatMap((b, i) => [["unique[" + i + "].name", b.name], ["unique[" + i + "].desc", b.desc]]),
+  ].filter(([, value]) => value);
+  const runtimeParts = [
+    ["skill.effect", r.skill?.effect], ...(r.skill?.dice || []).map((d, i) => ["skill.dice" + (i + 1), d.effect]),
+    ["passive_cond", r.persona?.passive_cond], ["passive_effect", r.persona?.passive_effect],
+    ["passive_always", r.persona?.passive_always], ["passives", r.persona?.passives],
+    ...(r.persona?.unique_buffs || []).flatMap((b, i) => [["unique_buffs[" + i + "].name", b.name], ["unique_buffs[" + i + "].desc", b.desc]]),
+    ...(r.persona?.unique || []).flatMap((b, i) => [["unique[" + i + "].name", b.name], ["unique[" + i + "].desc", b.desc]]),
+  ].filter(([, value]) => value);
+  const expected = rawParts.some(([, value]) => /呼吸|クリティカル/.test(String(value))) ? 1 : 0;
   const actual = Number(ctx.api.critRateValue(r));
   checked++;
   if (actual !== expected) {
     mismatches++;
-    if (samples.length < 12) samples.push({ kind: "crit-rate", persona: p.name, skill: s.name, expected, actual });
+    if (samples.length < 12) samples.push({
+      kind: "crit-rate", persona: p.name, skill: s.name, expected, actual,
+      rawMarkers: rawParts.filter(([, value]) => /呼吸|クリティカル/.test(String(value))).map(([key]) => key),
+      runtimeMarkers: runtimeParts.filter(([, value]) => /呼吸|クリティカル/.test(String(value))).map(([key]) => key),
+      rawSkill: s.name, runtimeSkill: r.skill?.name,
+    });
   }
 }
 const out = { total: records.length, checked, missingRaw, mismatches, criticalAssumption: "100% success", samples };
