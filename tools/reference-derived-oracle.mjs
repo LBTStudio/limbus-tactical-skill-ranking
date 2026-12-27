@@ -35,7 +35,8 @@ function clauses(text){
 
 // doc 33: S1 / S1S2 / S3 / S4-2 などのスロット指定バフは行単位で絞る。
 function passiveSourceWithConditions(raw){
-  const lines=String(raw||"").replace(/\r/g,"").split("\n"),out=[];let pending="";
+  const normalized=String(raw||"").replace(/\r/g,"").replace(/クリ\s*\n\s*ティカル/g,"クリティカル").replace(/マッ\s*\n\s*チ/g,"マッチ").replace(/威\s*\n\s*力/g,"威力").replace(/ダメージ\s*\n\s*量/g,"ダメージ量").replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1");
+ const lines=normalized.split("\n"),out=[];let pending="";
   const conditionHeader=/(?:x|×)\s*\d+\s*(?:保有|共鳴)|(?:HP|SAN|速度|失ったHP|減少HP).{0,24}(?:以上|以下|未満|なら|の場合)|(?:所属|味方).{0,24}\d+名以上|(?:自分|対象).{0,24}(?:以上|以下|未満|なら|の場合)|(?:保有|共鳴)$/;
   const effectLine=/(?:ダメージ|威力|ダイス|得る|付与|回復|消費|変更|固定|指定|除去|吸収|分配|解除|増加|減少|与える|受ける|時|ごとに|攻撃|防御|回避|マッチ|使用|戦闘|R開始|R終了|クイック|パワー|クリティカル|対象)/;
   for(const line of lines){const t=line.trim();if(!t)continue;if(/(?:数値|\d+)(?:ごとに|だけ).{0,30}以下の効果をすべて得る/.test(t)){pending=t;continue;}const effect=effectLine.test(t);if(conditionHeader.test(t)&&!effect){pending=t;continue;}if(!effect){pending="";out.push(t);continue;}out.push(pending?pending+" "+t:t);}
@@ -230,7 +231,7 @@ function damageForSkill(persona,skill){
   const allBuffs=[...(persona.unique_buffs||[]),...(persona.unique||[])];
   const buffs=allBuffs.filter((b,i)=>b.name!=="武器"&&allBuffs.findIndex(x=>x.name===b.name&&x.desc===b.desc)===i);
   const buffMax=name=>buffs.find(b=>name.test(b.name))||{max:0};
-  const passiveSources=[[persona.passive_cond,persona.passive_effect].filter(Boolean).join(" "),passiveSourceWithConditions(persona.passive_always),passiveSourceWithConditions(persona.passives)].filter(Boolean).map(trimProfileBoundary).map(s=>String(s).replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1"));
+  const passiveSources=[passiveSourceWithConditions(String(persona.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[persona.passive_cond,c].filter(Boolean).join(" ")).join("\n")),passiveSourceWithConditions(persona.passive_always),passiveSourceWithConditions(persona.passives)].filter(Boolean).map(trimProfileBoundary).map(s=>String(s).replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1"));
   const passiveJoined=passiveSources.join("").replace(/\s/g,"");
   const seenBuffTexts=new Set();
   const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,passiveSourceWithConditions(trimProfileBoundary(b.desc)),b.effect].filter(Boolean).join(" "),skill));
