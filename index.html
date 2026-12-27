@@ -400,13 +400,15 @@ const domain=(()=>{
    const passiveEffectWithCondition=String(r.persona?.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[r.persona?.passive_cond,c].filter(Boolean).join(" ")).join("\n");
    const passiveText=[r.persona?.passive_cond,r.persona?.passive_effect,r.persona?.passive_always,r.persona?.passives].filter(Boolean).join(" ").replace(/\s/g,"");
    const seenBuffDescriptions=new Set();
-   const other=[norm(passiveEffectWithCondition),norm(r.persona?.passive_always),norm(r.persona?.passives),
+   // パッシブ／固有効果の改行は別効果の境界。norm()で消すと、後続の「付与」
+   // 「回復」等が前の補正まで巻き込んで除外するため、原文の改行を保持する。
+   const other=[String(passiveEffectWithCondition||""),String(r.persona?.passive_always||""),String(r.persona?.passives||""),
     ...buffs.filter(b=>b.name!=="武器").filter(b=>{
      const desc=String(b.desc||"").replace(/\s/g,"");
      if(desc.length>=4&&passiveText.includes(desc))return false;
      if(!desc||seenBuffDescriptions.has(desc))return false;
      seenBuffDescriptions.add(desc);return true;
-    }).map(b=>norm(scopeSlotText(uniqueEffectText(b),r.skill)))];
+    }).map(b=>scopeSlotText(uniqueEffectText(b),r.skill))];
    const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};const times=(t,m)=>{const x=t.slice(m.index+m[0].length).match(/^\s*を\s*(\d+)\s*回/);return x?Number(x[1]):1;};const dealt=(t,i,len)=>{const near=t.slice(i,i+len+30);if(/を受け|軽減|無効|防ぐ|耐える/.test(near))return false;if(/自分(?:自身)?に[^。]{0,10}固定|固定[^。]{0,10}自分(?:自身)?に/.test(t.slice(Math.max(0,i-20),i+len+30)))return false;if(/与え/.test(near))return true;const clause=t.slice(Math.max(0,i-50),i+len+30);return /的中時|対象に/.test(clause);};
    let common=0,critCommon=0;
    const passive=norm(r.persona?.passive_effect);
