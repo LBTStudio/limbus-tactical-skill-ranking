@@ -1,6 +1,6 @@
 // Damage-source coverage and condition-gate regression audit.
 // Expected clauses are derived from raw persona/skill JSON; app candidates are the subject.
-import { loadApp, FILTER_IDS } from "./app-sandbox.mjs";
+import { loadApp, FILTER_IDS, APP_DEFS } from "./app-sandbox.mjs";
 
 function appWithConditional(enabled) {
   const ids = enabled ? FILTER_IDS : FILTER_IDS.filter(x => x !== "includeConditional");
@@ -104,11 +104,21 @@ for (const r of on.records) {
 }
 const categoryMarkup = on.html.includes('<option value="defense">防御</option><option value="evade">回避</option>')
   && on.html.includes('id="excludeDefense"') && on.html.includes('id="excludeEvade"');
+const filterCount = type => {
+  const sandbox = loadApp({ defs: { ...APP_DEFS, type: { type: "select-one", value: type } } });
+  return sandbox.run("filteredRecords").filteredRecords().length;
+};
+const defenseFilterCount = filterCount("defense");
+const evadeFilterCount = filterCount("evade");
+const evadeExcludedCount = (() => {
+  const sandbox = loadApp({ defs: { ...APP_DEFS, type: { type: "select-one", value: "evade" }, excludeEvade: { type: "checkbox", checked: true } } });
+  return sandbox.run("filteredRecords").filteredRecords().length;
+})();
 const result = {
   records: on.records.length, personas: people.length,
   conditionalCandidates: totalCandidates, expectedRawConditionalClauses: expectedClauses,
   missingRawClauses: missing.length, missingSamples: missing.slice(0,20),
-  targetedCases: cases, typeCounts, categoryMarkup
+  targetedCases: cases, typeCounts, categoryMarkup, defenseFilterCount, evadeFilterCount, evadeExcludedCount
 };
 console.log(JSON.stringify(result));
-if (missing.length || cases.some(x=>!x.ok) || !categoryMarkup || !typeCounts.defense || !typeCounts.evade) process.exit(1);
+if (missing.length || cases.some(x=>!x.ok) || !categoryMarkup || !typeCounts.defense || !typeCounts.evade || defenseFilterCount !== typeCounts.defense || evadeFilterCount !== typeCounts.evade || evadeExcludedCount !== 0) process.exit(1);
