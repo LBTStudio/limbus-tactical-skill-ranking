@@ -174,7 +174,7 @@ function oracleFlat(r){
     const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
     for(const i of targets)flat[i]+=fv;
    }
-   for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c))continue;
+   for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c)||(/ダイスが1つしかないスキル/.test(c)&&(sk.dice||[]).length!==1))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
@@ -194,7 +194,7 @@ function oracleFlat(r){
     const targets=last?[n-1]:first?[0]:[i];
     for(const k of targets)flat[k]+=fv;
    }
-   for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c))continue;
+   for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c)||(/ダイスが1つしかないスキル/.test(c)&&(sk.dice||[]).length!==1))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
@@ -239,10 +239,7 @@ function oracleFlat(r){
   // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
   const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
   // passive_always / passives / unique are already included in the all-source pass above.
-  for(const m of String(sk.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
-   const b=[...(p.unique_buffs||[]),...(p.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
-   if(b)for(let i=0;i<(sk.dice||[]).length;i++)crit[i]+=b.max*Number(m[1]);
-  }
+  // Concentration is a conditional resource expenditure; the base oracle excludes it.
  return {flat,crit};
 }
 import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
