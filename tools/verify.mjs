@@ -28,7 +28,7 @@ const checks = [
     min: process.env.LBT_ALLOW_PARTIAL_CORPUS === "1" || process.env.LBT_ALLOW_ABSENT_CORPUS === "1" ? {} : { checked: 10000 } },
   { file: "critical-success-coverage-audit.mjs", expect: /"missingRaw":0,"mismatches":0/, min: { total: 2000, checked: 2000 } },
   { file: "match-power-independent-audit.mjs", expect: /"missing":\s*0,"extra":\s*0,"valueBad":\s*0/, min: { checked: 2000 } },
-  { file: "conditional-gate-independent-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
+  { file: "conditional-gate-independent-audit.mjs", expect: /"mismatch":\s*0,"damageCandidateChecked":\d+,"damageMissingRaw":0,"damageStructureBad":0/, min: { checked: 2000 } },
   { file: "debug-damage-candidates.mjs", expect: /"critDice"/ },
   { file: "ui-filter-consistency-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
   { file: "power-ev-purity-audit.mjs", expect: /"leaks":0,"conditionalSkillCandidates":0/, min: { applied: 1800 } },
