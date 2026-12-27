@@ -311,7 +311,7 @@ const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",cust
  renderGrantChips(){const host=$("grantKeywordChips");if(!host)return;const list=this.grantKeywordIndex().filter(([k])=>!this.grantChipFilter||k.toLowerCase().includes(this.grantChipFilter));host.innerHTML=list.length?list.map(([k,e])=>{const on=this.grantKeywords.has(k);return `<button type="button" class="kw-chip${on?" active":""}" data-kw="${esc(k)}" aria-pressed="${on}" title="${esc(k)}: ${e.count}件のスキルが付与（合計×${e.total}）。クリックで絞り込みに追加/解除"><i class="${this.grantTypeClass(k)}"></i>${esc(k)}<b>${e.count}</b></button>`;}).join(""):`<span class="sub">${this.grantChipFilter?esc(this.grantChipFilter)+" に一致するキーワードがありません":"付与キーワードがありません"}</span>`;},
  toggleGrantKeyword(k){if(!k)return;if(this.grantKeywords.has(k))this.grantKeywords.delete(k);else this.grantKeywords.add(k);this.currentPage=1;this.renderGrantChips();render();}};
 const domain=(()=>{
- function sourceText(r,withBuffNames=false){return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||""))].join(" ");}
+ function sourceText(r,withBuffNames=false){return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_cond||"",r.persona?.passive_effect||"",r.persona?.passive_always||"",r.persona?.passives||"",...(r.persona?.unique_buffs||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||"")),...(r.persona?.unique||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||""))].join(" ");}
  function friendFoe(r){return /敵味方識別不可/.test(sourceText(r));}
  function critRateValue(r){const all=sourceText(r,true);const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
  function conditionModifierEnabled(x,requireMaster=true){readSettings();
@@ -400,7 +400,7 @@ const domain=(()=>{
    // 威力・ダメージ量は passiveBonus 側で候補化されるため重複させない。
    const critOnly=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
    const appendixBuffs=r.persona?.unique||[];
-   const other=[norm(r.persona?.passive_effect),norm(critOnly(r.persona?.passives)),
+   const other=[norm(r.persona?.passive_effect),norm(critOnly(r.persona?.passive_always)),norm(critOnly(r.persona?.passives)),
     ...primaryBuffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill))),
     ...appendixBuffs.filter(b=>b.name!=="武器").map(b=>norm(critOnly(b.desc))),
     ...appendixBuffs.filter(b=>b.name!=="武器").map(b=>norm(String(b.desc||"").split(/[。\n]/).filter(l=>/数値\s*\d+\s*ごとに|数値\s*\d+\s*だけ/.test(l)).join("\n")))];
