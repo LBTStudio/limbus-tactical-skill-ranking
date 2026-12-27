@@ -104,11 +104,20 @@ function expectedGate(raw,x,persona,skill){
 
 const { ctx, run } = sandbox;
 run("records,conditionModifierEnabled,candidateValue,flatDamage");
-const people=new Map();for(const p of PERSONAS)if(p.name&&!people.has(p.name))people.set(p.name,p);
+const people=new Map();for(const p of PERSONAS)if(p.name){const list=people.get(p.name)||[];list.push(p);people.set(p.name,list);}
+function rawPersonaForRecord(r){
+ const candidates=people.get(r.persona.name)||[],rolls=(r.dieRows||[]).map(d=>String(d.roll||""));
+ for(const p of candidates)for(const sk of (p.skills||[])){
+  if(!sk.name||!(sk.name===r.skill.name||String(r.skill.name||"").includes(sk.name)))continue;
+  const rawRolls=(sk.dice||[]).map(d=>String(d.roll||""));
+  if(rawRolls.length===rolls.length&&rawRolls.every((x,i)=>x===rolls[i]))return p;
+ }
+ return candidates[0]||{};
+}
 
 let checked=0,mismatch=0,damageCandidateChecked=0,damageMissingRaw=0,damageStructureBad=0;const bad=[];
 for(const r of ctx.api.records){
-  const persona=people.get(r.persona.name)||{};
+  const persona=rawPersonaForRecord(r);
   const raw=rawTexts(persona);
   for(const field of ["passCandidates","effectCandidates","conditionalDamageCandidates"])for(const x of (field==="conditionalDamageCandidates"?(ctx.api.flatDamage(r).conditionalDamageCandidates||[]):(r[field]||[]))){
     if(field!=="conditionalDamageCandidates"&&!x.conditional)continue;
