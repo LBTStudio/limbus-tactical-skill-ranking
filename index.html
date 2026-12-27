@@ -468,15 +468,26 @@ const domain=(()=>{
    for(const pending of pendingResourceDamage)conditionalDamageCandidates.push({source:pending.source,context:pending.context,origin:pending.origin,value:pending.value,critValue:0,targets:Array.from({length:r.dieRows.length},(_,i)=>i),conditional:true,conditionCategories:["resource"],targetConditions:[],afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
    const addConditionalDamageSource=(raw,origin,ownDie=null)=>{
     const seen=new Set();
-    for(const clause of damageClauseSplit(raw)){
+    const clauses=damageClauseSplit(raw);
+    for(let ci=0;ci<clauses.length;ci++){
+     const clause=clauses[ci];
      if(!isConditionalDamageClause(clause)||isNonSelfDamageClause(clause))continue;
      const normalized=clause.replace(/\s/g,"");
      if(ownDie===null&&seen.has(normalized))continue;
      seen.add(normalized);
-     const flatValue=cappedAll(clause),critValue=critCappedAll(clause);
+     let flatValue=cappedAll(clause),critValue=critCappedAll(clause);
+     // 「代わりに」は条件成立時に直前の同一指標を置き換える。
+     // 基礎値は条件不成立時に残し、成立時には差分だけ加算する。
+     if(/代わりに/.test(clause)){
+      const metric=clause.match(branchMetric),kind=metric?branchKind(metric[1]):"";
+      let previous=null;
+      for(let j=ci-1;j>=0&&ci-j<=2;j--){const pm=clauses[j].match(branchMetric);if(pm&&branchKind(pm[1])===kind){previous=clauses[j];break;}}
+      if(previous&&kind==="dmg")flatValue-=cappedAll(previous);
+      if(previous&&kind==="crit")critValue-=critCappedAll(previous);
+     }
      if(!flatValue&&!critValue)continue;
      const scopedLast=/(?:最後の|最終の)ダイス/.test(clause),scopedFirst=/(?:最初の|1番目の)ダイス/.test(clause);
-     const targets=ownDie!==null?[ownDie]:scopedFirst?[0]:scopedLast?[Math.max(0,r.dieRows.length-1)]:Array.from({length:r.dieRows.length},(_,i)=>i);
+     const targets=scopedFirst?[0]:scopedLast?[Math.max(0,r.dieRows.length-1)]:ownDie!==null?[ownDie]:Array.from({length:r.dieRows.length},(_,i)=>i);
      conditionalDamageCandidates.push({source:clause,context:clause,origin,value:flatValue,critValue,targets,conditional:true,conditionCategories:conditionClasses(clause),targetConditions:targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
     }
    };
