@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
 export const FILTER_IDS = [
-  "includePassive", "includeEffect", "includeConditional", "excludeEvade",
+  "includePassive", "includeEffect", "includeConditional",
   "condDeferred", "condStatus", "condResource", "condStats", "condTeam",
   "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation",
   "condTrigger", "condOther",
