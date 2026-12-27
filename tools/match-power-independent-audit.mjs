@@ -93,13 +93,14 @@ function derive(p,skill){
   return out;
 }
 
-const { ctx, run } = sandbox;
-run("records");
+const { run } = sandbox;
+const { records, domain } = run("records,domain");
 
 const personasByName=new Map();for(const p of PERSONAS)if(p.name){const a=personasByName.get(p.name)||[];a.push(p);personasByName.set(p.name,a);}
 let checked=0,missing=0,extra=0,valueBad=0;const samples=[],all=[];
-for(const r of ctx.api.records){
-  const tool=(["passCandidates","effectCandidates"]).flatMap(f=>(r[f]||[]).filter(x=>/マッチ威力/.test(String(x.label||""))));
+for(const r of records){
+  const passive=domain.passiveBonus(r.persona,r.skill);
+  const tool=[...(["passCandidates","effectCandidates"]).flatMap(f=>(r[f]||[]).filter(x=>/マッチ威力/.test(String(x.label||"")))),...(passive.candidates||[]).filter(x=>/マッチ威力/.test(String(x.label||"")))];
   const toolRolls=(r.dieRows||[]).map(d=>String(d.roll||""));
   let p=null,skill=null;
   for(const cand of (personasByName.get(r.persona.name)||[]))for(const s of (cand.skills||[])){
