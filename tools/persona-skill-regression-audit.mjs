@@ -18,7 +18,7 @@ for(const [name,rank,expected] of scoped){
  assert(!!c,"戦闘感覚 slot-scope missing: "+name+" expected "+expected);
  assert(JSON.stringify(c.targets)===JSON.stringify([0,1,2]),"戦闘感覚 target dice mismatch: "+name);
 }
-const lccb=domain.flatDamage(record("LCCB係長 エシュカ","標的破壊射撃"));
+const lccb=domain.flatDamage(record("LCCB係長","標的破壊射撃"));
 assert(!lccb.conditionalDamageCandidates.some(x=>/破裂・振動ダメージ量/.test(x.source)),"status-damage leaked into direct skill damage");
 const momo=domain.flatDamage(record("第四銀工房弓派代表 モモ","氾濫する光"));
 assert(!momo.conditionalDamageCandidates.some(x=>/追撃ダメージ量/.test(x.source)),"follow-up damage leaked into direct skill damage");
