@@ -1,6 +1,6 @@
 // Clean-room oracle v73. Rules derived ONLY from docs/tactical-ranking-terminology-reference.md
 // and the raw JSON in persona-data / appendix-data. Tool output is used solely for the final comparison.
-const sandbox = loadApp({ defs: APP_DEFS });
+const sandbox = loadApp({ defs: { ...APP_DEFS, includeConditional: { type: "checkbox", checked: false } } });
 const { dataText } = sandbox;
 const db=JSON.parse(dataText("persona-data"));
 const app=JSON.parse(dataText("appendix-data"));
@@ -20,6 +20,7 @@ function clauses(text){
  const re=new RegExp("(?=(?:"+TIMING+")[:：])|[。\\u000A]");
  return t.split(re).map(x=>x.trim()).filter(Boolean);
 }
+const isConditionalDamageClause=c=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|使用時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら))/.test(String(c||""));
 function scopeSlot(text,skill){
  const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
  return String(text||"").split("\n").filter(line=>{
@@ -146,7 +147,7 @@ function oracleFlat(r){
   for(const [ti,t] of all.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
-   for(const c of clauses(flatText)){
+   for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
@@ -154,7 +155,7 @@ function oracleFlat(r){
     const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
     for(const i of targets)flat[i]+=fv;
    }
-   for(const c of clauses(critText)){
+   for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
@@ -198,12 +199,7 @@ function oracleFlat(r){
   if(/S4-2、S0-2のダメージ量が数値\+1だけ増加/.test(d)&&(sk.slot===4||sk.slot===0)&&sk.derivedIndex===2)v+=mx+1;
   for(let i=0;i<n;i++)flat[i]+=v;
  }
- // doc 35: named resource /3 damage increase
- const formulaPassiveJoined=[p.passive_effect,p.passive_always,p.passives].filter(Boolean).join("").replace(/\s/g,"");
- const formulaSources=[String(p.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!formulaPassiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
- for(const source of formulaSources)for(const lh of source.matchAll(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/g)){
-  const b=buffs.find(x=>x.name===lh[1]);if(b){const v=(Number(b.max)||0)/Number(lh[2]);for(let i=0;i<n;i++)flat[i]+=v;}
- }
+ // 資源量に依存する /N 補正は条件付き候補として別監査し、基礎値には混ぜない。
  // doc 20: fixed weapon + score-wAvg for fixed die
  const wbuf=(p.unique_buffs||[]).find(b=>b.name==="武器");
  if(wbuf){
