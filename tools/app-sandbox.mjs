@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 
 export const FILTER_IDS = [
-  "includePassive", "includeEffect", "includeConditional",
+  "includePassive", "includeEffect", "includeConditional", "excludeEvade",
   "condDeferred", "condStatus", "condResource", "condStats", "condTeam",
   "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation",
   "condTrigger", "condOther",
@@ -19,6 +19,7 @@ export const APP_DEFS = {
   includeEffect: { type: "checkbox", checked: false },
   includeExtra: { type: "checkbox", checked: true },
   includeConditional: { type: "checkbox", checked: false },
+  excludeEvade: { type: "checkbox", checked: false },
 };
 
 export function loadApp(options = {}) {
