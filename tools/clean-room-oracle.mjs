@@ -37,7 +37,9 @@ function trimProfileBoundary(text){
 const isNonImmediateDamageBuffClause=c=>/(?:ダメージ量(?:増加|\s*(?:\+|＋)\s*\d+)|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+)[^。]{0,120}(?:を得る|を獲得)/.test(String(c||""));
 const isFutureDamageClause=c=>/(?:次のR|次R)[^。]{0,80}(?:ダメージ量|クリティカルダメージ)/.test(String(c||""));
 function scopeSlot(text,skill){
- const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
+ const rank=String(skill?.rank||"").match(/(?:スキル|S)(\\d+)(?:[-－](\\d+))?/);
+ const slot=Number.isFinite(Number(skill?.slot))?Number(skill.slot):(rank?Number(rank[1]):null);
+ const dIdx=skill?.derivedIndex??skill?.derived_index??(rank&&rank[2]?Number(rank[2]):null);
  return String(text||"").split("\n").filter(line=>{
   const toks=[...line.matchAll(/S(\d+)(?:-(\d+))?/g)];if(!toks.length)return true;
   return toks.some(m=>{const n=Number(m[1]);if(n!==slot)return false;if(m[2]===undefined)return true;const v=Number(m[2]);return v===1?(dIdx==null||dIdx===1):v===dIdx;});
