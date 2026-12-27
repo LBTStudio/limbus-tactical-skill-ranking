@@ -4,7 +4,7 @@
 // Tool output is loaded only AFTER all rules below are fixed, solely for the final differential.
 import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
 
-const sandbox = loadApp({ defs: APP_DEFS });
+const sandbox = loadApp({ defs: { ...APP_DEFS, includeConditional: { type: "checkbox", checked: false } } });
 const { dataText } = sandbox;
 const data=JSON.parse(dataText("persona-data"));
 const appendix=JSON.parse(dataText("appendix-data"));
@@ -34,6 +34,7 @@ function clauses(text){
 }
 
 // doc 33: S1 / S1S2 / S3 / S4-2 などのスロット指定バフは行単位で絞る。
+const isConditionalDamageClause=c=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|使用時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら))/.test(String(c||""));
 function scopeSlot(text,skill){
   const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
   return String(text||"").split("\n").filter(line=>{
@@ -223,7 +224,7 @@ function damageForSkill(persona,skill){
   for(const [ti,text] of texts.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
-    for(const c of clauses(flatText)){
+    for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const f=flatFromClause(c);
       // doc 21: 最初/最後のダイス指定はスキル効果・ダイス効果のみ（ti===0）
@@ -232,7 +233,7 @@ function damageForSkill(persona,skill){
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
       for(const i of targets)flat[i]+=f;
     }
-    for(const c of clauses(critText)){
+    for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
@@ -303,12 +304,7 @@ function damageForSkill(persona,skill){
     if(/S4-2、S0-2のダメージ量が数値\+1だけ増加/.test(d)&&(skill.slot===4||skill.slot===0)&&skill.derivedIndex===2)v+=mx+1;
     for(let i=0;i<diceCount;i++)flat[i]+=v;
   }
-  // doc 27: 固有バフ /3 だけダメージ量増加
-  const formulaPassiveJoined=[persona.passive_effect,persona.passive_always,persona.passives].filter(Boolean).join("").replace(/\s/g,"");
-  const formulaSources=[String(persona.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!formulaPassiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
-  for(const source of formulaSources)for(const lh of source.matchAll(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/g)){
-    const b=buffs.find(x=>x.name===lh[1]);if(b){const v=(Number(b.max)||0)/Number(lh[2]);for(let i=0;i<diceCount;i++)flat[i]+=v;}
-  }
+  // 資源量に依存する /N 補正は条件付き候補として別監査し、基礎値には混ぜない。
   // doc 199-202: 武器スコア平均（属性一致 +2 / それ以外 -2）。平均は一度だけ丸める。
   const weaponBuff=(persona.unique_buffs||[]).find(b=>b.name==="武器");
   if(weaponBuff){
