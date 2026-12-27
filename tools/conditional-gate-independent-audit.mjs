@@ -31,7 +31,7 @@ function rawFields(p){
  const out=[];
  const add=(label,t)=>{const s=String(t||"").replace(/\s/g,"");if(s)out.push({label,text:s});};
  add("passive_effect",p.passive_effect);add("passive_always",p.passive_always);add("passives",p.passives);
- for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])add("buff:"+b.name,b.desc);
+ for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,b.desc);add("buff-effect:"+b.name,b.effect);}
  for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
  return out;
 }
@@ -91,19 +91,31 @@ const { ctx, run } = sandbox;
 run("records,conditionModifierEnabled,candidateValue");
 const people=new Map();for(const p of PERSONAS)if(p.name&&!people.has(p.name))people.set(p.name,p);
 
-let checked=0,mismatch=0;const bad=[];
+let checked=0,mismatch=0,damageCandidateChecked=0,damageMissingRaw=0,damageStructureBad=0;const bad=[];
 for(const r of ctx.api.records){
-  const raw=rawTexts(people.get(r.persona.name)||{});
-  for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
-    if(!x.conditional)continue;
+  const persona=people.get(r.persona.name)||{};
+  const raw=rawTexts(persona);
+  for(const field of ["passCandidates","effectCandidates","conditionalDamageCandidates"])for(const x of (r[field]||[])){
+    if(field!=="conditionalDamageCandidates"&&!x.conditional)continue;
     checked++;
+    const isDamage=field==="conditionalDamageCandidates";
+    if(isDamage){
+      damageCandidateChecked++;
+      const src=String(x.source||"").replace(/\s/g,"");
+      const found=rawFields(persona).some(f=>String(f.text||"").includes(src));
+      if(!src||!found){damageMissingRaw++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,field,src,issue:"source-not-in-raw"});}
+      const diceN=(r.skill.dice||[]).length;
+      if(!Array.isArray(x.targets)||x.targets.some(i=>!Number.isInteger(i)||i<0||i>=diceN)||!Number.isFinite(x.value)||!Number.isFinite(x.critValue)||(!x.value&&!x.critValue)){
+        damageStructureBad++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,field,src,issue:"invalid-target-or-value",targets:x.targets,value:x.value,critValue:x.critValue,diceN});
+      }
+    }
     globalThis.__gr='';const want=expectedGate(raw,x,r.persona,r.skill);const reason=globalThis.__gr;
     const got=!!ctx.api.conditionModifierEnabled(x);
-    // candidates with non-finite non-positive value are never applied (ref 190/193)
-    const valueOk=ctx.api.candidateValue(x)>0;
-    if(valueOk&&want!==got){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:String(x.context||"").replace(/\s/g,"").slice(0,90),want,got,after:!!x.afterResolution,excl:!!x.excludedRecipient,unres:!!x.recipientUnresolved,cats:x.conditionCategories,val:x.value,reason});}
+    // damage candidates may have only critValue; the other candidate families use candidateValue().
+    const valueOk=isDamage?(Number(x.value||0)!==0||Number(x.critValue||0)!==0):ctx.api.candidateValue(x)>0;
+    if(valueOk&&want!==got){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,field,src:x.source,ctx:String(x.context||"").replace(/\s/g,"").slice(0,90),want,got,after:!!x.afterResolution,excl:!!x.excludedRecipient,unres:!!x.recipientUnresolved,cats:x.conditionCategories,val:x.value,critValue:x.critValue,reason});}
   }
 }
-const result={checked,mismatch,samples:bad};
+const result={checked,mismatch,damageCandidateChecked,damageMissingRaw,damageStructureBad,samples:bad};
 writeFileSync("tmp/conditional-gate-independent.json",JSON.stringify(result,null,1),"utf8");
-console.log(JSON.stringify({checked,mismatch}));
+console.log(JSON.stringify({checked,mismatch,damageCandidateChecked,damageMissingRaw,damageStructureBad}));
