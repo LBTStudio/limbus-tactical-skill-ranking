@@ -20,12 +20,14 @@ for (const p of PERSONAS) {
 }
 const rollSig = skill => (skill.dice || []).map(d => String(d.roll || "").replace(/\s/g, "")).join("|");
 const rawFor = r => {
-  const candidates = byName.get(r.persona?.name) || [];
+  const embedded = r.persona?.raw;
+  const candidates = embedded ? [embedded] : (byName.get(r.persona?.name) || []);
   for (const p of candidates) {
-    for (const s of p.skills || []) {
-      if (s.name !== r.skill?.name && s.rank !== r.skill?.rank) continue;
-      if (rollSig(s) === rollSig(r.skill || {})) return { p, s };
-    }
+    const skills = p.skills || [];
+    const named = skills.filter(s => s.name === r.skill?.name || (s.rank && s.rank === r.skill?.rank));
+    const exact = named.find(s => rollSig(s) === rollSig(r.skill || {}));
+    if (exact) return { p, s: exact };
+    if (named.length === 1) return { p, s: named[0] };
   }
   return null;
 };
