@@ -107,7 +107,7 @@ run("records,conditionModifierEnabled,candidateValue,flatDamage");
 const people=new Map();for(const p of PERSONAS)if(p.name){const list=people.get(p.name)||[];list.push(p);people.set(p.name,list);}
 function rawPersonaForRecord(r){
  const candidates=people.get(r.persona.name)||[],rolls=(r.dieRows||[]).map(d=>String(d.roll||""));
- const norm=v=>String(v||"").replace(/\\s/g,"");
+ const norm=v=>String(v||"").replace(/\s/g,"");
  let best=null,bestScore=-1;
  for(const p of candidates){
   let score=0;
