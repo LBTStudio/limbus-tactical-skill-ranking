@@ -397,9 +397,10 @@ const domain=(()=>{
    const skillText=norm(r.skill?.effect),dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
    const buffs=[...(r.persona?.unique_buffs||[]),...(r.persona?.unique||[])];
    const appendixBuffs=r.persona?.unique||[];
+   const passiveEffectWithCondition=String(r.persona?.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[r.persona?.passive_cond,c].filter(Boolean).join(" ")).join("\n");
    const passiveText=[r.persona?.passive_cond,r.persona?.passive_effect,r.persona?.passive_always,r.persona?.passives].filter(Boolean).join(" ").replace(/\s/g,"");
    const seenBuffDescriptions=new Set();
-   const other=[norm([r.persona?.passive_cond,r.persona?.passive_effect].filter(Boolean).join("。")),norm(r.persona?.passive_always),norm(r.persona?.passives),
+   const other=[norm(passiveEffectWithCondition),norm(r.persona?.passive_always),norm(r.persona?.passives),
     ...buffs.filter(b=>b.name!=="武器").filter(b=>{
      const desc=String(b.desc||"").replace(/\s/g,"");
      if(desc.length>=4&&passiveText.includes(desc))return false;
