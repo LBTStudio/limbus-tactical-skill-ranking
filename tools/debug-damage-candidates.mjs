@@ -8,9 +8,9 @@ const targets=[
  find("双鉤海賊団組員","そこチクッとしないか？"),
  find("終止符事務所","リセット")
 ];
-if(targets.some(x=>!x))throw new Error("record missing");
-const out=targets.map(r=>{
- const d=domain.flatDamage(r),m=domain.skillBonus(r.skill,r.persona);
+const missing=targets.map((x,i)=>x?null:i).filter(x=>x!==null);
+const out=targets.filter(Boolean).map(r=>{
+ const d=domain.flatDamage(r),m=domain.passiveBonus(r.persona,r.skill);
  return {persona:r.persona.name,skill:r.skill.name,passive:r.persona.passive_effect,passives:r.persona.passives,flatDice:d.flatDice,critDice:d.critDice,damageCandidates:d.conditionalDamageCandidates.map(x=>({source:x.source,context:x.context,value:x.value,critValue:x.critValue,afterResolution:x.afterResolution})),matchPower:m.candidates.filter(x=>/マッチ威力/.test(String(x.label||""))).map(x=>({source:x.source,value:x.value,conditional:x.conditional,context:x.context}))};
 });
-console.log(JSON.stringify(out));
+console.log(JSON.stringify({missing,out}));
