@@ -28,7 +28,7 @@ function passiveSourceWithConditions(raw){
   return out.join("\n");
 }
 const isConditionalDamageClause=c=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|使用時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら))/.test(String(c||""));
-function scopeSlot(text,skill){
+function trimProfileBoundary(text){const s=String(text||"");const i=s.search(/[「『][^」』]{1,120}?の[\\s\\u3000]*人[\\s\\u3000]*格[」』]|HP\\s*\\d+\\s*SAN\\s*\\d+/);return i>=0?s.slice(0,i):s;}\nconst isNonImmediateDamageBuffClause=c=>/(?:ダメージ量(?:増加|\\s*(?:\\+|＋)\\s*\\d+)|クリティカルダメージ(?:量)?\\s*(?:\\+|＋|増加)\\s*\\d+)[^。]{0,24}(?:を得る|を獲得)/.test(String(c||""));\nfunction scopeSlot(text,skill){
  const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
  return String(text||"").split("\n").filter(line=>{
   const toks=[...line.matchAll(/S(\d+)(?:-(\d+))?/g)];if(!toks.length)return true;
@@ -147,10 +147,10 @@ function oracleFlat(r){
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
  const allBuffs=[...(p.unique_buffs||[]),...(p.unique||[])];
  const buffs=allBuffs.filter((b,i)=>b.name!=="武器"&&allBuffs.findIndex(x=>x.name===b.name&&x.desc===b.desc)===i);
- const passiveSources=[p.passive_effect,p.passive_always,passiveSourceWithConditions(p.passives)].filter(Boolean).map(String);
+ const passiveSources=[p.passive_effect,p.passive_always,passiveSourceWithConditions(p.passives)].filter(Boolean).map(trimProfileBoundary).map(String);
  const passiveJoined=passiveSources.join("").replace(/\s/g,"");
  const seenBuffTexts=new Set();
- const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,b.desc,b.effect].filter(Boolean).join(" "),sk));
+ const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,trimProfileBoundary(b.desc),b.effect].filter(Boolean).join(" "),sk));
  const all=[String(sk.effect||""),...passiveSources,...buffTexts];
  const allyText=[sk.effect||"",...(sk.dice||[]).map(d=>d.effect||""),...passiveSources,...buffTexts].join("\n");
  const allClauses=[...all,...(sk.dice||[]).map(d=>String(d.effect||""))].flatMap(clauses);
@@ -159,7 +159,7 @@ function oracleFlat(r){
   for(const [ti,t] of all.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(t,"dmg",ti>0),critText=dropReplaced(t,"crit",ti>0);
-   for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
+   for(const c of clauses(flatText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
@@ -167,7 +167,7 @@ function oracleFlat(r){
     const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
     for(const i of targets)flat[i]+=fv;
    }
-   for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
+   for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
     const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
@@ -180,14 +180,14 @@ function oracleFlat(r){
   for(let i=0;i<n;i++){
    const t=scopeSlot(String(sk.dice[i].effect||""),sk);
    const flatText=dropReplaced(t,"dmg"),critText=dropReplaced(t,"crit");
-   for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
+   for(const c of clauses(flatText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const fv=flatClause(c);
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:[i];
     for(const k of targets)flat[k]+=fv;
    }
-   for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
+   for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c))continue;
     if(!appliesToSkillClause(c,sk,p)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
     const cv=critClause(c,(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
