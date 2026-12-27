@@ -134,4 +134,4 @@ for(const r of ctx.api.records){
 const result={checked,missing,extra,valueBad,samples,all};
 writeFileSync("tmp/match-power-skip.json",JSON.stringify(globalThis.__skip,null,1),"utf8");
 writeFileSync("tmp/match-power-independent.json",JSON.stringify(result,null,1),"utf8");
-console.log(JSON.stringify({checked,missing,extra,valueBad,sampleCount:samples.length}));
+console.log(JSON.stringify({checked,missing,extra,valueBad,sampleCount:samples.length,samples:samples.slice(0,12)}));
