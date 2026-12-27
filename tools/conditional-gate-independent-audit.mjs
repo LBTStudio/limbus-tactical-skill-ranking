@@ -47,7 +47,7 @@ function rawFields(p){
  const add=(label,t)=>{const raw=String(t||"").replace(/\r/g,"");const s=normalizeRaw(raw);if(s)out.push({label,text:s,raw});};
  add("passive_cond",p.passive_cond);add("passive_effect",p.passive_effect);add("passive_effect-with-condition",passiveSourceWithConditions(String(p.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[p.passive_cond,c].filter(Boolean).join(" ")).join("\n")));add("passive_always",p.passive_always);add("passives",p.passives);add("passives-with-conditions",passiveSourceWithConditions(p.passives));
  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,[b.name,b.desc].filter(Boolean).join(" "));add("buff-combined:"+b.name,[b.name,b.desc,b.effect].filter(Boolean).join(" "));add("buff-expanded:"+b.name,[b.name,String(b.desc||"").replace(/数値/g,String(b.name||"数値"))].join(" "));add("buff-effect:"+b.name,b.effect);}
- for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);add("skill-combined:"+s.name,[s.name,s.effect,...(s.dice||[]).map(d=>d.effect)].filter(Boolean).join(" "));for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
+ for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);add("skill-combined:"+s.name,[s.name,s.effect,...(s.dice||[]).map(d=>d.effect)].filter(Boolean).join(" "));}
  return out;
 }
 function rawClause(p,x){
