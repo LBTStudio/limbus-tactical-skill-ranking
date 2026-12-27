@@ -266,37 +266,7 @@ function damageForSkill(persona,skill){
   // 原典: 別冊パッシブ／付録固有バフのクリティカル句は全ダイスへ加算
   const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
   // passive_always / passives / unique are already included in texts above.
-  for(const m of String(skill.effect||"").replace(/\s/g,"").matchAll(/集中を全て消費し消費数\s*[x×]\s*(\d+)\s*だけクリティカルダメージ量増加/g)){
-   const b=[...(persona.unique_buffs||[]),...(persona.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
-   if(b)for(let i=0;i<diceCount;i++)crit[i]+=b.max*Number(m[1]);
-  }
-  // doc 28: 失ったHP Xごとに与えるダメージ量がY増加 = 最大HP/X*Y
-  const hp=maxHp(persona);
-  for(const text of texts)
-    for(const m of text.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g)){
-      const v=Math.floor(hp/Number(m[1]))*Number(m[2]);
-      for(let i=0;i<diceCount;i++)flat[i]+=v;
-    }
-  // doc 30: 上限なしの 数値Xごとにダメージ量がY増加 = バフ最大/X*Y（上限付きは doc 32 が優先）
-  // doc 27: 数値/3 はリソース最大/3
-  for(const b of buffs){
-    const d=String(b.desc||""),bm=Number(b.max)||0;
-    for(const m of d.matchAll(/数値(\d+)ごとにダメージ量が(\d+)増加/g)){
-      const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);
-      const v=cap?Number(cap[1]):Math.floor(bm/Number(m[1]))*Number(m[2]);
-      for(let i=0;i<diceCount;i++)flat[i]+=v;
-    }
-    for(const m of d.matchAll(/数値(\d+)ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*(\d+)/g)){
-      const cap=d.slice(m.index+m[0].length,m.index+m[0].length+18).match(/最大\s*(\d+)/);
-      const v=cap?Number(cap[1]):Number(m[2]);
-      for(let i=0;i<diceCount;i++)crit[i]+=v;
-    }
-    // doc 31: ダメージ量が数値だけ増加 = バフ最大
-    if(/1Rに最大\d+まで得られる/.test(d)&&/(?:影響を及ぼす|基本スキルのダメージ量が数値だけ増加)/.test(d)){
-      const m=d.match(/1Rに最大(\d+)まで得られる/);
-      for(let i=0;i<diceCount;i++)flat[i]+=Number(m[1]);
-    }
-  }
+  // HP・資源量に依存する補正は条件付き候補の監査対象。基礎期待値へ混ぜない。
   // doc 31 + 67: スロット指定（戦闘感覚）
   for(const b of buffs){
     const d=String(b.desc||""),mx=Number(b.max)||0;let v=0;
