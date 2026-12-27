@@ -85,21 +85,23 @@ function derive(p,skill){
         const range=Number(m[4]||0),cap=Number(m[5]||0);
         const value=minus?-minus:(cap>plus?cap:(range>plus?Math.floor((plus+range)/2):plus));
         // doc 34/89: unresolved per-unit candidate resolves to the stated cap.
+        const unresolvedScale=/(?:減少HP|失ったHP|残りHP|現在HP)[^。]{0,16}(?:ごとに|につき)|(?:ごとに|につき)[^。]{0,16}(?:減少HP|失ったHP|残りHP|現在HP)/.test(clause);
         const resolved=(cap>0?cap:value);
-        out.push({value:resolved,conditional:CONDITION.test(clause)||RESOURCE.test(clause)||AFTER.test(clause),source:m[0],field,clause:clause.slice(0,90)});
+        out.push({value:unresolvedScale?null:resolved,unresolved:unresolvedScale,conditional:CONDITION.test(clause)||RESOURCE.test(clause)||AFTER.test(clause),source:m[0],field,clause:clause.slice(0,90)});
       }
     }
   }
   return out;
 }
 
-const { ctx, run } = sandbox;
-run("records");
+const { run } = sandbox;
+const { records, domain } = run("records,domain");
 
 const personasByName=new Map();for(const p of PERSONAS)if(p.name){const a=personasByName.get(p.name)||[];a.push(p);personasByName.set(p.name,a);}
 let checked=0,missing=0,extra=0,valueBad=0;const samples=[],all=[];
-for(const r of ctx.api.records){
-  const tool=(["passCandidates","effectCandidates"]).flatMap(f=>(r[f]||[]).filter(x=>/マッチ威力/.test(String(x.label||""))));
+for(const r of records){
+  const passive=domain.passiveBonus(r.persona,r.skill);
+  const tool=[...(["passCandidates","effectCandidates"]).flatMap(f=>(r[f]||[]).filter(x=>/マッチ威力/.test(String(x.label||"")))),...(passive.candidates||[]).filter(x=>/マッチ威力/.test(String(x.label||"")))];
   const toolRolls=(r.dieRows||[]).map(d=>String(d.roll||""));
   let p=null,skill=null;
   for(const cand of (personasByName.get(r.persona.name)||[]))for(const s of (cand.skills||[])){
@@ -113,6 +115,10 @@ for(const r of ctx.api.records){
   // compare value multisets; tool may keep excluded entries in the ledger, so
   // only flag independently derived values missing from the tool.
   for(const x of ind){
+    if(x.unresolved){
+      if(!tool.some(t=>String(t.source||"").replace(/\s/g,"")===String(x.source||"").replace(/\s/g,"")&&(!Number.isFinite(t.value)||t.unresolved))){missing++;all.push({kind:"missing-unresolved",p:r.persona.name,s:r.skill.name,x,tool:tool.map(t=>({src:t.source,value:t.value,unresolved:t.unresolved}))});if(samples.length<30)samples.push({kind:"missing-unresolved",p:r.persona.name,s:r.skill.name,x,tool:tool.map(t=>({src:t.source,value:t.value,unresolved:t.unresolved}))});}
+      continue;
+    }
     if(x.value<=0)continue; // doc 190: 加算は正の候補だけ
     if(!tool.some(t=>{const v=Number.isFinite(t.value)?t.value:(Number(String(t.source||"").match(/最大\s*(\d+)/)?.[1]||0)||Number(String(t.source||"").match(/\+\s*(\d+)/)?.[1]||0));return v===x.value;})){
       missing++;
@@ -134,4 +140,4 @@ for(const r of ctx.api.records){
 const result={checked,missing,extra,valueBad,samples,all};
 writeFileSync("tmp/match-power-skip.json",JSON.stringify(globalThis.__skip,null,1),"utf8");
 writeFileSync("tmp/match-power-independent.json",JSON.stringify(result,null,1),"utf8");
-console.log(JSON.stringify({checked,missing,extra,valueBad,sampleCount:samples.length}));
+console.log(JSON.stringify({checked,missing,extra,valueBad,sampleCount:samples.length,samples:samples.slice(0,12)}));
