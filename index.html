@@ -458,7 +458,7 @@ const domain=(()=>{
    };
    const stripConditionalDamage=raw=>damageClauseSplit(raw).filter(c=>!isConditionalDamageClause(c)&&!isNonSelfDamageClause(c)&&!isNonImmediateDamageBuffClause(c)&&!isFutureDamageClause(c)).join("。");
    const capped=raw=>cappedAll(stripConditionalDamage(raw));
-   const pendingResourceDamage=[]   const pendingResourceDamage=[];
+   const pendingResourceDamage=[];
    for(const b of buffs){
      if(b.name==="武器"||!Number.isFinite(b.max))continue;
      const text=scopeSlotText(uniqueEffectText(b),r.skill);
