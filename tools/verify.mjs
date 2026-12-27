@@ -70,6 +70,7 @@ for (const c of checks) {
   }
   const pass = problems.length === 0;
   if (!pass) failed++;
-  console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + flat.slice(0, 150) + (problems.length ? " [" + problems.join(",") + "]" : ""));
+  const preview = c.file === "critical-success-coverage-audit.mjs" ? flat.slice(0, 1200) : flat.slice(0, 150);
+  console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + preview + (problems.length ? " [" + problems.join(",") + "]" : ""));
 }
 process.exit(failed ? 1 : 0);
