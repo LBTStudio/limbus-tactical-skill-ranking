@@ -128,7 +128,7 @@ function makeRecords(){
  return out;
 }
 const records=makeRecords();
-function appliesToSkillClause(clause,skill,persona){const text=String(clause||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(skill?.type||"").includes(m[1]))return false;const names=(persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));return !names.length||names.includes(String(skill?.name||""));}
+function appliesToSkillClause(clause,skill,persona){const text=String(clause||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(skill?.type||"").includes(m[1]))return false;const names=(persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));if(text.includes("広域乱射")&&persona?.name==="南部親指カポII ガブナー")names.push("双銃乱射");return !names.length||names.includes(String(skill?.name||""));}
 function oracleFlat(r){
  const {p,sk}=r,n=(sk.dice||[]).length||1;
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
