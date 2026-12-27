@@ -535,24 +535,21 @@ const domain=(()=>{
    }
    const firstRe=/最初の(?:ダイス)?(?:の)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,lastRe=/(?:最後の|最終の)ダイス(?:の)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g;
    let firstBonus=0,lastBonus=0;
-   for(const m of skillText.matchAll(firstRe))firstBonus+=Number(m[1]);
-   for(const m of skillText.matchAll(lastRe))lastBonus+=Number(m[1]);
-   const quotedAdd=re=>{let v=0;for(const m of skillText.matchAll(re))v+=capped(m[1]);return v;};
+   for(const line of damageClauseSplit(skillText)){if(isConditionalDamageClause(line))continue;for(const m of line.matchAll(firstRe))firstBonus+=Number(m[1]);for(const m of line.matchAll(lastRe))lastBonus+=Number(m[1]);}
+   const quotedAdd=re=>{let v=0;for(const line of damageClauseSplit(skillText)){if(isConditionalDamageClause(line))continue;for(const m of line.matchAll(re))v+=capped(m[1]);}return v;};
    const addFirst=quotedAdd(/最初のダイスに「([^」]+)」を追加/g),addLast=quotedAdd(/最後のダイスに「([^」]+)」を追加/g);
    common-=firstBonus+lastBonus+addFirst+addLast;
    const hp=Number(r.persona?.hp??r.persona?.raw?.hp??0);
    if(hp>0)for(const m of skillText.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g)){const value=Math.floor(hp/Number(m[1]))*Number(m[2]),candidate={source:m[0],context:m[0],origin:"スキル効果",value,critValue:0,targets:Array.from({length:r.dieRows.length},(_,i)=>i),conditional:true,conditionCategories:["stats"],targetConditions:[],afterResolution:false,excludedRecipient:false,recipientUnresolved:false};conditionalDamageCandidates.push(candidate);if(domain.conditionModifierEnabled(candidate))for(const i of candidate.targets)conditionalFlatByDie[i]+=value;}
    const critFirstRe=/最初の(?:ダイス)?(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,critLastRe=/(?:最後の|最終の)ダイス(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g;
    let critFirst=0,critLast=0;
-   for(const m of skillText.matchAll(critFirstRe))critFirst+=Number(m[1]);
-   for(const m of skillText.matchAll(critLastRe))critLast+=Number(m[1]);
+   for(const line of damageClauseSplit(skillText)){if(isConditionalDamageClause(line))continue;for(const m of line.matchAll(critFirstRe))critFirst+=Number(m[1]);for(const m of line.matchAll(critLastRe))critLast+=Number(m[1]);}
    critCommon-=critFirst+critLast;
    const n=r.dieRows.length,flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||""));
    if(n){critDice[0]+=critFirst;critDice[n-1]+=critLast;}
    if(n){flatDice[0]+=firstBonus+addFirst;flatDice[n-1]+=lastBonus+addLast;}
    dieTexts.forEach((raw,i)=>{
-     for(const m of raw.matchAll(firstRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[0]+=v;}
-     for(const m of raw.matchAll(lastRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[n-1]+=v;}
+     for(const line of damageClauseSplit(raw)){if(isConditionalDamageClause(line))continue;for(const m of line.matchAll(firstRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[0]+=v;}for(const m of line.matchAll(lastRe)){const v=Number(m[1]);flatDice[i]-=v;flatDice[n-1]+=v;}}
      const fixed=raw.match(/武器は([^。、]+?)に固定/);
      if(fixed&&weapons.length)for(const e of weapons.filter(x=>x.includes(fixed[1]))){
        flatDice[i]+=weaponScore(e,wPlus,wMinus,attr)-wAvg;
