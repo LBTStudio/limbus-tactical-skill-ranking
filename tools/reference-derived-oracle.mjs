@@ -296,8 +296,8 @@ function damageForSkill(persona,skill){
     for(let i=0;i<diceCount;i++)flat[i]+=v;
   }
   // doc 27: 固有バフ /3 だけダメージ量増加
-  const passiveJoined=[persona.passive_effect,persona.passive_always,persona.passives].filter(Boolean).join("").replace(/\s/g,"");
-  const formulaSources=[String(persona.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!passiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
+  const formulaPassiveJoined=[persona.passive_effect,persona.passive_always,persona.passives].filter(Boolean).join("").replace(/\s/g,"");
+  const formulaSources=[String(persona.passive_effect||""),...buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");return d&&!formulaPassiveJoined.includes(d);}).map(b=>String(b.desc||"").replace(/数値/g,b.name))];
   for(const source of formulaSources)for(const lh of source.matchAll(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/g)){
     const b=buffs.find(x=>x.name===lh[1]);if(b){const v=(Number(b.max)||0)/Number(lh[2]);for(let i=0;i<diceCount;i++)flat[i]+=v;}
   }
