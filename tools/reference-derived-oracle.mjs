@@ -293,13 +293,6 @@ function damageForSkill(persona,skill){
   const critOnlyText=t=>String(t||"").replace(/([^\d\s])\n(?=[+＋])/g,"$1").split(/[。\n]/).filter(l=>/クリティカルダメージ/.test(l)).join("\n");
   // passive_always / passives / unique are already included in texts above.
   // HP・資源量に依存する補正は条件付き候補の監査対象。基礎期待値へ混ぜない。
-  // doc 31 + 67: スロット指定（戦闘感覚）
-  for(const b of buffs){
-    const d=String(b.desc||""),mx=Number(b.max)||0;let v=0;
-    if(/S4-1のダメージ量が数値だけ増加/.test(d)&&skill.slot===4&&skill.derivedIndex!==2)v+=mx;
-    if(/S4-2、S0-2のダメージ量が数値\+1だけ増加/.test(d)&&(skill.slot===4||skill.slot===0)&&skill.derivedIndex===2)v+=mx+1;
-    for(let i=0;i<diceCount;i++)flat[i]+=v;
-  }
   // 資源量に依存する /N 補正は条件付き候補として別監査し、基礎値には混ぜない。
   // doc 199-202: 武器スコア平均（属性一致 +2 / それ以外 -2）。平均は一度だけ丸める。
   const weaponBuff=(persona.unique_buffs||[]).find(b=>b.name==="武器");
