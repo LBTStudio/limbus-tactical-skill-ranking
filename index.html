@@ -1687,7 +1687,7 @@ const MANUAL_DICE_CANDIDATES=[
 // 目視監査: 原文全体を一度に渡すと後続句の威力増加がこぼれるため、
 // リファレンス88行の該当3件を明示的に候補として登録する。
 function normalizeDbPersona(p,kind,source){
- return {name:p.name||"名称不明",kind,source,rank:p.rank||"",affiliation:p.affiliation||affiliationFromName(p.name),team:p.team||teamFromName(p.name),bullets:p.bullets??null,pages:[],passive_name:p.passive_name||"",passive_cond:p.passive_cond||"",passive_effect:[p.passive_effect,p.passive_always].filter(Boolean).join("\n"),passive_cond:p.passive_cond||"",unique_buffs:p.unique_buffs||[],skills:normalizeSkillSet(p.skills||[]),raw:p};
+ return {name:p.name||"名称不明",kind,source,rank:p.rank||"",affiliation:p.affiliation||affiliationFromName(p.name),team:p.team||teamFromName(p.name),bullets:p.bullets??null,pages:[],passive_name:p.passive_name||"",passive_cond:p.passive_cond||"",passive_effect:p.passive_effect||"",passive_always:p.passive_always||"",passives:p.passives||"",unique_buffs:p.unique_buffs||[],unique:p.unique||[],skills:normalizeSkillSet(p.skills||[]),raw:p};
 }
 function addPersona(p){
  // 別冊 rank は 0 の個数（1=同期0・2=00・3=000。原典「ランク0：CT1 ランク00：CT2 ランク000：CT3」）。
