@@ -1,7 +1,7 @@
 import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
 const sandbox=loadApp({defs:APP_DEFS});
 const {records,domain}=sandbox.run("records,domain");
-const r=records.find(x=>x.persona.name==="東部センク3課フィクサーシュン"&&x.skill.name==="我が身、貫いて進ぜよう");
+const r=records.find(x=>x.persona.name==="東部センク3課フィクサー シュン"&&x.skill.name==="我が身、貫いて進ぜよう");
 if(!r)throw new Error("record missing");
 const d=domain.flatDamage(r);
 const short=x=>String(x||"").replace(/\s/g,"").slice(0,120);
