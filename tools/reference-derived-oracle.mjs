@@ -203,7 +203,7 @@ function critFromClause(c,resource){
 // doc 21: first/last die applies only to skill effect and die effect.
 // doc 35: 他者付与は除外。doc 25: 味方クリティカルは明示的自我除外時のみ除外。
 // ---------------------------------------------------------------------------
-function appliesToSkillClause(clause,skill){const m=String(clause||"").match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);return !m||String(skill?.type||"").includes(m[1]);}
+function appliesToSkillClause(clause,skill,persona){const text=String(clause||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(skill?.type||"").includes(m[1]))return false;const names=(persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));return !names.length||names.includes(String(skill?.name||""));}
 function damageForSkill(persona,skill){
   const diceCount=(skill.dice||[]).length||1;
   const flat=Array(diceCount).fill(0),crit=Array(diceCount).fill(0);
@@ -224,7 +224,7 @@ function damageForSkill(persona,skill){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
     for(const c of clauses(flatText)){
-      if(!appliesToSkillClause(c,skill)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+      if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const f=flatFromClause(c);
       // doc 21: 最初/最後のダイス指定はスキル効果・ダイス効果のみ（ti===0）
       const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c);
@@ -233,7 +233,7 @@ function damageForSkill(persona,skill){
       for(const i of targets)flat[i]+=f;
     }
     for(const c of clauses(critText)){
-      if(!appliesToSkillClause(c,skill)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+      if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
       const k=critFromClause(withoutPerNumeric,allyCrit?null:buffMax(/ドッケビの火/));
@@ -248,14 +248,14 @@ function damageForSkill(persona,skill){
     const text=scopeSlot(String(skill.dice[i].effect||""),skill);
     const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
     for(const c of clauses(flatText)){
-      if(!appliesToSkillClause(c,skill)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+      if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const f=flatFromClause(c);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:[i];
       for(const j of targets)flat[j]+=f;
     }
     for(const c of clauses(critText)){
-      if(!appliesToSkillClause(c,skill)||(hasDifferentTargetBranch&&/連続で同じ対象/.test(c)))continue;
+      if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const k=critFromClause(c,buffMax(/ドッケビの火/));
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:[i];
