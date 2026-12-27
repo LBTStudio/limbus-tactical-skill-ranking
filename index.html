@@ -397,7 +397,7 @@ const domain=(()=>{
    const skillText=norm(r.skill?.effect),dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
    const buffs=[...(r.persona?.unique_buffs||[]),...(r.persona?.unique||[])];
    const appendixBuffs=r.persona?.unique||[];
-   const passiveEffectWithCondition=String(r.persona?.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[r.persona?.passive_cond,c].filter(Boolean).join(" ")).join("\n");
+   const passiveEffectWithCondition=passiveSourceWithConditions(String(r.persona?.passive_effect||"").split(/[。\n]/).filter(Boolean).map(c=>[r.persona?.passive_cond,c].filter(Boolean).join(" ")).join("\n"));
    const passiveText=[r.persona?.passive_cond,r.persona?.passive_effect,r.persona?.passive_always,r.persona?.passives].filter(Boolean).join(" ").replace(/\s/g,"");
    const seenBuffDescriptions=new Set();
    // パッシブ／固有効果の改行は別効果の境界。norm()で消すと、後続の「付与」
@@ -981,7 +981,7 @@ const domain=(()=>{
  }
  function passiveBonus(persona,skill){
   const chunks=[];
-  if(persona.passive_effect)chunks.push({label:"パッシブ",text:[persona.passive_cond,persona.passive_effect].filter(Boolean).join("。")});
+  if(persona.passive_effect)chunks.push({label:"パッシブ",text:passiveSourceWithConditions(String(persona.passive_effect).split(/[。\n]/).filter(Boolean).map(c=>[persona.passive_cond,c].filter(Boolean).join(" ")).join("\n"))});
   if(persona.passive_always)chunks.push({label:"常時パッシブ",text:passiveSourceWithConditions(persona.passive_always)});
   if(persona.passives)chunks.push({label:"別冊パッシブ",text:passiveSourceWithConditions(persona.passives)});
   const selfText=[persona.passive_effect,persona.passive_always,persona.passives].filter(Boolean).join("。").replace(/\s/g,"");
@@ -1700,7 +1700,8 @@ const MANUAL_DICE_CANDIDATES=[
 // 目視監査: 原文全体を一度に渡すと後続句の威力増加がこぼれるため、
 // リファレンス88行の該当3件を明示的に候補として登録する。
 function passiveSourceWithConditions(raw){
- const lines=String(raw||"").replace(/\r/g,"").split("\n"),out=[];let pending="";
+ const normalized=String(raw||"").replace(/\r/g,"").replace(/クリ\s*\n\s*ティカル/g,"クリティカル").replace(/マッ\s*\n\s*チ/g,"マッチ").replace(/威\s*\n\s*力/g,"威力").replace(/ダメージ\s*\n\s*量/g,"ダメージ量").replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1");
+ const lines=normalized.split("\n"),out=[];let pending="";
  const conditionHeader=/(?:x|×)\s*\d+\s*(?:保有|共鳴)|(?:HP|SAN|速度|失ったHP|減少HP).{0,24}(?:以上|以下|未満|なら|の場合)|(?:所属|味方).{0,24}\d+名以上|(?:自分|対象).{0,24}(?:以上|以下|未満|なら|の場合)|(?:保有|共鳴)$/;
  const effectLine=/(?:ダメージ|威力|ダイス|得る|付与|回復|消費|変更|固定|指定|除去|吸収|分配|解除|増加|減少|与える|受ける|時|ごとに|攻撃|防御|回避|マッチ|使用|戦闘|R開始|R終了|クイック|パワー|クリティカル|対象)/;
  for(const line of lines){const t=line.trim();if(!t)continue;if(/(?:数値|\d+)(?:ごとに|だけ).{0,30}以下の効果をすべて得る/.test(t)){pending=t;continue;}const effect=effectLine.test(t);if(conditionHeader.test(t)&&!effect){pending=t;continue;}if(!effect){pending="";out.push(t);continue;}out.push(pending?pending+" "+t:t);}
