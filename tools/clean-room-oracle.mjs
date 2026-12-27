@@ -33,7 +33,8 @@ function trimProfileBoundary(text){
  const i=s.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\s*\d+\s*SAN\s*\d+/);
  return i>=0?s.slice(0,i):s;
 }
-const isNonImmediateDamageBuffClause=c=>/(?:ダメージ量(?:増加|\s*(?:\+|＋)\s*\d+)|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+)[^。]{0,120}(?:を得る|を獲得)/.test(String(c||""));\nconst isFutureDamageClause=c=>/(?:次のR|次R)[^。]{0,80}(?:ダメージ量|クリティカルダメージ)/.test(String(c||""));
+const isNonImmediateDamageBuffClause=c=>/(?:ダメージ量(?:増加|\s*(?:\+|＋)\s*\d+)|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+)[^。]{0,120}(?:を得る|を獲得)/.test(String(c||""));
+const isFutureDamageClause=c=>/(?:次のR|次R)[^。]{0,80}(?:ダメージ量|クリティカルダメージ)/.test(String(c||""));
 function scopeSlot(text,skill){
  const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
  return String(text||"").split("\n").filter(line=>{
