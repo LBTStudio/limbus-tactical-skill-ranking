@@ -462,7 +462,7 @@ const domain=(()=>{
     const b=[...(r.persona?.unique_buffs||[]),...(r.persona?.unique||[])].find(x=>x.name==="集中"&&Number.isFinite(x.max));
     if(b)v+=b.max*Number(m[1]);
    }
-   return v;};
+   for(const m of raw.matchAll(/クリティカルダメージ(?:量)?\s*[-−]\s*(\d+)/g)){const near=raw.slice(Math.max(0,m.index-24),m.index+m[0].length+24);if(/被クリティカル|受け|味方の/.test(near))continue;v-=Number(m[1]);}return v;};
    const critCapped=raw=>critCappedAll(stripConditionalDamage(raw));
    const conditionalDamageCandidates=[];
    for(const pending of pendingResourceDamage)conditionalDamageCandidates.push({source:pending.source,context:pending.context,origin:pending.origin,value:pending.value,critValue:0,targets:Array.from({length:r.dieRows.length},(_,i)=>i),conditional:true,conditionCategories:["resource"],targetConditions:[],afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
