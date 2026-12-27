@@ -88,14 +88,14 @@ function expectedGate(raw,x,persona,skill){
 }
 
 const { ctx, run } = sandbox;
-run("records,conditionModifierEnabled,candidateValue");
+run("records,conditionModifierEnabled,candidateValue,flatDamage");
 const people=new Map();for(const p of PERSONAS)if(p.name&&!people.has(p.name))people.set(p.name,p);
 
 let checked=0,mismatch=0,damageCandidateChecked=0,damageMissingRaw=0,damageStructureBad=0;const bad=[];
 for(const r of ctx.api.records){
   const persona=people.get(r.persona.name)||{};
   const raw=rawTexts(persona);
-  for(const field of ["passCandidates","effectCandidates","conditionalDamageCandidates"])for(const x of (r[field]||[])){
+  for(const field of ["passCandidates","effectCandidates","conditionalDamageCandidates"])for(const x of (field==="conditionalDamageCandidates"?(ctx.api.flatDamage(r).conditionalDamageCandidates||[]):(r[field]||[]))){
     if(field!=="conditionalDamageCandidates"&&!x.conditional)continue;
     checked++;
     const isDamage=field==="conditionalDamageCandidates";
