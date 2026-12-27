@@ -11,7 +11,7 @@ const app=JSON.parse(dataText("appendix-data"));
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...app];
 
 function rawTexts(p){
-  const out=[String(p.passive_effect||""),String(p.passive_always||""),String(p.passives||"")];
+  const out=[String(p.passive_cond||""),[p.passive_cond,p.passive_effect].filter(Boolean).join(" "),String(p.passive_effect||""),String(p.passive_always||""),String(p.passives||"")];
   for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push(String(b.desc||""));
   for(const s of (p.skills||[])){
     out.push(String(s.effect||""));
@@ -37,7 +37,7 @@ function passiveSourceWithConditions(raw){
 function rawFields(p){
  const out=[];
  const add=(label,t)=>{const s=String(t||"").replace(/\s/g,"");if(s)out.push({label,text:s});};
- add("passive_effect",p.passive_effect);add("passive_always",p.passive_always);add("passives",p.passives);add("passives-with-conditions",passiveSourceWithConditions(p.passives));
+ add("passive_cond",p.passive_cond);add("passive_effect",p.passive_effect);add("passive_effect-with-condition",[p.passive_cond,p.passive_effect].filter(Boolean).join(" "));add("passive_always",p.passive_always);add("passives",p.passives);add("passives-with-conditions",passiveSourceWithConditions(p.passives));
  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){add("buff:"+b.name,[b.name,b.desc].filter(Boolean).join(" "));add("buff-expanded:"+b.name,[b.name,String(b.desc||"").replace(/数値/g,String(b.name||"数値"))].join(" "));add("buff-effect:"+b.name,b.effect);}
  for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
  return out;
