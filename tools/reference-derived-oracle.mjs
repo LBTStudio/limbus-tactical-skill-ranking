@@ -230,7 +230,7 @@ function damageForSkill(persona,skill){
   const allBuffs=[...(persona.unique_buffs||[]),...(persona.unique||[])];
   const buffs=allBuffs.filter((b,i)=>b.name!=="武器"&&allBuffs.findIndex(x=>x.name===b.name&&x.desc===b.desc)===i);
   const buffMax=name=>buffs.find(b=>name.test(b.name))||{max:0};
-  const passiveSources=[[persona.passive_cond,persona.passive_effect].filter(Boolean).join(" "),passiveSourceWithConditions(persona.passive_always),passiveSourceWithConditions(persona.passives)].filter(Boolean).map(trimProfileBoundary).map(String);
+  const passiveSources=[[persona.passive_cond,persona.passive_effect].filter(Boolean).join(" "),passiveSourceWithConditions(persona.passive_always),passiveSourceWithConditions(persona.passives)].filter(Boolean).map(trimProfileBoundary).map(s=>String(s).replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1"));
   const passiveJoined=passiveSources.join("").replace(/\s/g,"");
   const seenBuffTexts=new Set();
   const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,passiveSourceWithConditions(trimProfileBoundary(b.desc)),b.effect].filter(Boolean).join(" "),skill));
@@ -252,7 +252,7 @@ function damageForSkill(persona,skill){
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
       for(const i of targets)flat[i]+=f;
     }
-    for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c))continue;
+    for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c)||(/ダイスが1つしかないスキル/.test(c)&&diceCount!==1))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
@@ -274,7 +274,7 @@ function damageForSkill(persona,skill){
       const targets=last?[diceCount-1]:first?[0]:[i];
       for(const j of targets)flat[j]+=f;
     }
-    for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c))continue;
+    for(const c of clauses(critText)){if(isConditionalDamageClause(c)||isNonImmediateDamageBuffClause(c)||isFutureDamageClause(c)||(/ダイスが1つしかないスキル/.test(c)&&diceCount!==1))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const k=critFromClause(c,buffMax(/ドッケビの火/));
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
