@@ -72,7 +72,7 @@ for (const c of checks) {
   const pass = problems.length === 0;
   if (!pass) failed++;
   const verboseFailures = ["reference-derived-oracle.mjs","clean-room-oracle.mjs","conditional-gate-independent-audit.mjs","power-gate-purity-audit.mjs","independent-boundary-audit.mjs","architecture-guard.mjs","debug-damage-candidates.mjs"];
-  const preview = c.file === "critical-success-coverage-audit.mjs" ? flat.slice(0, 1200) : (!pass && verboseFailures.includes(c.file) ? flat.slice(0, 6000) : flat.slice(0, 150));
+  const preview = c.file === "critical-success-coverage-audit.mjs" ? flat.slice(0, 1200) : (verboseFailures.includes(c.file) && (!pass || c.file === "debug-damage-candidates.mjs") ? flat.slice(0, 6000) : flat.slice(0, 150));
   console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + preview + (problems.length ? " [" + problems.join(",") + "]" : ""));
 }
 process.exit(failed ? 1 : 0);
