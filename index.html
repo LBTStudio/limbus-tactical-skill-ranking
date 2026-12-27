@@ -1961,7 +1961,9 @@ function weaponExpectedDamage(options,plus=0,minus=0,attr=""){return options.len
 function weaponExpectedCrit(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/options.length):0;}
 function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
 function scopeSlotText(text,skill){
-  const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
+  const rank=String(skill?.rank||"").match(/(?:スキル|S)(\d+)(?:[-－](\d+))?/);
+  const slot=Number.isFinite(Number(skill?.slot))?Number(skill.slot):(rank?Number(rank[1]):null);
+  const dIdx=skill?.derivedIndex??skill?.derived_index??(rank&&rank[2]?Number(rank[2]):null);
   const lines=String(text||"").split("\n");
   const replacement=slot===5&&lines.some(l=>/S1[～~〜]4[^。\n]{0,40}S-5に置き換わる/.test(l));
   const keep=new Set();
