@@ -456,7 +456,7 @@ const domain=(()=>{
     const prefix=s.slice(0,at),marks=[...prefix.matchAll(all)];
     return marks.length?after.test(marks[marks.length-1][0]):false;
    };
-   const stripConditionalDamage=raw=>damageClauseSplit(raw).filter(c=>!isConditionalDamageClause(c)&&!isNonSelfDamageClause(c)&&!isNonImmediateDamageBuffClause(c)&&!isFutureDamageClause(c)).join("。");
+   const stripConditionalDamage=raw=>damageClauseSplit(String(raw||"").replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1")).filter(c=>!isConditionalDamageClause(c)&&!isNonSelfDamageClause(c)&&!isNonImmediateDamageBuffClause(c)&&!isFutureDamageClause(c)).join("。");
    const capped=raw=>cappedAll(stripConditionalDamage(raw));
    const pendingResourceDamage=[];
    for(const b of buffs){
