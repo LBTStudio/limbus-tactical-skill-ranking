@@ -31,6 +31,7 @@ const checks = [
   { file: "conditional-gate-independent-audit.mjs", expect: /"mismatch":\s*0,"damageCandidateChecked":\d+,"damageMissingRaw":0,"damageStructureBad":0/, min: { checked: 2000 } },
   { file: "debug-damage-candidates.mjs", expect: /"critDice"/ },
   { file: "ui-filter-consistency-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
+  { file: "defensive-skill-type-audit.mjs", expect: /"mismatch":0/ , min: { checked: 2000 } },
   { file: "power-ev-purity-audit.mjs", expect: /"leaks":0,"conditionalSkillCandidates":0/, min: { applied: 1800 } },
   { file: "power-gate-purity-audit.mjs", expect: /"leaks":0/, min: { conditionalSkipped: 2000 } },
   { file: "recipient-audit.mjs", expect: /"outsourcedLeaks":\s*0/, min: { clausesScanned: 50000, selfExcludeClauses: 200, targetGrantClauses: 1200, outsourcedChecked: 50 } },
