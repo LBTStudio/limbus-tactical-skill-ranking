@@ -230,10 +230,10 @@ function damageForSkill(persona,skill){
   const allBuffs=[...(persona.unique_buffs||[]),...(persona.unique||[])];
   const buffs=allBuffs.filter((b,i)=>b.name!=="武器"&&allBuffs.findIndex(x=>x.name===b.name&&x.desc===b.desc)===i);
   const buffMax=name=>buffs.find(b=>name.test(b.name))||{max:0};
-  const passiveSources=[persona.passive_effect,persona.passive_always,passiveSourceWithConditions(persona.passives)].filter(Boolean).map(trimProfileBoundary).map(String);
+  const passiveSources=[persona.passive_effect,passiveSourceWithConditions(persona.passive_always),passiveSourceWithConditions(persona.passives)].filter(Boolean).map(trimProfileBoundary).map(String);
   const passiveJoined=passiveSources.join("").replace(/\s/g,"");
   const seenBuffTexts=new Set();
-  const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,trimProfileBoundary(b.desc),b.effect].filter(Boolean).join(" "),skill));
+  const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,passiveSourceWithConditions(trimProfileBoundary(b.desc)),b.effect].filter(Boolean).join(" "),skill));
   const allyText=[skill.effect||"",...(skill.dice||[]).map(d=>d.effect||""),...passiveSources,...buffTexts].join("\n");
   // doc 25 (user correction): 自分以外 / 自分を除く / 使用させる / 味方1名 がある時だけ除外
   const explicitSelfExclusion=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
