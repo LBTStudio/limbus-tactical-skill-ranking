@@ -26,6 +26,7 @@ const checks = [
       return /"corpus":"ok".*"misses":0/;
     })(),
     min: process.env.LBT_ALLOW_PARTIAL_CORPUS === "1" || process.env.LBT_ALLOW_ABSENT_CORPUS === "1" ? {} : { checked: 10000 } },
+  { file: "critical-success-coverage-audit.mjs", expect: /"missingRaw":0,"mismatches":0/, min: { total: 2000, checked: 2000 } },
   { file: "match-power-independent-audit.mjs", expect: /"missing":\s*0,"extra":\s*0,"valueBad":\s*0/, min: { checked: 2000 } },
   { file: "conditional-gate-independent-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
   { file: "ui-filter-consistency-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
@@ -69,6 +70,7 @@ for (const c of checks) {
   }
   const pass = problems.length === 0;
   if (!pass) failed++;
-  console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + flat.slice(0, 150) + (problems.length ? " [" + problems.join(",") + "]" : ""));
+  const preview = c.file === "critical-success-coverage-audit.mjs" ? flat.slice(0, 1200) : flat.slice(0, 150);
+  console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + preview + (problems.length ? " [" + problems.join(",") + "]" : ""));
 }
 process.exit(failed ? 1 : 0);

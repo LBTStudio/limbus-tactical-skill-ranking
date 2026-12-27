@@ -12,14 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: LBTStudio/LIMBUS_BUILD_TERMINAL
+          ref: ac483517d5c08e576f6b64dce71a746fa4d88080
+          path: LIMBUS_BUILD_TERMINAL
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # 埋め込みデータの原典照合には本編コーパス(リポジトリ外)が必要。CI には別冊
-      # (tools/provenance/betsatsu.txt)だけがあるため corpus:"partial" になる。
-      # LBT_ALLOW_PARTIAL_CORPUS=1 で部分照合を明示許可する（verify.mjs が WARN を出す）。
-      # 手元では設定せず厳格判定（ok + misses:0）。
+      # 原典コーパスは LBT のデータリポジトリから固定 SHA で取得し、
+      # 本編3冊＋別冊の全文照合を CI でも必須にする。部分照合の許可はしない。
       - name: Run verification gates
         run: node tools/verify.mjs
         env:
-          LBT_ALLOW_PARTIAL_CORPUS: "1"
+          LBT_PROVENANCE: LIMBUS_BUILD_TERMINAL/data/provenance
