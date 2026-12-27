@@ -19,6 +19,14 @@ for (const p of PERSONAS) {
   byName.set(p.name, list);
 }
 const rollSig = skill => (skill.dice || []).map(d => String(d.roll || "").replace(/\s/g, "")).join("|");
+// Verified source profiles deliberately discard OCR tails beginning at the speed/resistance
+// block. Those tails may contain the next persona's passive text and must not affect crit state.
+const sourceDice = (persona, skill) => (skill.dice || []).map(d => {
+  const effect = String(d.effect || "");
+  if (!persona.source_profile_verified) return effect;
+  const marker = effect.search(/\n(?=速度\s+\d+d\d+(?:[+-]\d+)?(?:\s|$))/);
+  return marker < 0 ? effect : effect.slice(0, marker).trimEnd();
+});
 const rawFor = r => {
   const embedded = r.persona?.raw;
   const candidates = embedded ? [embedded] : (byName.get(r.persona?.name) || []);
@@ -38,7 +46,7 @@ for (const r of records) {
   if (!raw) { missingRaw++; if (samples.length < 12) samples.push({ kind: "raw-unmatched", persona: r.persona?.name, skill: r.skill?.name }); continue; }
   const { p, s } = raw;
   const rawParts = [
-    ["skill.effect", s.effect], ...(s.dice || []).map((d, i) => ["skill.dice" + (i + 1), d.effect]),
+    ["skill.effect", s.effect], ...sourceDice(p, s).map((effect, i) => ["skill.dice" + (i + 1), effect]),
     ["passive_cond", p.passive_cond], ["passive_effect", p.passive_effect],
     ["passive_always", p.passive_always], ["passives", p.passives],
     ...(p.unique_buffs || []).flatMap((b, i) => [["unique_buffs[" + i + "].name", b.name], ["unique_buffs[" + i + "].desc", b.desc]]),
