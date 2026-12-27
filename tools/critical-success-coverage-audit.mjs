@@ -18,7 +18,7 @@ for (const p of PERSONAS) {
   list.push(p);
   byName.set(p.name, list);
 }
-const rollSig = skill => (skill.dice || []).map(d => String(d.roll || "").replace(/\\s/g, "")).join("|");
+const rollSig = skill => (skill.dice || []).map(d => String(d.roll || "").replace(/\s/g, "")).join("|");
 const rawFor = r => {
   const candidates = byName.get(r.persona?.name) || [];
   for (const p of candidates) {
@@ -40,7 +40,7 @@ for (const r of records) {
     p.passive_cond, p.passive_effect, p.passive_always, p.passives,
     ...(p.unique_buffs || []).flatMap(b => [b.name, b.desc]),
     ...(p.unique || []).flatMap(b => [b.name, b.desc]),
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join(" ");
   const expected = /呼吸|クリティカル/.test(source) ? 1 : 0;
   const actual = Number(ctx.api.critRateValue(r));
   checked++;
