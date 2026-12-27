@@ -37,6 +37,11 @@ function dropReplaced(text,kind,preserveLineBreaks=false){
  let t=String(text||"");if(!preserveLineBreaks)t=t.replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
  const marks=[...t.matchAll(/代わりに/g)].map(m=>m.index).reverse();
  for(const at of marks){
+      const clauseStart=Math.max(t.lastIndexOf("。",at),t.lastIndexOf("\n",at))+1;
+      const ends=[t.indexOf("。",at),t.indexOf("\n",at)].filter(x=>x>=0);
+      const clauseEnd=ends.length?Math.min(...ends):t.length;
+      // 条件付き「代わりに」は条件成立時だけ基礎値を置換する。基礎値は残し、差分を候補側で評価。
+      if(isConditionalDamageClause(t.slice(clauseStart,clauseEnd)))continue;
   const cur=t.slice(at,at+90);
   const alt=cur.match(branchMetric);
   if(!alt||branchKind(alt[1])!==kind)continue;
