@@ -14,7 +14,7 @@ const normalizeRaw=s=>String(s||"")
  .replace(/クリ\s*\n\s*ティカル/g,"クリティカル")
  .replace(/マッ\s*\n\s*チ/g,"マッチ")
  .replace(/威\s*\n\s*力/g,"威力")
- .replace(/ダメージ\s*\n\s*量/g,"ダメージ量")
+ .replace(/ダメージ\s*\n\s*量/g,"ダメージ量").replace(/マッチ\s*\n\s*威力/g,"マッチ威力").replace(/威力増\s*\n\s*加/g,"威力増加")
  .replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1")
  .replace(/\s/g,"");
 function rawTexts(p){
@@ -35,7 +35,7 @@ const UNRESOLVED=/(?:ランダムな|最も[^。]{0,16}|前方の|後方の|両�
 // 分割キーにして、連結された生JSONの本文を句単位へ戻す（doc 153-160 / 69）。
 const HEADING=/スキル[0-9０-９]|パッシブ[0-9０-９]|発動条件|常時発動|効果|名称|HP[0-9０-９]+SAN[0-9０-９]+|\[[^\]]{1,30}\]/g;
 function passiveSourceWithConditions(raw){
- const normalized=String(raw||"").replace(/\r/g,"").replace(/クリ\s*\n\s*ティカル/g,"クリティカル").replace(/マッ\s*\n\s*チ/g,"マッチ").replace(/威\s*\n\s*力/g,"威力").replace(/ダメージ\s*\n\s*量/g,"ダメージ量").replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1");
+ const normalized=String(raw||"").replace(/\r/g,"").replace(/クリ\s*\n\s*ティカル/g,"クリティカル").replace(/マッ\s*\n\s*チ/g,"マッチ").replace(/威\s*\n\s*力/g,"威力").replace(/ダメージ\s*\n\s*量/g,"ダメージ量").replace(/マッチ\s*\n\s*威力/g,"マッチ威力").replace(/威力増\s*\n\s*加/g,"威力増加").replace(/([^\d\s])\n(?=[+＋]\s*\d)/g,"$1");
  const lines=normalized.split("\n"),out=[];let pending="";
  const conditionHeader=/(?:x|×)\s*\d+\s*(?:保有|共鳴)|(?:HP|SAN|速度|失ったHP|減少HP).{0,24}(?:以上|以下|未満|なら|の場合)|(?:所属|味方).{0,24}\d+名以上|(?:自分|対象).{0,24}(?:以上|以下|未満|なら|の場合)|(?:保有|共鳴)$/;
  const effectLine=/(?:ダメージ|威力|ダイス|得る|付与|回復|消費|変更|固定|指定|除去|吸収|分配|解除|増加|減少|与える|受ける|なら|時|ごとに|以上|以下|未満|超過|攻撃|防御|回避|マッチ|使用|戦闘|R開始|R終了|クイック|パワー|クリティカル|対象)/;
