@@ -53,9 +53,9 @@ function scopeSlot(text,skill){
 // 置換前を探す範囲は同一句節から 1 句節前まで（閃弓は同一行内、焼き尽くすは前句）。
 const branchKind=v=>/クリティカル/.test(v)?"crit":/ダメージ量/.test(v)?"dmg":/マッチ威力/.test(v)?"match":"power";
 const branchMetric=/(クリティカルダメージ量?|ダメージ量|マッチ威力|スキル威力|威力)\s*(?:\+|＋|増加)\s*\d+(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/;
-function dropReplaced(text,kind){
-  // tool の norm と同じ結合（数字の前の改行は残す）
-  let t=String(text||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
+function dropReplaced(text,kind,preserveLineBreaks=false){
+  // スキル本文はOCR境界を正規化するが、パッシブ／固有効果の改行は句節境界として保持する。
+  let t=String(text||"");if(!preserveLineBreaks)t=t.replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
   const marks=[...t.matchAll(/代わりに/g)].map(m=>m.index).reverse();
   for(const at of marks){
     const cur=t.slice(at,at+90);
@@ -223,7 +223,7 @@ function damageForSkill(persona,skill){
   const hasDifferentTargetBranch=allClauses.some(c=>/前のRとは違う対象/.test(c));
   for(const [ti,text] of texts.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
-   const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
+   const flatText=dropReplaced(text,"dmg",ti>0),critText=dropReplaced(text,"crit",ti>0);
     for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const f=flatFromClause(c);
