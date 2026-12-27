@@ -20,6 +20,13 @@ function clauses(text){
  const re=new RegExp("(?=(?:"+TIMING+")[:：])|[。\\u000A]");
  return t.split(re).map(x=>x.trim()).filter(Boolean);
 }
+function passiveSourceWithConditions(raw){
+  const lines=String(raw||"").replace(/\r/g,"").split("\n"),out=[];let pending="";
+  const conditionHeader=/(?:x|×)\s*\d+\s*(?:保有|共鳴)|(?:HP|SAN|速度|失ったHP|減少HP).{0,24}(?:以上|以下|未満|なら|の場合)|(?:所属|味方).{0,24}\d+名以上|(?:自分|対象).{0,24}(?:以上|以下|未満|なら|の場合)|(?:保有|共鳴)$/;
+  const effectLine=/(?:ダメージ|威力|ダイス|得る|付与|回復|消費|変更|増加|減少|与える|受ける|なら|時|ごとに|以上|以下|未満|超過|攻撃|防御|回避|マッチ|使用|戦闘|R開始|R終了|クイック|パワー|クリティカル|対象)/;
+  for(const line of lines){const t=line.trim();if(!t)continue;const effect=effectLine.test(t);if(conditionHeader.test(t)&&!effect){pending=t;continue;}if(!effect){pending="";out.push(t);continue;}out.push(pending?pending+" "+t:t);}
+  return out.join("\n");
+}
 const isConditionalDamageClause=c=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|使用時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら))/.test(String(c||""));
 function scopeSlot(text,skill){
  const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
@@ -140,7 +147,7 @@ function oracleFlat(r){
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
  const allBuffs=[...(p.unique_buffs||[]),...(p.unique||[])];
  const buffs=allBuffs.filter((b,i)=>b.name!=="武器"&&allBuffs.findIndex(x=>x.name===b.name&&x.desc===b.desc)===i);
- const passiveSources=[p.passive_effect,p.passive_always,p.passives].filter(Boolean).map(String);
+ const passiveSources=[p.passive_effect,p.passive_always,passiveSourceWithConditions(p.passives)].filter(Boolean).map(String);
  const passiveJoined=passiveSources.join("").replace(/\s/g,"");
  const seenBuffTexts=new Set();
  const buffTexts=buffs.filter(b=>{const d=String(b.desc||"").replace(/\s/g,"");if(d.length>=4&&passiveJoined.includes(d))return false;if(!d||seenBuffTexts.has(d))return false;seenBuffTexts.add(d);return true;}).map(b=>scopeSlot([b.name,b.desc,b.effect].filter(Boolean).join(" "),sk));
