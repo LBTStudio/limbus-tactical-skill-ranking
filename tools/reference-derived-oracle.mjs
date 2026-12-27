@@ -229,7 +229,7 @@ function damageForSkill(persona,skill){
   for(const [ti,text] of texts.entries()){
    // doc 71+292: 「代わりに」は排他分岐。同じ指標の置換前は加算しない。
    const flatText=dropReplaced(text,"dmg",ti>0),critText=dropReplaced(text,"crit",ti>0);
-    for(const c of clauses(flatText)){
+    for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const f=flatFromClause(c);
       // doc 21: 最初/最後のダイス指定はスキル効果・ダイス効果のみ（ti===0）
@@ -238,7 +238,7 @@ function damageForSkill(persona,skill){
       const targets=last?[diceCount-1]:first?[0]:Array.from({length:diceCount},(_,i)=>i);
       for(const i of targets)flat[i]+=f;
     }
-    for(const c of clauses(critText)){
+    for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
@@ -253,14 +253,14 @@ function damageForSkill(persona,skill){
   for(let i=0;i<diceCount;i++){
     const text=scopeSlot(String(skill.dice[i].effect||""),skill);
     const flatText=dropReplaced(text,"dmg"),critText=dropReplaced(text,"crit");
-    for(const c of clauses(flatText)){
+    for(const c of clauses(flatText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const f=flatFromClause(c);
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
       const targets=last?[diceCount-1]:first?[0]:[i];
       for(const j of targets)flat[j]+=f;
     }
-    for(const c of clauses(critText)){
+    for(const c of clauses(critText)){if(isConditionalDamageClause(c))continue;
       if(!appliesToSkillClause(c,skill,persona)||(hasDifferentTargetBranch&&/連続(?:で|して)同じ対象/.test(c)))continue;
       const k=critFromClause(c,buffMax(/ドッケビの火/));
       const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
