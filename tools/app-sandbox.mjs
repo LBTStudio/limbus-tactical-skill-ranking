@@ -42,6 +42,8 @@ export function loadApp(options = {}) {
   const script = html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
   const dataText = id =>
     html.match(new RegExp('<script id="' + id + '" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1];
+  // アプリが parse 後に textContent を空にした状態を、同じ DOM ノードで観測できるよう保持する。
+  const dataEls = new Map(["persona-data", "appendix-data"].map(id => [id, { textContent: dataText(id) }]));
 
   const els = new Map();
   const el = id => {
@@ -62,10 +64,7 @@ export function loadApp(options = {}) {
   };
 
   const document = {
-    getElementById: id =>
-      (id === "persona-data" || id === "appendix-data")
-        ? { textContent: dataText(id) }
-        : el(id),
+    getElementById: id => dataEls.get(id) || el(id),
     querySelector: sel => el(sel.replace(/^#/, "")),
     querySelectorAll: () => [],
     createElement: () => ({ click() {} }),
@@ -78,5 +77,5 @@ export function loadApp(options = {}) {
     return ctx.api;
   };
 
-  return { html, script, dataText, el, els, document, ctx, run };
+  return { html, script, dataText, dataEls, el, els, document, ctx, run };
 }
