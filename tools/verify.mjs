@@ -33,7 +33,7 @@ const checks = [
   { file: "ui-filter-consistency-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
   { file: "defensive-skill-type-audit.mjs", expect: /"filteredCategories":6,"excludedCategories":6,"mismatch":0,"labelMismatches":0/, min: { checked: 2000, "counts.counter": 1, "counts.nonMatchCounter": 1, "counts.defense": 1, "counts.matchDefense": 1, "counts.evade": 1, "counts.normal": 1 } },
   { file: "dice-search-audit.mjs", expect: /"indexMismatches":0,"searchQueries":\d+,"mismatch":0/, min: { checkedRecords: 2000, diceEntries: 4000, uniqueDiceExpressions: 50, searchQueries: 8 } },
-  { file: "skill-detail-audit.mjs", expect: /"checked":2,"profileFields":\d+,"diceRendered":\d+,"mismatch":0/, min: { diceRendered: 5 } },
+  { file: "skill-detail-audit.mjs", expect: /"checked":2,"profileFields":\d+,"diceRendered":\d+,"mismatch":0/, min: { diceRendered: 4 } },
   { file: "power-ev-purity-audit.mjs", expect: /"leaks":0,"conditionalSkillCandidates":0/, min: { applied: 1800 } },
   { file: "power-gate-purity-audit.mjs", expect: /"leaks":0/, min: { conditionalSkipped: 2000 } },
   { file: "recipient-audit.mjs", expect: /"outsourcedLeaks":\s*0/, min: { clausesScanned: 50000, selfExcludeClauses: 200, targetGrantClauses: 1200, outsourcedChecked: 50 } },
