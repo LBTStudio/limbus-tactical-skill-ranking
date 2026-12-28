@@ -28,7 +28,7 @@ function passiveSourceWithConditions(raw){
   for(const line of lines){const t=line.trim();if(!t)continue;if(/(?:数値|\d+)(?:ごとに|だけ).{0,30}以下の効果をすべて得る/.test(t)){pending=t;continue;}const effect=effectLine.test(t);if(conditionHeader.test(t)&&!effect){pending=t;continue;}if(!effect){pending="";out.push(t);continue;}out.push(pending?pending+" "+t:t);}
   return out.join("\n");
 }
-const isConditionalDamageClause=c=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら)|(?:直前に|前に)?受けたダメージ|ダメージを受けた時|減少HP.{0,12}ごとに|失ったHP.{0,12}ごとに|数値(?:\s*[+＋]\s*\d+)?だけ増加|(?:決闘高潮|火傷|振動|出血|破裂).{0,20}(?:合計|数値|数|値).{0,8}ごとに|次のR|次R|(?:守備|防御|回避|反撃)スキルを使用した(?:敵|対象))/ .test(String(c||""));
+const isConditionalDamageClause=c=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|電圧.{0,20}(?:\/|÷|だけ|が|を)|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら)|(?:直前に|前に)?受けたダメージ|ダメージを受けた時|減少HP.{0,12}ごとに|失ったHP.{0,12}ごとに|数値(?:\s*[+＋]\s*\d+)?だけ増加|(?:決闘高潮|火傷|振動|出血|破裂).{0,20}(?:合計|数値|数|値).{0,8}ごとに|次のR|次R|(?:守備|防御|回避|反撃)スキルを使用した(?:敵|対象))/ .test(String(c||""));
 function trimProfileBoundary(text){
  const s=String(text||"");
  const i=s.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\s*\d+\s*SAN\s*\d+/);
@@ -93,22 +93,9 @@ function flatClause(c){
  if(/攻撃後/.test(c)&&/「[^」]*ダメージ[^」]*」/.test(c)&&/付与/.test(c))return 0;
  if(/次のRに[^。]{0,40}ダメージ量[^。]{0,20}を得る/.test(c))return 0;
  let v=0;
- // Combined wording: the source explicitly increases both the skill's damage and power.
- for(const m of c.matchAll(/(?:この)?スキルのダメージ(?:量)?と威力\s*(?:\+|＋)\s*(\d+)(?:\s*[（(]\s*最大\s*(\d+)\s*[）)])?/g))v+=Number(m[2]||m[1]);
- // "damage amount increases by N to M" is a flat damage range, not a power modifier.
- for(const m of c.matchAll(/(?:与える)?ダメージ量\s*(?:が)?\s*(\d+)\s*[~～〜]\s*(\d+)\s*増加/g)){
-  if(/^\s*[（(]\s*最大\s*\d+/.test(c.slice(m.index+m[0].length,m.index+m[0].length+16)))continue;
-  v+=(Number(m[2])-Number(m[1]))/2;
- }
- for(const m of c.matchAll(/(\d+)\s*の追加HPダメージ/g)){
-  const near=c.slice(Math.max(0,m.index-24),m.index+m[0].length+24);
-  if(!/受ける|被ダメージ|SAN/.test(near))v+=Number(m[1]);
- }
- for(const m of c.matchAll(/固定(?:HP)?ダメ[ー―]?ジ\s*(?:を与える|与える)[^。]{0,18}?[（(]\s*最大\s*(\d+)\s*[）)]/g)){
-  const clause=c.slice(Math.max(0,c.lastIndexOf("。",m.index)+1),c.indexOf("。",m.index)<0?c.length:c.indexOf("。",m.index));
-  if(!/固定(?:HP)?ダメ[ー―]?ジ\s*\d+/.test(clause)&&!/(?:を受け|軽減|無効|防ぐ|耐える|SAN)/.test(clause))v+=Number(m[1]);
- }
- for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;
+ // "ダメージ量がN~M増加" is a uniform damage range; use its arithmetic mean.
+ for(const m of c.matchAll(/(?:与える)?ダメージ量\s*(?:が)?\s*(\d+)\s*[~～〜]\s*(\d+)\s*増加/g))v+=(Number(m[1])+Number(m[2]))/2;
+ for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[1])+Number(m[2]))/2;
  for(const m of c.matchAll(/(?:与)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g)){
   const before=c.slice(Math.max(0,m.index-25),m.index);
   if(/対象数\d+名ごとに\s*$/.test(before))continue; // doc 86 one-per-target not doubled
@@ -127,7 +114,7 @@ function flatClause(c){
   const tm=after.match(/^\s*を\s*(\d+)\s*回/); // doc 46 fixed-damage repeats
   v+=(cap?Number(cap[1]):Number(m[1]))*(tm?Number(tm[1]):1);
  }
- for(const m of c.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);if(!/を受け|軽減|無効|防ぐ|耐える/.test(near)&&/を与え|的中時|対象に/.test(near))v+=(Number(m[2])-Number(m[1]))/2;}
+ for(const m of c.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);if(!/を受け|軽減|無効|防ぐ|耐える/.test(near)&&/を与え|的中時|対象に/.test(near))v+=(Number(m[1])+Number(m[2]))/2;}
  for(const m of c.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){
   const near=c.slice(Math.max(0,m.index-30),m.index+m[0].length+40);
   if(!/を与え|的中時|対象に|互いに与え/.test(near))continue;
