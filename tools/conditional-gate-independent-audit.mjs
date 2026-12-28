@@ -102,7 +102,10 @@ function expectedGate(raw,x,persona,skill){
     const currentAttackEvent=/(?:マッチ勝利時|的中時|過半数的中時|未半数的中時|クリティカル成功時)/;
     const directDamage=/(?:固定(?:HP)?ダメ[ー―]?ジ|追加HPダメージ|ダメージ量|クリティカルダメージ)/;
     const futureOrReceived=/(?:次のR|次R|得る|獲得|回復|受ける|被ダメージ|SAN)/;
-    const sameAttackDamage=currentAttackEvent.test(flatClause)&&directDamage.test(flatClause)&&!futureOrReceived.test(flatClause);
+    // src/context は原文から切り出した候補句そのもの。rawClause の広いフォールバックに
+    // 前後の別イベント（SAN回復・次R獲得など）が混ざっても、直接ダメージを誤って除外しない。
+    const directContext=ctx||src;
+    const sameAttackDamage=currentAttackEvent.test(directContext)&&directDamage.test(directContext)&&!futureOrReceived.test(directContext);
     const marks=[...before.matchAll(/(?:マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時|使用前|使用時|攻撃前|攻撃時|マッチ開始時|マッチ進行時|R開始時|戦闘開始時)/g)];
     if(marks.length&&AFTER.test(marks[marks.length-1][0])&&!sameAttackDamage){globalThis.__gr='after';return false;}
   }
