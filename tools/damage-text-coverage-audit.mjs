@@ -27,7 +27,7 @@ function expectPower(name,persona,skill,fragment,value){
  const row=expectRow(name,persona,skill);if(!row)return;
  const candidates=[...(row.passCandidates||[]),...(row.effectCandidates||[])];
  const c=candidates.find(x=>String(x.source||"").includes(fragment)&&Math.abs(A.domain.candidateValue(x)-value)<1e-9&&!x.excludedRecipient);
- if(!c){powerCandidateMissing++;samples.push({kind:"power-candidate",name,persona,skill,fragment,expected:value,actual:candidates.filter(x=>String(x.source||"").includes(fragment)).map(x=>({source:x.source,value:x.value,conditional:x.conditional,afterResolution:x.afterResolution,excludedRecipient:x.excludedRecipient}))});}
+ if(!c){powerCandidateMissing++;samples.push({kind:"power-candidate",name,persona,skill,fragment,expected:value,actual:candidates.filter(x=>String(x.source||"").includes(fragment)).map(x=>({source:x.source,label:x.label,value:x.value,resolved:A.domain.candidateValue(x),conditional:x.conditional,unresolved:x.unresolved,afterResolution:x.afterResolution,excludedRecipient:x.excludedRecipient,recipientScope:x.recipientScope}))});}
 }
 function expectReuse(name,persona,skill,count,target){
  const row=expectRow(name,persona,skill);if(!row)return;
