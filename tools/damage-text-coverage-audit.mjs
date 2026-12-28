@@ -1,0 +1,93 @@
+// Raw-text damage coverage and repeat-hit arithmetic audit.
+// Exercises newly reviewed wording forms against the live domain output.
+import { loadApp, APP_DEFS } from "./app-sandbox.mjs";
+
+const defs={...APP_DEFS,
+  includeConditional:{type:"checkbox",checked:true},
+  includePassive:{type:"checkbox",checked:true},
+  includeEffect:{type:"checkbox",checked:true},
+};
+const {el,run}=loadApp({defs});
+const A=run("records,readSettings,domain");
+const rows=A.records;
+const find=(persona,skill)=>rows.find(r=>r.persona?.name===persona&&r.skill?.name===skill);
+let missingRows=0,damageCandidateMissing=0,damageValueMismatches=0,powerCandidateMissing=0;
+let reuseCandidateMissing=0,reuseArithmeticMismatches=0,repeatFactorChecked=0;
+const samples=[];
+function expectRow(name,persona,skill){const row=find(persona,skill);if(!row){missingRows++;samples.push({kind:"missing-row",name,persona,skill});}return row;}
+function expectDamage(name,persona,skill,fragment,value,targets=null){
+ const row=expectRow(name,persona,skill);if(!row)return;
+ const d=A.domain.flatDamage(row);
+ const c=(d.conditionalDamageCandidates||[]).find(x=>String(x.source||"").includes(fragment)&&Math.abs(Number(x.value||0)-value)<1e-9);
+ if(!c){damageCandidateMissing++;samples.push({kind:"damage-candidate",name,persona,skill,fragment,expected:value,actual:(d.conditionalDamageCandidates||[]).filter(x=>String(x.source||"").includes(fragment)).map(x=>({source:x.source,value:x.value,afterResolution:x.afterResolution,targets:x.targets}))});return;}
+ if(c.afterResolution){damageCandidateMissing++;samples.push({kind:"damage-gated-as-after",name,source:c.source});}
+ if(targets&&JSON.stringify(c.targets)!==JSON.stringify(targets)){damageCandidateMissing++;samples.push({kind:"damage-targets",name,expected:targets,actual:c.targets});}
+}
+function expectPower(name,persona,skill,fragment,value){
+ const row=expectRow(name,persona,skill);if(!row)return;
+ const candidates=[...(row.passCandidates||[]),...(row.effectCandidates||[])];
+ const c=candidates.find(x=>String(x.source||"").includes(fragment)&&Math.abs(A.domain.candidateValue(x)-value)<1e-9&&!x.excludedRecipient);
+ if(!c){powerCandidateMissing++;samples.push({kind:"power-candidate",name,persona,skill,fragment,expected:value,actual:candidates.filter(x=>String(x.source||"").includes(fragment)).map(x=>({source:x.source,value:x.value,conditional:x.conditional,afterResolution:x.afterResolution,excludedRecipient:x.excludedRecipient}))});}
+}
+function expectReuse(name,persona,skill,count,target){
+ const row=expectRow(name,persona,skill);if(!row)return;
+ const d=A.domain.flatDamage(row);
+ const c=(d.reuseCandidates||[]).find(x=>x.reuseCount===count&&(x.targets||[]).length===1&&x.targets[0]===target);
+ if(!c){reuseCandidateMissing++;samples.push({kind:"reuse-candidate",name,persona,skill,expected:{count,target},actual:(d.reuseCandidates||[]).map(x=>({source:x.source,count:x.reuseCount,targets:x.targets})),excluded:d.reuseExclusions});return;}
+ const baseValues=row.dieRows.map((_,i)=>{
+  const metric=A.domain.dieMetric(row,i);
+  const rate=A.domain.critRateValue(row);
+  return metric.selected+(row.manualMatchOffset||0)-A.domain.matchPowerPerDie(row,i)+(d.flatDice?.[i]??d.flat)+rate*(2+(d.critDice?.[i]||0));
+ });
+ const noReuse=baseValues.reduce((sum,x)=>sum+x,0);
+ const expectedExtra=count*(baseValues[target]+(c.repeatFlatBonus||0));
+ const before=A.domain.damageValue(row);
+ const expected= noReuse+expectedExtra;
+ repeatFactorChecked++;
+ if(Math.abs(before-expected)>1e-8){reuseArithmeticMismatches++;samples.push({kind:"repeat-factor",name,count,target,base:baseValues[target],repeatFlatBonus:c.repeatFlatBonus,expectedExtra,expected,actual:before});}
+}
+function expectNotCounted(name,persona,skill,phrase,reason){
+ const row=expectRow(name,persona,skill);if(!row)return;
+ const d=A.domain.flatDamage(row);
+ if(!(d.reuseExclusions||[]).some(x=>x.reason===reason&&String(x.source||"").includes(phrase))){reuseCandidateMissing++;samples.push({kind:"reuse-exclusion",name,reason,phrase,actual:d.reuseExclusions});}
+}
+
+// Composite "damage and power" terms: both independent calculation paths must see them.
+expectDamage("紅炎殺 展開:damage+power", "LCEE.G.O:紅炎殺","E.G.O紅炎殺 展開","ダメージ量と威力+1",1);
+expectPower("紅炎殺 展開:power", "LCEE.G.O:紅炎殺","E.G.O紅炎殺 展開","威力+1",1);
+expectDamage("火に思い焦がれて:damage+power", "LCEE.G.O:紅炎殺","火に思い焦がれて","ダメージ量と威力+2",2);
+expectPower("火に思い焦がれて:power", "LCEE.G.O:紅炎殺","火に思い焦がれて","威力+2",2);
+expectDamage("紅炎殺 最大感応:scaled cap", "LCEE.G.O:紅炎殺","紅炎殺 最大感応【劣化侵蝕】","ダメージと威力+1",6);
+expectPower("紅炎殺 最大感応:power", "LCEE.G.O:紅炎殺","紅炎殺 最大感応【劣化侵蝕】","威力+1",6);
+
+// Current-hit triggers: a direct damage component must not be discarded as a post-attack buff.
+expectDamage("追加HPダメージ", "ホイールズ・インダストリー所属フィクサー","ホイールズ・インダストリー","10の追加HPダメージ",10,[0]);
+expectDamage("fixed HP on hit", "ぽんぽん派構成員","滅多斬り","固定HPダメージ2",2,[0]);
+expectDamage("fixed damage cap-only", "薬指点描派スチューデント","上塗り","固定ダメージを与える（最大30）",30,[2]);
+expectDamage("match-win scaled damage", "南部セブン協会5課フィクサー","スラッシュ","ダメージ量+1（最大4）",4);
+expectDamage("match-win fixed damage", "旧G社兵士","薙ぎ払う","ダメージ量+2",2);
+
+// Reuse count forms beyond "最大N回".
+expectReuse("1度だけ", "黒獣-酉","酔い暴れる",1,2);
+expectReuse("2回だけ", "蜘蛛の巣 中指の子方","ガチ殴り",2,1);
+expectReuse("2回まで", "夜明事務所フィクサーA","正午の解体",2,2);
+expectReuse("1回再使用", "ラ・マンチャランド神父","雪げぬ罪",1,2);
+expectNotCounted("dynamic count unresolved", "南部ディエーチ協会4課フィクサーB","知識消耗","探求した知識-2","unbounded");
+
+// A static "increases from 1 to 7" expression is midpoint 4, while defense-only rows
+// must not inherit an attack-skill-only clause.
+const rangeSource="ダメージ量が1~7増加";
+const syntheticBase=rows.find(r=>r.persona?.name==="旧G社兵士"&&r.skill?.name==="薙ぎ払う");
+if(!syntheticBase){missingRows++;samples.push({kind:"missing-row",name:"range baseline"});}
+else{
+ const synthetic={...syntheticBase,skill:{...syntheticBase.skill,effect:""},persona:{...syntheticBase.persona,passive_effect:"攻撃スキルで与えるダメージ量が1~7増加する。",passive_always:"",passives:"",unique_buffs:[],unique:[]}};
+ const range=A.domain.flatDamage(synthetic);
+ if(Math.abs((range.flat||0)-4)>1e-9){damageValueMismatches++;samples.push({kind:"damage-range",expected:4,actual:range.flat,source:rangeSource});}
+ const defense={...synthetic,skill:{...synthetic.skill,type:"防御"}};
+ const defenseRange=A.domain.flatDamage(defense);
+ if(Math.abs(defenseRange.flat||0)>1e-9){damageValueMismatches++;samples.push({kind:"defense-range-leak",expected:0,actual:defenseRange.flat});}
+}
+
+const out={records:rows.length,missingRows,damageCandidateMissing,damageValueMismatches,powerCandidateMissing,reuseCandidateMissing,reuseArithmeticMismatches,repeatFactorChecked,mismatch:missingRows+damageCandidateMissing+damageValueMismatches+powerCandidateMissing+reuseCandidateMissing+reuseArithmeticMismatches,samples:samples.slice(0,30)};
+console.log(JSON.stringify(out));
+if(out.mismatch)process.exitCode=1;
