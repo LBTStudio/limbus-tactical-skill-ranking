@@ -631,7 +631,7 @@ const domain=(()=>{
     // 同じ攻撃の直接ダメージを確定するイベント。次Rの付与・獲得とは区別する。
     const currentAttackTrigger=/(?:マッチ勝利時|的中時|過半数的中時|未半数的中時|クリティカル成功時)/;
     const currentAttackDamage=/(?:固定(?:HP)?ダメ[ー―]?ジ|追加HPダメージ|ダメージ量|クリティカルダメージ)/;
-    const delayedOrGranted=/(?:次のR|次R|付与|得る|獲得|回復|受ける|被ダメージ|SAN)/;
+    const delayedOrGranted=/(?:次のR|次R|得る|獲得|回復|受ける|被ダメージ|SAN)/;
     if(currentAttackTrigger.test(clause)&&currentAttackDamage.test(clause)&&!delayedOrGranted.test(clause))return false;
     if(after.test(clause))return true;
     const s=String(raw||""),at=s.indexOf(clause);
