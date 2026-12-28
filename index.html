@@ -300,18 +300,12 @@ body.compact h1{font-size:20px}
 <script>
 "use strict";
 // JSON は解析直後に script 要素から取り除く。以後は parsed object のみを参照する。
-const APPENDIX=(()=>{
- const node=document.getElementById("appendix-data");
- const data=JSON.parse(node.textContent);
- node.textContent="";
- return data;
-})();
-const EMBEDDED_DB=(()=>{
- const node=document.getElementById("persona-data");
- const data=JSON.parse(node.textContent);
- node.textContent="";
- return data;
-})();
+const appendixDataNode=document.getElementById("appendix-data");
+const APPENDIX=JSON.parse(appendixDataNode.textContent);
+appendixDataNode.textContent="";
+const personaDataNode=document.getElementById("persona-data");
+const EMBEDDED_DB=JSON.parse(personaDataNode.textContent);
+personaDataNode.textContent="";
 let records=[];
 const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",customSortColumn:"",customSortDirection:"desc",inputTimer:null,
  // 付与数ランキング専用フィルタの状態（他ビューでは非表示・無効）。
@@ -363,7 +357,7 @@ const ui={resultCache:null,resultCacheKey:"",currentPage:1,viewMode:"match",cust
 const domain=(()=>{
  function sourceText(r,withBuffNames=false){return [r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_cond||"",r.persona?.passive_effect||"",r.persona?.passive_always||"",r.persona?.passives||"",...(r.persona?.unique_buffs||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||"")),...(r.persona?.unique||[]).map(b=>withBuffNames?String(b.name)+" "+String(b.desc||""):String(b.desc||""))].join(" ");}
  function friendFoe(r){return /敵味方識別不可/.test(sourceText(r));}
- function critRateValue(r){const all=sourceText(r,true);const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
+ function critRateValue(r){const hit=critCache.get(r);if(hit!==undefined)return hit;const all=sourceText(r,true);const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(r,v);return v;}
  function conditionModifierEnabled(x,requireMaster=true){readSettings();
   const targetFilter=String(settings.values.targetConditionFilter||"").trim().toLocaleLowerCase("ja");
   const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>domain.targetConditionMatches(item,targetFilter));
@@ -1999,7 +1993,7 @@ function addAppendix(){
  }
 }
 function aoeLabel(r){const t=String(r.skill?.effect||"").replace(/\n/g,"");const kind=/広域乱射/.test(t)?"広域乱射":/広域指定人数|広域：対象/.test(t)?"広域指定":/\[広域\]|広域に変化/.test(t)?"広域":r.skill?.aoe?"広域":"";const n=String(r.skill?.aoe||"").trim();return kind?(n&&!n.includes(kind)?kind+" "+n:kind):n;}
-const critCache=new Map();
+const critCache=new WeakMap();
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
 function weaponScore(option,plus=0,minus=0,attr=""){return Number(option.match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0)+(attr&&option.includes(attr)?plus:-minus);}
