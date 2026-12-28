@@ -88,7 +88,7 @@ else{
  if(Math.abs(defenseRange.flat||0)>1e-9){damageValueMismatches++;samples.push({kind:"defense-range-leak",expected:0,actual:defenseRange.flat});}
 }
 
-const diagnostics=samples.map(x=>({k:x.kind,n:x.name||"",p:x.persona||"",s:x.skill||"",f:x.fragment||"",e:x.expected??null,a:typeof x.actual==="number"?x.actual:Array.isArray(x.actual)?x.actual.slice(0,2).map(v=>({s:v.source||"",v:v.value??null,after:v.afterResolution??null})):null}));
+const diagnostics=samples.map(x=>({k:x.kind,n:x.name||"",e:x.expected??null,v:Array.isArray(x.actual)?x.actual[0]?.resolved??x.actual[0]?.value??null:typeof x.actual==="number"?x.actual:null,x:Array.isArray(x.actual)?x.actual[0]?.excludedRecipient??null:null,u:Array.isArray(x.actual)?x.actual[0]?.unresolved??null:null}));
 const out={diagnostics,mismatch:missingRows+damageCandidateMissing+damageValueMismatches+powerCandidateMissing+reuseCandidateMissing+reuseArithmeticMismatches,records:rows.length,missingRows,damageCandidateMissing,damageValueMismatches,powerCandidateMissing,reuseCandidateMissing,reuseArithmeticMismatches,repeatFactorChecked};
 console.log(JSON.stringify(out));
 if(out.mismatch)process.exitCode=1;
