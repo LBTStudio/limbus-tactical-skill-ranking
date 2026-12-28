@@ -632,7 +632,8 @@ const domain=(()=>{
     const currentAttackTrigger=/(?:マッチ勝利時|的中時|過半数的中時|未半数的中時|クリティカル成功時)/;
     const currentAttackDamage=/(?:固定(?:HP)?ダメ[ー―]?ジ|追加HPダメージ|ダメージ量|クリティカルダメージ)/;
     const delayedOrGranted=/(?:次のR|次R|得る|獲得|回復|受ける|被ダメージ|SAN)/;
-    if(currentAttackTrigger.test(clause)&&currentAttackDamage.test(clause)&&!delayedOrGranted.test(clause))return false;
+    const damageBuffGranted=/(?:ダメージ量\s*(?:\+|＋)\s*\d+|ダメージ量増加\s*\d+|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+)[^。]{0,18}を付与/.test(clause);
+    if(currentAttackTrigger.test(clause)&&currentAttackDamage.test(clause)&&!delayedOrGranted.test(clause)&&!damageBuffGranted)return false;
     if(after.test(clause))return true;
     const s=String(raw||""),at=s.indexOf(clause);
     if(at<0)return /代わりに/.test(clause)&&/R終了時/.test(s);
