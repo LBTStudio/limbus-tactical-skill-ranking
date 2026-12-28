@@ -79,18 +79,23 @@ expectReuse("2回まで", "夜明事務所フィクサーA","正午の解体",2,
 expectReuse("1回再使用", "ラ・マンチャランド神父","雪げぬ罪",1,2);
 expectNotCounted("dynamic count unresolved", "南部ディエーチ協会4課フィクサーB","知識消耗","探求した知識-2","unbounded");
 
-// A static "increases from 1 to 7" expression is midpoint 4, while defense-only rows
-// must not inherit an attack-skill-only clause.
+// A "damage amount increases from 1 to 7" passive is a conditional candidate
+// when its header carries a requirement. Its candidate value must be the midpoint 4,
+// while an attack-skill-only clause must not leak into defensive skills.
 const rangeSource="ダメージ量が1~7増加";
 const syntheticBase=rows.find(r=>r.persona?.name==="旧G社兵士"&&r.skill?.name==="薙ぎ払う");
 if(!syntheticBase){missingRows++;samples.push({kind:"missing-row",name:"range baseline"});}
 else{
- const synthetic={...syntheticBase,skill:{...syntheticBase.skill,effect:""},persona:{...syntheticBase.persona,passive_effect:"攻撃スキルで与えるダメージ量が1~7増加する。",passive_always:"",passives:"",unique_buffs:[],unique:[]}};
+ const synthetic={...syntheticBase,skill:{...syntheticBase.skill,effect:""},persona:{...syntheticBase.persona,passive_cond:"暴食x5 保有",passive_effect:"攻撃スキルで与えるダメージ量が1~7増加する。",passive_always:"",passives:"",unique_buffs:[],unique:[]}};
  const range=A.domain.flatDamage(synthetic);
- if(Math.abs((range.flat||0)-4)>1e-9){damageValueMismatches++;samples.push({kind:"damage-range",expected:4,actual:range.flat,skillEffect:synthetic.skill.effect,passiveEffect:synthetic.persona.passive_effect,flatDice:range.flatDice,conditional:(range.conditionalDamageCandidates||[]).map(x=>({source:x.source,value:x.value,afterResolution:x.afterResolution,targets:x.targets})),damageValue:A.domain.damageValue(synthetic),source:rangeSource});}
+ const rangeCandidate=(range.conditionalDamageCandidates||[]).find(x=>String(x.source||"").includes(rangeSource));
+ if(!rangeCandidate||Math.abs(Number(rangeCandidate.value)-4)>1e-9||rangeCandidate.afterResolution||(rangeCandidate.targets||[]).length!==synthetic.dieRows.length||!A.domain.conditionModifierEnabled(rangeCandidate)){
+  damageValueMismatches++;samples.push({kind:"damage-range",expected:4,actual:rangeCandidate?{value:rangeCandidate.value,afterResolution:rangeCandidate.afterResolution,targets:rangeCandidate.targets,enabled:A.domain.conditionModifierEnabled(rangeCandidate)}:null,flat:range.flat,source:rangeSource});
+ }
  const defense={...synthetic,skill:{...synthetic.skill,type:"防御"}};
  const defenseRange=A.domain.flatDamage(defense);
- if(Math.abs(defenseRange.flat||0)>1e-9){damageValueMismatches++;samples.push({kind:"defense-range-leak",expected:0,actual:defenseRange.flat});}
+ const leaked=(defenseRange.conditionalDamageCandidates||[]).some(x=>String(x.source||"").includes(rangeSource)&&Number(x.value)>0);
+ if(Math.abs(defenseRange.flat||0)>1e-9||leaked){damageValueMismatches++;samples.push({kind:"defense-range-leak",expected:0,actual:{flat:defenseRange.flat,leaked}});}
 }
 
 const diagnostics=samples.map(x=>({k:x.kind,n:x.name||"",e:x.expected??null,v:typeof x.actual==="number"?x.actual:Array.isArray(x.actual)?x.actual[0]?.resolved??x.actual[0]?.value??null:null,detail:x.kind==="damage-range"?{flat:x.actual,skill:x.skillEffect,passive:x.passiveEffect,conditional:x.conditional,damage:x.damageValue}:x.kind==="power-candidate"?{supply:x.supply,source:x.actual?.[0]?.source,value:x.actual?.[0]?.value,resolved:x.actual?.[0]?.resolved}:x.kind==="repeat-factor"?{base:x.baseValues,dieDamage:x.dieDamageValues,candidates:x.otherCandidates,expected:x.expected,actual:x.actual}:null}));
