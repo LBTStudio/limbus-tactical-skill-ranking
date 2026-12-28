@@ -7,7 +7,7 @@ const defs={...APP_DEFS,
  includeEffect:{type:"checkbox",checked:true},
 };
 const {el,run}=loadApp({defs});
-const A=run("records,flatDamage,damageValue,dieDamage,conditionModifierEnabled,readSettings,domain,APPENDIX");
+const A=run("records,readSettings,domain,APPENDIX");
 const appendix=A.APPENDIX||[];
 const appendixRows=A.records.filter(r=>r.persona?.source==="別冊");
 const find=(persona,skill)=>appendixRows.find(r=>r.persona?.name===persona&&r.skill?.name===skill);
