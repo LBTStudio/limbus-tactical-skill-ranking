@@ -156,14 +156,14 @@ function flatFromClause(raw){
     const near=c.slice(Math.max(0,m.index-24),m.index+m[0].length+24);
     if(!/受ける|被ダメージ|SAN/.test(near))v+=Number(m[1]);
   }
-  for(const m of c.matchAll(/固定(?:HP)?ダメ[ー―]?ジ\s*(?:を与える|与える)[^。]{0,18}?[（(]\s*最大\s*(\d+)\s*[）)]/g)){
-    const clauseStart=Math.max(c.lastIndexOf("。",m.index),c.lastIndexOf("\\n",m.index))+1;
-    const clauseEnd=[c.indexOf("。",m.index),c.indexOf("\\n",m.index)].filter(i=>i>=0).reduce((a,b)=>Math.min(a,b),c.length);
+  for(const m of c.matchAll(/固定(?:HP)?ダメ[ー―]?ジ\s*(?:を与える|与える)[^。\n]{0,18}?[（(]\s*最大\s*(\d+)\s*[）)]/g)){
+    const clauseStart=Math.max(c.lastIndexOf("。",m.index),c.lastIndexOf("\n",m.index))+1;
+    const clauseEnd=[c.indexOf("。",m.index),c.indexOf("\n",m.index)].filter(i=>i>=0).reduce((a,b)=>Math.min(a,b),c.length);
     const clause=c.slice(clauseStart,clauseEnd);
-    if(!/固定(?:HP)?ダメ[ー―]?ジ\\s*\\d+/.test(clause)&&!/(?:を受け|軽減|無効|防ぐ|耐える|SAN)/.test(clause))v+=Number(m[1]);
+    if(!/固定(?:HP)?ダメ[ー―]?ジ\s*\d+/.test(clause)&&!/(?:を受け|軽減|無効|防ぐ|耐える|SAN)/.test(clause))v+=Number(m[1]);
   }
   // doc 61: ダメージ量+N~M は中央値
-  for(const m of c.matchAll(/ダメージ量\\s*(?:\\+|＋)\\s*(\\d+)\\s*[~～〜]\\s*(\\d+)/g))
+  for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))
     v+=(Number(m[2])-Number(m[1]))/2;
   // doc 22: ダメージ量+N / 与ダメージ量+N
   for(const m of c.matchAll(/(?:与)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g)){
