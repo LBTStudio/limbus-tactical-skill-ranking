@@ -27,8 +27,9 @@ function expectPower(name,persona,skill,fragment,value){
  const row=expectRow(name,persona,skill);if(!row)return;
  const candidates=[...(row.passCandidates||[]),...(row.effectCandidates||[])];
  const c=candidates.find(x=>String(x.source||"").includes(fragment)&&Math.abs(A.domain.candidateValue(x)-value)<1e-9&&!x.excludedRecipient);
- if(!c){powerCandidateMissing++;samples.push({kind:"power-candidate",name,persona,skill,fragment,expected:value,actual:candidates.filter(x=>String(x.source||"").includes(fragment)).map(x=>({source:x.source,label:x.label,value:x.value,resolved:A.domain.candidateValue(x),conditional:x.conditional,unresolved:x.unresolved,afterResolution:x.afterResolution,excludedRecipient:x.excludedRecipient,recipientScope:x.recipientScope}))});}
+ if(!c){powerCandidateMissing++;samples.push({kind:"power-candidate",name,persona,skill,fragment,expected:value,supply:A.domain.resourceSupplyFor(row.persona,row.skill,"火傷"),actual:candidates.filter(x=>String(x.source||"").includes(fragment)).map(x=>({source:x.source,label:x.label,value:x.value,resolved:A.domain.candidateValue(x),context:x.context,conditional:x.conditional,unresolved:x.unresolved,afterResolution:x.afterResolution,excludedRecipient:x.excludedRecipient,recipientScope:x.recipientScope}))});}
 }
+function candidatesForAudit(d){return (d.reuseCandidates||[]).map(x=>({source:x.source,count:x.reuseCount,targets:x.targets,bonus:x.repeatFlatBonus,enabled:A.domain.conditionModifierEnabled(x)}));}
 function expectReuse(name,persona,skill,count,target){
  const row=expectRow(name,persona,skill);if(!row)return;
  const d=A.domain.flatDamage(row);
@@ -44,7 +45,7 @@ function expectReuse(name,persona,skill,count,target){
  const before=A.domain.damageValue(row);
  const expected= noReuse+expectedExtra;
  repeatFactorChecked++;
- if(Math.abs(before-expected)>1e-8){reuseArithmeticMismatches++;samples.push({kind:"repeat-factor",name,count,target,base:baseValues[target],repeatFlatBonus:c.repeatFlatBonus,expectedExtra,expected,actual:before});}
+ if(Math.abs(before-expected)>1e-8){reuseArithmeticMismatches++;samples.push({kind:"repeat-factor",name,count,target,baseValues,dieDamageValues:row.dieRows.map((_,i)=>A.domain.dieDamage(row,i)),candidate:candidatesForAudit(d),otherCandidates:(d.reuseCandidates||[]).map(x=>({source:x.source,count:x.reuseCount,targets:x.targets,bonus:x.repeatFlatBonus,enabled:A.domain.conditionModifierEnabled(x)})),repeatFlatBonus:c.repeatFlatBonus,expectedExtra,expected,actual:before});}
 }
 function expectNotCounted(name,persona,skill,phrase,reason){
  const row=expectRow(name,persona,skill);if(!row)return;
