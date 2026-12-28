@@ -31,7 +31,7 @@ const checks = [
   { file: "conditional-gate-independent-audit.mjs", expect: /"mismatch":\s*0,"damageCandidateChecked":\d+,"damageMissingRaw":0,"damageStructureBad":0/, min: { checked: 2000 } },
   { file: "persona-skill-regression-audit.mjs", expect: /"checked":5/ },
   { file: "ui-filter-consistency-audit.mjs", expect: /"mismatch":\s*0/, min: { checked: 2000 } },
-  { file: "defensive-skill-type-audit.mjs", expect: /"mismatch":0/ , min: { checked: 2000 } },
+  { file: "defensive-skill-type-audit.mjs", expect: /"filteredCategories":6,"excludedCategories":6,"mismatch":0/, min: { checked: 2000, "counts.counter": 1, "counts.nonMatchCounter": 1, "counts.defense": 1, "counts.matchDefense": 1, "counts.evade": 1, "counts.normal": 1 } },
   { file: "power-ev-purity-audit.mjs", expect: /"leaks":0,"conditionalSkillCandidates":0/, min: { applied: 1800 } },
   { file: "power-gate-purity-audit.mjs", expect: /"leaks":0/, min: { conditionalSkipped: 2000 } },
   { file: "recipient-audit.mjs", expect: /"outsourcedLeaks":\s*0/, min: { clausesScanned: 50000, selfExcludeClauses: 200, targetGrantClauses: 1200, outsourcedChecked: 50 } },
@@ -39,6 +39,7 @@ const checks = [
   { file: "independent-boundary-audit.mjs", expect: /"ruleHash":"[0-9a-f]{12}","split":\{"dev":\{"checked":\d+,"mismatch":0\},"holdout":\{"checked":\d+,"mismatch":0\}\},"afterMismatch":\s*0,"excludedMismatch":\s*0,"unresolvedMismatch":\s*0,"unmatched":\s*0/, min: { checked: 2000, matched: 2000 } },
   { file: "uncovered-classes-audit.mjs", expect: /"insteadViolations":\s*0,"allyMarkerViolations":\s*0,"selfIncludeViolations":\s*0,"diceBucketViolations":\s*0/, min: { insteadChecked: 10, allyChecked: 100, diceChecked: 200 } },
   { file: "all-classes-audit.mjs", expect: /"unclassified":0,"clausesWithoutEvidence":0,"classesWithoutQuote":\[\],"classesWithoutCite":\[\],"violationClasses":0/, min: { clausesScanned: 20000, classes: 50 } },
+  { file: "appendix-damage-reuse-audit.mjs", expect: /"sourceEvidenceMismatches":0,"arithmeticMismatches":0,"cacheInvalidated":true,"conditionalReduced":true,"restored":true,"mismatch":0/, min: { appendixPersonas: 280, appendixSkills: 1400, appendixRows: 1400, reuseSkills: 60, copySkills: 8, sourceEvidenceChecked: 10, candidates: 40, arithmeticChecked: 1400 } },
   { file: "performance-index-audit.mjs", expect: /"lookupMismatches":0,"buffDescriptionEntries":\d+,"buffDescriptionMismatches":0,"resourceIndexEntries":\d+,"critCacheRows":\d+,"critCacheMismatches":0,"weakCritCache":true,"sourceNodesCleared":2,"cacheIdentity":true/, min: { personas: 200, resourceNames: 20, lookupPairs: 40, resourceIndexEntries: 20, critCacheRows: 2000 } },
   { file: "architecture-guard.mjs", expect: /"orphans":\[\],"missingGate":\[\],"brokenRefs":\[\],"harnessLeaks":\[\],"topLevelMutable":\[\],"cycles":\[\],"domainDomLeaks":\[\],"boundaryIssues":\[\],"unboundedFunctions":\[\],"sortComparatorRecompute":\[\]/, min: { files: 15, domFreeChecked: 20 } },
 ];
@@ -73,7 +74,7 @@ for (const c of checks) {
   }
   const pass = problems.length === 0;
   if (!pass) failed++;
-  const verboseFailures = ["reference-derived-oracle.mjs","clean-room-oracle.mjs","match-power-independent-audit.mjs","conditional-gate-independent-audit.mjs","power-gate-purity-audit.mjs","independent-boundary-audit.mjs","architecture-guard.mjs","performance-index-audit.mjs"];
+  const verboseFailures = ["reference-derived-oracle.mjs","clean-room-oracle.mjs","match-power-independent-audit.mjs","conditional-gate-independent-audit.mjs","power-gate-purity-audit.mjs","independent-boundary-audit.mjs","architecture-guard.mjs","performance-index-audit.mjs","appendix-damage-reuse-audit.mjs"];
   const preview = c.file === "critical-success-coverage-audit.mjs" ? flat.slice(0, 1200) : (verboseFailures.includes(c.file) && (!pass) ? flat.slice(0, 6000) : flat.slice(0, 150));
   console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + preview + (problems.length ? " [" + problems.join(",") + "]" : ""));
 }
