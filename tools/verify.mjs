@@ -75,7 +75,7 @@ for (const c of checks) {
   const pass = problems.length === 0;
   if (!pass) failed++;
   const verboseFailures = ["reference-derived-oracle.mjs","clean-room-oracle.mjs","match-power-independent-audit.mjs","conditional-gate-independent-audit.mjs","power-gate-purity-audit.mjs","independent-boundary-audit.mjs","architecture-guard.mjs","performance-index-audit.mjs","appendix-damage-reuse-audit.mjs"];
-  const diagnostic = ((r.stdout || "") + "\\n" + (r.stderr || "")).replace(/\\s+/g, " ");
+  const diagnostic = ((r.stdout || "") + "\n" + (r.stderr || "")).replace(/\s+/g, " ");
   const preview = c.file === "critical-success-coverage-audit.mjs" ? flat.slice(0, 1200) : (verboseFailures.includes(c.file) && (!pass) ? diagnostic.slice(0, 6000) : flat.slice(0, 150));
   console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + preview + (problems.length ? " [" + problems.join(",") + "]" : ""));
 }
