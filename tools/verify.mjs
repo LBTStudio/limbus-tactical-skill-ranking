@@ -42,6 +42,7 @@ const checks = [
   { file: "uncovered-classes-audit.mjs", expect: /"insteadViolations":\s*0,"allyMarkerViolations":\s*0,"selfIncludeViolations":\s*0,"diceBucketViolations":\s*0/, min: { insteadChecked: 10, allyChecked: 100, diceChecked: 200 } },
   { file: "all-classes-audit.mjs", expect: /"unclassified":0,"clausesWithoutEvidence":0,"classesWithoutQuote":\[\],"classesWithoutCite":\[\],"violationClasses":0/, min: { clausesScanned: 20000, classes: 50 } },
   { file: "appendix-damage-reuse-audit.mjs", expect: /(?=.*"sameRankDuplicateGroups":0)(?=.*"sourceEvidenceMismatches":0)(?=.*"arithmeticMismatches":0)(?=.*"cacheInvalidated":true)(?=.*"conditionalReduced":true)(?=.*"restored":true)(?=.*"mismatch":0)/, min: { appendixPersonas: 280, appendixSkills: 1400, appendixRows: 1400, reuseSkills: 60, copySkills: 8, sourceEvidenceChecked: 10, candidates: 40, arithmeticChecked: 1400 } },
+  { file: "damage-text-coverage-audit.mjs", expect: /"mismatch":0/, min: { records: 2000, repeatFactorChecked: 4 } },
   { file: "performance-index-audit.mjs", expect: /"lookupMismatches":0,"buffDescriptionEntries":\d+,"buffDescriptionMismatches":0,"resourceIndexEntries":\d+,"critCacheRows":\d+,"critCacheMismatches":0,"weakCritCache":true,"sourceNodesCleared":2,"cacheIdentity":true/, min: { personas: 200, resourceNames: 20, lookupPairs: 40, resourceIndexEntries: 20, critCacheRows: 2000 } },
   { file: "architecture-guard.mjs", expect: /"orphans":\[\],"missingGate":\[\],"brokenRefs":\[\],"harnessLeaks":\[\],"topLevelMutable":\[\],"cycles":\[\],"domainDomLeaks":\[\],"boundaryIssues":\[\],"unboundedFunctions":\[\],"sortComparatorRecompute":\[\]/, min: { files: 15, domFreeChecked: 20 } },
 ];
@@ -76,7 +77,7 @@ for (const c of checks) {
   }
   const pass = problems.length === 0;
   if (!pass) failed++;
-  const verboseFailures = ["dice-search-audit.mjs","reference-derived-oracle.mjs","clean-room-oracle.mjs","match-power-independent-audit.mjs","conditional-gate-independent-audit.mjs","power-gate-purity-audit.mjs","independent-boundary-audit.mjs","architecture-guard.mjs","performance-index-audit.mjs","appendix-damage-reuse-audit.mjs"];
+  const verboseFailures = ["dice-search-audit.mjs","reference-derived-oracle.mjs","clean-room-oracle.mjs","match-power-independent-audit.mjs","conditional-gate-independent-audit.mjs","power-gate-purity-audit.mjs","independent-boundary-audit.mjs","architecture-guard.mjs","performance-index-audit.mjs","appendix-damage-reuse-audit.mjs","damage-text-coverage-audit.mjs"];
   const diagnostic = ((r.stdout || "") + "\n" + (r.stderr || "")).replace(/\s+/g, " ");
   const preview = c.file === "critical-success-coverage-audit.mjs" ? flat.slice(0, 1200) : (verboseFailures.includes(c.file) && (!pass) ? diagnostic.slice(0, 6000) : flat.slice(0, 150));
   console.log((pass ? "PASS " : "FAIL ") + c.file + " :: " + preview + (problems.length ? " [" + problems.join(",") + "]" : ""));
