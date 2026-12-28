@@ -10,7 +10,7 @@ const {el,run}=loadApp({defs});
 const A=run("records,readSettings,domain,APPENDIX");
 const appendix=A.APPENDIX||[];
 const appendixRows=A.records.filter(r=>r.persona?.source==="別冊");
-const find=(persona,skill)=>appendixRows.find(r=>r.persona?.name===persona&&r.skill?.name===skill);
+const find=(persona,skill,rank)=>appendixRows.find(r=>r.persona?.name===persona&&r.skill?.name===skill&&(!rank||String(r.persona?.rank||"")===String(rank)));
 const rowSho=find("黒雲会若衆 ショウゴ","そぉい！！！");
 const rowCopy=find("黒雲会若衆 ショウゴ","闇雲");
 const rowLast=find("ぽんぽん派構成員 クロム","勢い余った刺突");
@@ -21,7 +21,7 @@ const rowRyu=find("黒獣-酉 RYU","戦に酔い");
 const rowKaito=find("黒雲会副組長 ヨーゼフ","快刀乱麻");
 const rowHyena=find("群れたハイエナムシリキ アニス","ちびっこ逃走劇");
 const rowDada=find("ダンダダダダ工房所属フィクサー チェリク","DADADADA！");
-const rowHamlet=find("シー家家主候補 ハムレット","充刀流-薙ぎ払い");
+const rowHamlet=find("シー家家主候補 ハムレット","充刀流-薙ぎ払い","MAX");
 const rowAlice=find("双鉤海賊団副船長 アリス","信じないのなら");
 const rowShip=find("ピークォド号一等航海士 ミンソ","船長の命令通りに...");
 const rowTransform=find("R社第4群ウサギチーム アニス","不完全な複製");
@@ -113,6 +113,12 @@ const evidence=[
 ];
 const sourceEvidenceMismatches=evidence.filter(([page,phrase])=>!(pages.get(page)||"").includes(phrase.replace(/\s/g,""))).length;
 
+const appendixRankKeyCounts=new Map();
+for(const persona of appendix)for(const skill of persona.skills||[]){
+ const key=[persona.name,persona.rank,skill.name,skill.rank,skill.slot].join("|");
+ appendixRankKeyCounts.set(key,(appendixRankKeyCounts.get(key)||0)+1);
+}
+const sameRankDuplicateGroups=[...appendixRankKeyCounts.values()].filter(count=>count>1).length;
 const actionText=s=>[s.effect,...(s.dice||[]).map(d=>d.effect)].filter(Boolean).join(" ");
 const allSkills=appendix.flatMap(p=>(p.skills||[]).map(s=>({p,s})));
 const reuseSkills=allSkills.filter(({s})=>/(?:再使用|再利用)/.test(actionText(s))).length;
@@ -126,6 +132,6 @@ const caseDiagnostics={
  sho:summarize(dSho),copy:summarize(dCopy),last:summarize(dLast),kaito:summarize(dKaito),hyena:summarize(dHyena),dada:summarize(dDada),hamlet:summarize(dHamlet),hank:summarize(dHank),ryu:summarize(dRyu),
  retarget:summarizeExcluded(dRetarget),probability:summarizeExcluded(dChance),copySource:summarizeExcluded(dAlice),otherRecipient:summarizeExcluded(dShip),skillTransform:summarizeExcluded(dTransform)
 };
-const out={appendixPersonas:appendix.length,appendixSkills:allSkills.length,appendixRows:appendixRows.length,reuseSkills,copySkills,sourceEvidenceChecked:evidence.length,sourceEvidenceMismatches,candidates,exclusions,arithmeticChecked,arithmeticMismatches,cacheInvalidated,conditionalReduced,restored,missing:namedMissing,caseDiagnostics,mismatch};
+const out={appendixPersonas:appendix.length,appendixSkills:allSkills.length,appendixRows:appendixRows.length,sameRankDuplicateGroups,reuseSkills,copySkills,sourceEvidenceChecked:evidence.length,sourceEvidenceMismatches,candidates,exclusions,arithmeticChecked,arithmeticMismatches,cacheInvalidated,conditionalReduced,restored,missing:namedMissing,caseDiagnostics,mismatch};
 console.log(JSON.stringify(out));
-if(mismatch||arithmeticMismatches||sourceEvidenceMismatches||!cacheInvalidated||!conditionalReduced||!restored||reuseSkills<60||copySkills<8||candidates<40)process.exitCode=1;
+if(mismatch||arithmeticMismatches||sourceEvidenceMismatches||sameRankDuplicateGroups||!cacheInvalidated||!conditionalReduced||!restored||reuseSkills<60||copySkills<8||candidates<40)process.exitCode=1;
