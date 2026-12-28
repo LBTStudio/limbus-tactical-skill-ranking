@@ -777,7 +777,7 @@ const domain=(()=>{
       reuseExclusions.push({source:clause,origin:source.origin,reason,reasonLabel});
       continue;
      }
-     reuseCandidates.push({source:clause,origin:source.origin,kind:hasCopy?"copy":"reuse",scope,reuseCount:explicitCount,targets,repeatFlatBonus:0,conditional:true,conditionCategories:conditionClasses(clause),targetConditions:targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
+     reuseCandidates.push({source:clause,origin:source.origin,kind:hasCopy?"copy":"reuse",scope,reuseCount:explicitCount,value:explicitCount,targets,repeatFlatBonus:0,conditional:true,conditionCategories:conditionClasses(clause),targetConditions:targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
     }
    }
    const repeatBonusByDie=Array(r.dieRows.length).fill(0),repeatDamageNoteByDie=Array(r.dieRows.length).fill("");
