@@ -58,8 +58,8 @@ expectDamage("紅炎殺 展開:damage+power", "LCEE.G.O:紅炎殺","E.G.O紅炎�
 expectPower("紅炎殺 展開:power", "LCEE.G.O:紅炎殺","E.G.O紅炎殺 展開","威力+1",1);
 expectDamage("火に思い焦がれて:damage+power", "LCEE.G.O:紅炎殺","火に思い焦がれて","ダメージ量と威力+2",2);
 expectPower("火に思い焦がれて:power", "LCEE.G.O:紅炎殺","火に思い焦がれて","威力+2",2);
-expectDamage("紅炎殺 最大感応:scaled cap", "LCEE.G.O:紅炎殺","紅炎殺 最大感応【劣化侵蝕】","ダメージと威力+1",6);
-expectPower("紅炎殺 最大感応:power", "LCEE.G.O:紅炎殺","紅炎殺 最大感応【劣化侵蝕】","威力+1",6);
+expectDamage("紅炎殺 最大感応:resource-limited damage", "LCEE.G.O:紅炎殺","紅炎殺 最大感応【劣化侵蝕】","ダメージと威力+1",0);
+expectPower("紅炎殺 最大感応:resource-limited power", "LCEE.G.O:紅炎殺","紅炎殺 最大感応【劣化侵蝕】","威力+1",0);
 
 // Current-hit triggers: a direct damage component must not be discarded as a post-attack buff.
 expectDamage("追加HPダメージ", "ホイールズ・インダストリー所属フィクサー","ホイールズ・インダストリー","10の追加HPダメージ",10,[0]);
