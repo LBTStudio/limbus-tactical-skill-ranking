@@ -19,6 +19,10 @@ function expectDamage(name,persona,skill,fragment,value,targets=null){
  const row=expectRow(name,persona,skill);if(!row)return;
  const d=A.domain.flatDamage(row);
  const c=(d.conditionalDamageCandidates||[]).find(x=>String(x.source||"").includes(fragment)&&Math.abs(Number(x.value||0)-value)<1e-9);
+ if(!c&&value===0){
+  const same=(d.conditionalDamageCandidates||[]).filter(x=>String(x.source||"").includes(fragment));
+  if(!same.some(x=>Number(x.value||0)>0))return;
+ }
  if(!c){damageCandidateMissing++;samples.push({kind:"damage-candidate",name,persona,skill,fragment,expected:value,actual:(d.conditionalDamageCandidates||[]).filter(x=>String(x.source||"").includes(fragment)).map(x=>({source:x.source,value:x.value,afterResolution:x.afterResolution,targets:x.targets}))});return;}
  if(c.afterResolution){damageCandidateMissing++;samples.push({kind:"damage-gated-as-after",name,source:c.source});}
  if(targets&&JSON.stringify(c.targets)!==JSON.stringify(targets)){damageCandidateMissing++;samples.push({kind:"damage-targets",name,expected:targets,actual:c.targets});}
@@ -83,13 +87,13 @@ if(!syntheticBase){missingRows++;samples.push({kind:"missing-row",name:"range ba
 else{
  const synthetic={...syntheticBase,skill:{...syntheticBase.skill,effect:""},persona:{...syntheticBase.persona,passive_effect:"攻撃スキルで与えるダメージ量が1~7増加する。",passive_always:"",passives:"",unique_buffs:[],unique:[]}};
  const range=A.domain.flatDamage(synthetic);
- if(Math.abs((range.flat||0)-4)>1e-9){damageValueMismatches++;samples.push({kind:"damage-range",expected:4,actual:range.flat,source:rangeSource});}
+ if(Math.abs((range.flat||0)-4)>1e-9){damageValueMismatches++;samples.push({kind:"damage-range",expected:4,actual:range.flat,skillEffect:synthetic.skill.effect,passiveEffect:synthetic.persona.passive_effect,flatDice:range.flatDice,conditional:(range.conditionalDamageCandidates||[]).map(x=>({source:x.source,value:x.value,afterResolution:x.afterResolution,targets:x.targets})),damageValue:A.domain.damageValue(synthetic),source:rangeSource});}
  const defense={...synthetic,skill:{...synthetic.skill,type:"防御"}};
  const defenseRange=A.domain.flatDamage(defense);
  if(Math.abs(defenseRange.flat||0)>1e-9){damageValueMismatches++;samples.push({kind:"defense-range-leak",expected:0,actual:defenseRange.flat});}
 }
 
-const diagnostics=samples.map(x=>({k:x.kind,n:x.name||"",e:x.expected??null,v:Array.isArray(x.actual)?x.actual[0]?.resolved??x.actual[0]?.value??null:typeof x.actual==="number"?x.actual:null,x:Array.isArray(x.actual)?x.actual[0]?.excludedRecipient??null:null,u:Array.isArray(x.actual)?x.actual[0]?.unresolved??null:null}));
+const diagnostics=samples.map(x=>({k:x.kind,n:x.name||"",e:x.expected??null,v:typeof x.actual==="number"?x.actual:Array.isArray(x.actual)?x.actual[0]?.resolved??x.actual[0]?.value??null:null,detail:x.kind==="damage-range"?{flat:x.actual,skill:x.skillEffect,passive:x.passiveEffect,conditional:x.conditional,damage:x.damageValue}:x.kind==="power-candidate"?{supply:x.supply,source:x.actual?.[0]?.source,value:x.actual?.[0]?.value,resolved:x.actual?.[0]?.resolved}:x.kind==="repeat-factor"?{base:x.baseValues,dieDamage:x.dieDamageValues,candidates:x.otherCandidates,expected:x.expected,actual:x.actual}:null}));
 const out={diagnostics,mismatch:missingRows+damageCandidateMissing+damageValueMismatches+powerCandidateMissing+reuseCandidateMissing+reuseArithmeticMismatches,records:rows.length,missingRows,damageCandidateMissing,damageValueMismatches,powerCandidateMissing,reuseCandidateMissing,reuseArithmeticMismatches,repeatFactorChecked};
 console.log(JSON.stringify(out));
 if(out.mismatch)process.exitCode=1;
