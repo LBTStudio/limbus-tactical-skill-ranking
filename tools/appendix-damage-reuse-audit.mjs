@@ -52,7 +52,7 @@ const copySourceExcluded=!!findExclusion(dAlice,"copySource");
 const otherRecipientExcluded=!!findExclusion(dShip,"otherRecipient");
 const transformedSkillExcluded=!!findExclusion(dTransform,"skillTransform");
 if(!retargetExcluded||!probabilityExcluded||!copySourceExcluded||!otherRecipientExcluded||!transformedSkillExcluded)mismatch++;
-const hank=findCandidate(dHank,x=>x.targets.length===1&&x.targets[0]===rowHank.dieRows.length-1&&x.reuseCount===1&&x.repeatFlatBonus===20);
+const hank=findCandidate(dHank,x=>x.targets.length===1&&x.targets[0]===rowHank.dieRows.length-1&&x.reuseCount===1&&x.repeatFlatBonus===0&&/弾丸消費数/.test(x.repeatDamageNote||""));
 if(!hank)mismatch++;
 const ryu=findCandidate(dRyu,x=>x.targets.length===1&&x.targets[0]===2&&x.reuseCount===1&&x.repeatFlatBonus===0);
 if(!ryu)mismatch++;
