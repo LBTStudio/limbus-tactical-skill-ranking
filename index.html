@@ -580,8 +580,10 @@ const domain=(()=>{
    const reuseCandidates=[],reuseExclusions=[],reuseSeen=new Set();
    const reuseSources=[{text:skillText,origin:"スキル効果",dieIndex:null},...dieTexts.map((text,i)=>({text,origin:"ダイス"+(i+1),dieIndex:i}))];
    const reuseNumber=value=>Number(String(value).replace(/[０-９]/g,c=>String(c.charCodeAt(0)-0xFEE0)));
+   // OCR/改行で「ダイスを\n2回コピー」のように動作句が分断されるケースを結合する。
+   const reuseSourceText=raw=>String(raw||"").replace(/([^\d\s])\n(?=\s*[0-9０-９]+(?:回コピー|つ複製))/g,"$1");
    for(const source of reuseSources){
-    for(const clause of damageClauseSplit(source.text)){
+    for(const clause of damageClauseSplit(reuseSourceText(source.text))){
      const compact=clause.replace(/\s/g,"");
      const hasReuse=/(?:再使用|再利用)/.test(compact);
      const hasCopy=/(?:コピー|複製).{0,24}(?:追加|する)|(?:追加).{0,24}(?:コピー|複製)|同じダイス.{0,16}追加|(?:この|全|全ての|すべての)?スキルのダイス.{0,36}追加|(?:この|全|全ての|すべての)?戦術スキルのダイス.{0,36}追加|ダイスを[0-9０-９]+つ複製/.test(compact);
