@@ -119,6 +119,13 @@ const reuseSkills=allSkills.filter(({s})=>/(?:再使用|再利用)/.test(actionT
 const copySkills=allSkills.filter(({s})=>/(?:コピー|複製|同じダイスを追加|ダイスを追加)/.test(actionText(s))).length;
 const candidates=appendixRows.reduce((sum,row)=>sum+(A.domain.flatDamage(row).reuseCandidates?.length||0),0);
 const exclusions=appendixRows.reduce((sum,row)=>sum+(A.domain.flatDamage(row).reuseExclusions?.length||0),0);
-const out={appendixPersonas:appendix.length,appendixSkills:allSkills.length,appendixRows:appendixRows.length,reuseSkills,copySkills,sourceEvidenceChecked:evidence.length,sourceEvidenceMismatches,candidates,exclusions,arithmeticChecked,arithmeticMismatches,cacheInvalidated,conditionalReduced,restored,mismatch};
+const summarize=d=>(d?.reuseCandidates||[]).map(x=>({kind:x.kind,scope:x.scope,reuseCount:x.reuseCount,targets:x.targets,repeatFlatBonus:x.repeatFlatBonus,repeatDamageNote:x.repeatDamageNote||""}));
+const summarizeExcluded=d=>(d?.reuseExclusions||[]).map(x=>({reason:x.reason,source:x.source}));
+const namedMissing=["rowSho","rowCopy","rowLast","rowRetarget","rowChance","rowHank","rowRyu","rowKaito","rowHyena","rowDada","rowHamlet","rowAlice","rowShip","rowTransform"].filter(k=>!({rowSho,rowCopy,rowLast,rowRetarget,rowChance,rowHank,rowRyu,rowKaito,rowHyena,rowDada,rowHamlet,rowAlice,rowShip,rowTransform})[k]);
+const caseDiagnostics={
+ sho:summarize(dSho),copy:summarize(dCopy),last:summarize(dLast),kaito:summarize(dKaito),hyena:summarize(dHyena),dada:summarize(dDada),hamlet:summarize(dHamlet),hank:summarize(dHank),ryu:summarize(dRyu),
+ retarget:summarizeExcluded(dRetarget),probability:summarizeExcluded(dChance),copySource:summarizeExcluded(dAlice),otherRecipient:summarizeExcluded(dShip),skillTransform:summarizeExcluded(dTransform)
+};
+const out={appendixPersonas:appendix.length,appendixSkills:allSkills.length,appendixRows:appendixRows.length,reuseSkills,copySkills,sourceEvidenceChecked:evidence.length,sourceEvidenceMismatches,candidates,exclusions,arithmeticChecked,arithmeticMismatches,cacheInvalidated,conditionalReduced,restored,missing:namedMissing,caseDiagnostics,mismatch};
 console.log(JSON.stringify(out));
 if(mismatch||arithmeticMismatches||sourceEvidenceMismatches||!cacheInvalidated||!conditionalReduced||!restored||reuseSkills<60||copySkills<8||candidates<40)process.exitCode=1;
