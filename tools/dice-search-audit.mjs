@@ -4,6 +4,12 @@ import { loadApp } from "./app-sandbox.mjs";
 const {el,run}=loadApp();
 const A=run("records,filteredRecords,ui");
 const rows=A.records;
+// 検索そのものだけを検査するため、他のUIフィルタを明示的に解除する。
+for(const id of ["source","kind","syncRank","slot","derived","type","diceCount","sin"])el(id).value="";
+el("sort").value="both";
+el("includeExtra").checked=true;
+for(const id of ["excludeCounter","excludeNonMatchCounter","excludeDefense","excludeMatchDefense","excludeEvade","excludeNormal"])el(id).checked=false;
+A.ui.viewMode="match";A.ui.customSortColumn="";A.ui.customSortDirection="desc";A.ui.resultCache=null;
 let diceEntries=0,indexMismatches=0;
 const frequencies=new Map();
 for(const r of rows){
