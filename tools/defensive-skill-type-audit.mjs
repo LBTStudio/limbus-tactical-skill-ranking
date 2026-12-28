@@ -11,7 +11,7 @@ const excludeIds={
 };
 const defs={...APP_DEFS};
 for(const id of Object.values(excludeIds))defs[id]={type:"checkbox",checked:false};
-const {el,run}=loadApp({defs});
+const {el,run,html}=loadApp({defs});
 const A=run("records,filteredRecords,tacticalCategory");
 const classify=s=>A.tacticalCategory(s.type);
 const counts=Object.fromEntries(categories.map(k=>[k,A.records.filter(r=>classify(r.skill)===k).length]));
@@ -28,6 +28,14 @@ for(const category of categories){
  const rows=A.filteredRecords();
  if(rows.some(r=>classify(r.skill)===category)||rows.length!==A.records.length-counts[category])mismatch++;
 }
-const out={checked:A.records.length,counts,filteredCategories:categories.length,excludedCategories:categories.length,mismatch};
+const labels={counter:"マッチ可能反撃",nonMatchCounter:"通常反撃",defense:"通常防御",matchDefense:"マッチ可能防御",evade:"回避",normal:"通常戦術（反撃・防御・回避以外）"};
+const exclusionLabels={...labels,normal:"通常戦術"};
+let labelMismatches=0;
+for(const [category,label] of Object.entries(labels)){
+ if(!html.includes('<option value="'+category+'">'+label+'</option>'))labelMismatches++;
+ const exclusionId=excludeIds[category];
+ if(!html.includes('id="'+exclusionId+'"> '+exclusionLabels[category]+'</label>'))labelMismatches++;
+}
+const out={checked:A.records.length,counts,filteredCategories:categories.length,excludedCategories:categories.length,mismatch,labelMismatches};
 console.log(JSON.stringify(out));
-if(mismatch)process.exitCode=1;
+if(mismatch||labelMismatches)process.exitCode=1;
