@@ -79,9 +79,9 @@ let critCacheMismatches = 0;
 for (const row of app.records) {
   const source = app.domain.sourceText(row, true);
   const expected = /呼吸/.test(source) || /クリティカル/.test(source) ? 1 : 0;
-  app.domain.damageValue(row);
+  const actual = app.domain.critRateValue(row);
   const cached = app.critCache.get(row);
-  if (cached === expected) critCacheRows++;
+  if (actual === expected && cached === expected) critCacheRows++;
   else critCacheMismatches++;
 }
 const weakCritCache = Object.prototype.toString.call(app.critCache) === "[object WeakMap]";
