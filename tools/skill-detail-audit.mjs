@@ -12,7 +12,7 @@ for(const [record,required] of [
 ]){
  if(!record){mismatch++;continue;}
  A.ui.openSkillDetail(record);
- const html=sandbox.el("skillDetailBody").innerHTML;
+ const html=sandbox.el("skillDetailTitle").textContent+" "+sandbox.el("skillDetailSubtitle").textContent+" "+sandbox.el("skillDetailBody").innerHTML;
  if(sandbox.el("skillDetailDialog").hidden)mismatch++;
  for(const value of required)if(!html.includes(value))mismatch++;
  checked++;
