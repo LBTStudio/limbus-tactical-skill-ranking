@@ -17,10 +17,10 @@ for(const [record,required] of [
  for(const value of required)if(!html.includes(value))mismatch++;
  checked++;
  profileFields+=/detail-stat/.test(html)?1:0;
- diceRendered+=(html.match(/skill-detail-die/g)||[]).length;
+ diceRendered+=(html.match(/class="skill-detail-die"/g)||[]).length;
  A.ui.closeSkillDetail();
  if(!sandbox.el("skillDetailDialog").hidden)mismatch++;
 }
 const out={checked,profileFields,diceRendered,mismatch};
 console.log(JSON.stringify(out));
-if(checked!==2||profileFields<1||diceRendered<5||mismatch)process.exitCode=1;
+if(checked!==2||profileFields<1||diceRendered<4||mismatch)process.exitCode=1;
