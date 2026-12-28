@@ -644,17 +644,25 @@ const domain=(()=>{
      reuseCandidates.push({source:clause,origin:source.origin,kind:hasCopy?"copy":"reuse",scope,reuseCount:explicitCount,targets,repeatFlatBonus:0,conditional:true,conditionCategories:conditionClasses(clause),targetConditions:targetConditionDetails(clause),afterResolution:false,excludedRecipient:false,recipientUnresolved:false});
     }
    }
-   const repeatBonusByDie=Array(r.dieRows.length).fill(0);
+   const repeatBonusByDie=Array(r.dieRows.length).fill(0),repeatDamageNoteByDie=Array(r.dieRows.length).fill("");
    for(let i=0;i<dieTexts.length;i++){
     const raw=dieTexts[i],at=raw.search(/(?:再使用|再利用)的中時/);
     if(at<0)continue;
     const tail=raw.slice(at);
     for(const m of tail.matchAll(/(?:このダイスによる)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))repeatBonusByDie[i]+=Number(m[1]);
-    const fixedCap=tail.match(/固定HPダメ[ー―]?ジ[^。\n]{0,100}最大\s*([0-9０-９]+)/);
-    if(fixedCap)repeatBonusByDie[i]+=reuseNumber(fixedCap[1]);
-    else for(const m of tail.matchAll(/固定HPダメ[ー―]?ジ\s*(\d+)\s*を与える/g))repeatBonusByDie[i]+=Number(m[1]);
+    // 上限だけの記述を確定ダメージと誤認しない。弾丸消費数などの動的基数が
+    // 実戦状態に依存する場合は固定値にせず、未解決理由を内訳へ残す。
+    const variableFixed=/固定HPダメ[ー―]?ジ[^。\n]{0,100}(?:[×x]\s*\d+|\d+\s*[×x]|ごとに|数だけ|消費した)/.test(tail);
+    const fixedAmount=[...tail.matchAll(/固定HPダメ[ー―]?ジ\s*(\d+)\s*を与える/g)];
+    if(variableFixed&&!fixedAmount.length){
+     repeatDamageNoteByDie[i]="再使用時の固定HPダメージは弾丸消費数などの実戦値に依存するため未計上（原文の上限値だけでは確定できない）";
+    }
+    for(const m of fixedAmount)repeatBonusByDie[i]+=Number(m[1]);
    }
-   for(const candidate of reuseCandidates)for(const i of candidate.targets)candidate.repeatFlatBonus+=repeatBonusByDie[i]||0;
+   for(const candidate of reuseCandidates)for(const i of candidate.targets){
+    candidate.repeatFlatBonus+=repeatBonusByDie[i]||0;
+    if(repeatDamageNoteByDie[i])candidate.repeatDamageNote=repeatDamageNoteByDie[i];
+   }
 
    const conditionalFlatByDie=Array(r.dieRows.length).fill(0),conditionalCritByDie=Array(r.dieRows.length).fill(0),exclusiveValues=new Map();
    const skillConditionMatches=x=>{const text=String(x.source||x.context||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(r.skill?.type||"").includes(m[1]))return false;const names=(r.persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));if(text.includes("広域乱射")&&r.persona?.name==="南部親指カポII ガブナー")names.push("双銃乱射");return !names.length||names.includes(String(r.skill?.name||""));};
@@ -1741,7 +1749,7 @@ function manualAuditNotes(r){
  return hit?hit.notes:[];
 }
 function damageBreakdown(r){const d=domain.flatDamage(r),rate=domain.critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2 / ダイス"+(d.critDice.some(x=>x>0)?"（明記分含む）":""));
- for(const x of d.reuseCandidates||[]){const enabled=domain.conditionModifierEnabled(x);out.push((x.kind==="copy"?"追加ダイス":"再使用")+"："+x.targets.map(i=>"D"+(i+1)).join("・")+" 最大"+x.reuseCount+"回"+(enabled?"（条件成立を仮定して計上）":"（現在の条件設定では未計上）")+(x.repeatFlatBonus?" / 追加ダメージ+"+x.repeatFlatBonus:""));}
+ for(const x of d.reuseCandidates||[]){const enabled=domain.conditionModifierEnabled(x);out.push((x.kind==="copy"?"追加ダイス":"再使用")+"："+x.targets.map(i=>"D"+(i+1)).join("・")+" 最大"+x.reuseCount+"回"+(enabled?"（条件成立を仮定して計上）":"（現在の条件設定では未計上）")+(x.repeatFlatBonus?" / 追加ダメージ+"+x.repeatFlatBonus:"")+(x.repeatDamageNote?" / "+x.repeatDamageNote:""));}
  for(const x of d.reuseExclusions||[])out.push("再使用・追加ダイスの除外："+x.reasonLabel+" / "+x.source);
  out.push("合計 +"+domain.damageValue(r).toFixed(2)+"（1体あたり）");if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
 // 「数値によって下記の効果を得る」の段階表（原典 core.txt 3075-3077行）は、
