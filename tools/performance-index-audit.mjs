@@ -3,7 +3,7 @@
 import { loadApp } from "./app-sandbox.mjs";
 
 const sandbox = loadApp();
-const app = sandbox.run("records,resourceStatusRecords,ui,EMBEDDED_DB,APPENDIX");
+const app = sandbox.run("records,resourceStatusRecords,ui,EMBEDDED_DB,APPENDIX,critCache,domain");
 const sourceRecords = [
   ...(app.EMBEDDED_DB.normal_personas || []),
   ...(app.EMBEDDED_DB.tokui_personas || []),
@@ -74,6 +74,17 @@ if (!buffDescriptionMismatches) {
     if (descriptions.get(name) !== desc) { buffDescriptionMismatches++; break; }
   }
 }
+let critCacheRows = 0;
+let critCacheMismatches = 0;
+for (const row of app.records) {
+  const source = app.domain.sourceText(row, true);
+  const expected = /呼吸/.test(source) || /クリティカル/.test(source) ? 1 : 0;
+  app.domain.damageValue(row);
+  const cached = app.critCache.get(row);
+  if (cached === expected) critCacheRows++;
+  else critCacheMismatches++;
+}
+const weakCritCache = Object.prototype.toString.call(app.critCache) === "[object WeakMap]";
 const cacheIdentity =
   app.ui.personaDataRecords() === app.ui.personaDataRecords() &&
   app.ui.buffDescMap() === descriptions &&
@@ -88,10 +99,13 @@ const result = {
   buffDescriptionEntries: descriptions.size,
   buffDescriptionMismatches,
   resourceIndexEntries: app.ui.resourceStatusIndex.size,
+  critCacheRows,
+  critCacheMismatches,
+  weakCritCache,
   sourceNodesCleared,
   cacheIdentity,
 };
 console.log(JSON.stringify(result));
-if (lookupMismatches || buffDescriptionMismatches || sourceNodesCleared !== 2 || !cacheIdentity) {
+if (lookupMismatches || buffDescriptionMismatches || critCacheMismatches || !weakCritCache || sourceNodesCleared !== 2 || !cacheIdentity) {
   process.exitCode = 1;
 }
