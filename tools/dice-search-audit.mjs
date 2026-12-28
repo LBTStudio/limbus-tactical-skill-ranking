@@ -21,14 +21,15 @@ const queries=[...frequencies.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompa
 if(frequencies.has("3d5"))queries.unshift("3d5");
 const selected=[...new Set(queries)].slice(0,12);
 let searchQueries=0,mismatch=0;
+const mismatchSamples=[];
 for(const query of selected){
  el("q").value=query;
  A.ui.resultCache=null;
  const expected=rows.filter(r=>r.searchText.includes(query)).map(r=>r.recordId).sort((a,b)=>a-b);
  const actual=A.filteredRecords().map(r=>r.recordId).sort((a,b)=>a-b);
  searchQueries++;
- if(JSON.stringify(actual)!==JSON.stringify(expected))mismatch++;
+ if(JSON.stringify(actual)!==JSON.stringify(expected)){mismatch++;mismatchSamples.push({query,expectedCount:expected.length,actualCount:actual.length,missing:expected.filter(id=>!actual.includes(id)).slice(0,5),extra:actual.filter(id=>!expected.includes(id)).slice(0,5)});}
 }
-const out={checkedRecords:rows.length,diceEntries,uniqueDiceExpressions:frequencies.size,indexMismatches,searchQueries,mismatch};
+const out={checkedRecords:rows.length,diceEntries,uniqueDiceExpressions:frequencies.size,indexMismatches,searchQueries,mismatch,mismatchSamples};
 console.log(JSON.stringify(out));
 if(rows.length<2000||diceEntries<4000||indexMismatches||mismatch||!selected.length)process.exitCode=1;
