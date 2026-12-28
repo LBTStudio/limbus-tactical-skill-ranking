@@ -652,7 +652,7 @@ const domain=(()=>{
     for(const m of tail.matchAll(/(?:このダイスによる)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g))repeatBonusByDie[i]+=Number(m[1]);
     // 上限だけの記述を確定ダメージと誤認しない。弾丸消費数などの動的基数が
     // 実戦状態に依存する場合は固定値にせず、未解決理由を内訳へ残す。
-    const variableFixed=/固定HPダメ[ー―]?ジ[^。\n]{0,100}(?:[×x]\s*\d+|\d+\s*[×x]|ごとに|数だけ|消費した)/.test(tail);
+    const variableFixed=/固定HPダメ[ー―]?ジ[^。\n]{0,100}(?:ごとに|数だけ|最大)|(?:弾丸|消費した|対象の数)[^。\n]{0,80}[×x]\s*\d+[^。\n]{0,40}固定HPダメ/.test(tail);
     const fixedAmount=[...tail.matchAll(/固定HPダメ[ー―]?ジ\s*(\d+)\s*を与える/g)];
     if(variableFixed&&!fixedAmount.length){
      repeatDamageNoteByDie[i]="再使用時の固定HPダメージは弾丸消費数などの実戦値に依存するため未計上（原文の上限値だけでは確定できない）";
