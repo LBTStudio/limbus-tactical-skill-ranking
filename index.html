@@ -594,16 +594,45 @@ const domain=(()=>{
     }
     return t;
    };
-   const cappedAll=(raw)=>{const t=dropReplaced(raw,"dmg").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(critRe,"").replace(/クリティカルダメージ(?:量)?\s*-\s*\d+/g,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length))v+=(Number(m[2])-Number(m[1]))/2*times(t,m);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|クリティカルダメージ|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
+   const cappedAll=(raw)=>{const t=dropReplaced(raw,"dmg").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(critRe,"").replace(/クリティカルダメージ(?:量)?\s*-\s*\d+/g,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;
+    // 「このスキルのダメージ量と威力+N」は、威力とダメージ量の両方へ同じNを適用する。
+    // 「スキルのダメージと威力+N（最大M）」も上限Mをダメージ側に反映する。
+    for(const m of t.matchAll(/(?:この)?スキルのダメージ(?:量)?と威力\s*(?:\+|＋)\s*(\d+)(?:\s*[（(]\s*最大\s*(\d+)\s*[）)])?/g))v+=m[2]?Number(m[2]):Number(m[1]);
+    // 「ダメージ量が1～7増加」のような増加形の範囲も中央値を採用する。
+    for(const m of t.matchAll(/(?:与える)?ダメージ量\s*(?:が)?\s*(\d+)\s*[~～〜]\s*(\d+)\s*増加/g)){
+     const before=t.slice(Math.max(0,m.index-30),m.index);
+     if(/攻撃スキル/.test(before)&&/(?:防御|回避|反撃)/.test(String(r.skill?.type||"")))continue;
+     v+=(Number(m[2])-Number(m[1]))/2;
+    }
+    // 「Nの追加HPダメージ」は固定HPダメージと同じ直接ダメージ成分として扱う。
+    for(const m of t.matchAll(/(\d+)\s*の追加HPダメージ/g)){
+     const near=t.slice(Math.max(0,m.index-24),m.index+m[0].length+24);
+     if(!/受ける|被ダメージ|SAN/.test(near))v+=Number(m[1]);
+    }for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length))v+=(Number(m[2])-Number(m[1]))/2*times(t,m);
+    // 「対象の出血数だけ固定ダメージ（最大30）」など、固定値を省略して
+    // 上限だけを明記する直接ダメージも、条件成立時の上限候補として計上する。
+    for(const m of t.matchAll(/固定(?:HP)?ダメ[ー―]?ジ[^。\n]{0,24}?[（(]\s*最大\s*(\d+)\s*[）)]/g)){
+     const clauseStart=Math.max(t.lastIndexOf("。",m.index),t.lastIndexOf("\n",m.index))+1;
+     const clauseEnd=[t.indexOf("。",m.index),t.indexOf("\n",m.index)].filter(x=>x>=0).reduce((a,b)=>Math.min(a,b),t.length);
+     const clause=t.slice(clauseStart,clauseEnd);
+     if(/固定(?:HP)?ダメ[ー―]?ジ\s*\d+/.test(clause)||/固定SAN|被ダメージ|受ける|を受け|軽減|無効|防ぐ|耐える/.test(clause))continue;
+     if(/(?:を与え|的中時|対象に|互いに与え)/.test(clause))v+=Number(m[1]);
+    }for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|クリティカルダメージ|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
     for(const clause of t.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/このダイス|最後のダイス|最終のダイス|最初のダイス|1番目のダイス/.test(clause))continue;if(/被ダメージ量|ダメージ量減少|次のR|次R|付与|回復|SAN|％|%|与えたダメージ量|受ける/.test(clause))continue;for(const m of clause.matchAll(/(?<!クリティカル)ダメージ量\s*(?:が)?[^。]{0,24}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
    const damageClauseSplit=raw=>String(raw||"").replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/).map(x=>x.trim()).filter(Boolean);
-   const isConditionalDamageClause=clause=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら)|(?:直前に|前に)?受けたダメージ|ダメージを受けた時|減少HP.{0,12}ごとに|失ったHP.{0,12}ごとに|数値(?:\s*[+＋]\s*\d+)?だけ増加|(?:決闘高潮|火傷|振動|出血|破裂).{0,20}(?:合計|数値|数|値).{0,8}ごとに|次のR|次R|(?:守備|防御|回避|反撃)スキルを使用した(?:敵|対象)|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)/.test(clause);
+   const isConditionalDamageClause=clause=>/(?:ならば?|であれば|の場合|ごとに|につき|数だけ|数値|以上|以下|未満|超過|保有|共鳴|消費|電圧.{0,20}(?:\/|÷|だけ|が|を)|状態の(?:敵|対象)|(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱|仕返し対象).{0,12}(?:状態|が|を|\/|÷)|対象の(?:出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱)|自分の(?:呼吸|出血|破裂|火傷|振動|煙|沈潜|呪殺|束縛|麻痺|脆弱).{0,12}(?:\/|÷|ごとに|以上|以下|未満|なら|が|を)|速度差|(?:斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス.{0,12}使用時|前のRとは違う対象|連続で同じ対象|同じ対象を攻撃時|別の対象.{0,12}攻撃時|攻撃時|HP.{0,12}(?:ごとに|以上|以下|未満|なら)|SAN.{0,12}(?:ごとに|以上|以下|未満|なら)|(?:直前に|前に)?受けたダメージ|ダメージを受けた時|減少HP.{0,12}ごとに|失ったHP.{0,12}ごとに|数値(?:\s*[+＋]\s*\d+)?だけ増加|(?:決闘高潮|火傷|振動|出血|破裂).{0,20}(?:合計|数値|数|値).{0,8}ごとに|次のR|次R|(?:守備|防御|回避|反撃)スキルを使用した(?:敵|対象)|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|的中時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)/.test(clause);
    const isNonSelfDamageClause=clause=>/(?:対象|敵|相手)に[^。]{0,36}ダメージ量\s*(?:増加|\+|＋)\s*\d+[^。]{0,20}を付与|(?:味方への|味方に対する|味方の)[^。]{0,16}(?:クリティカル)?ダメージ量|(?:破裂|振動|火傷|出血|沈潜|煙|呪殺|束縛|麻痺)(?:・(?:破裂|振動|火傷|出血|沈潜|煙|呪殺|束縛|麻痺))*ダメージ量|追撃ダメージ量/.test(clause);
    const isNonImmediateDamageBuffClause=clause=>/(?:ダメージ量(?:増加|\s*(?:\+|＋)\s*\d+)|クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+)[^。]{0,120}(?:を得る|を獲得)/.test(String(clause||""));
    const isFutureDamageClause=clause=>/(?:次のR|次R)[^。]{0,80}(?:ダメージ量|クリティカルダメージ)/.test(String(clause||""));
    const isAfterResolutionClause=(raw,clause)=>{
     const after=/(?:的中時|攻撃後|R終了時|ターン終了時|敵討伐時|マッチ勝利時|マッチ敗北時|被攻撃時|クリティカル成功時|回避成功時|防御成功時)/;
     const all=/(?:的中時|攻撃後|R終了時|ターン終了時|敵討伐時|マッチ勝利時|マッチ敗北時|被攻撃時|クリティカル成功時|回避成功時|防御成功時|使用時|使用前|攻撃前|攻撃時|マッチ開始時|マッチ進行時|R開始時|戦闘開始時)/g;
+    // マッチ勝利は攻撃前、的中／過半数的中／未半数的中／クリティカル成功は
+    // 同じ攻撃の直接ダメージを確定するイベント。次Rの付与・獲得とは区別する。
+    const currentAttackTrigger=/(?:マッチ勝利時|的中時|過半数的中時|未半数的中時|クリティカル成功時)/;
+    const currentAttackDamage=/(?:固定(?:HP)?ダメ[ー―]?ジ|追加HPダメージ|ダメージ量|クリティカルダメージ)/;
+    const delayedOrGranted=/(?:次のR|次R|付与|得る|獲得|回復|受ける|被ダメージ|SAN)/;
+    if(currentAttackTrigger.test(clause)&&currentAttackDamage.test(clause)&&!delayedOrGranted.test(clause))return false;
     if(after.test(clause))return true;
     const s=String(raw||""),at=s.indexOf(clause);
     if(at<0)return /代わりに/.test(clause)&&/R終了時/.test(s);
@@ -701,8 +730,11 @@ const domain=(()=>{
      if(!reason&&/(?:ランダムな敵|ランダムな対象|別の敵|他の敵|別の対象|他の対象)/.test(compact)){
       reason="retarget";reasonLabel="別対象への再攻撃のため1体あたりEV対象外";
      }
-     if(!reason&&hasCopy&&/(?:対象|相手|敵)のダイス/.test(compact)){
-      reason="copySource";reasonLabel="コピー元が対象側のダイスで固定できないため計算対象外";
+     if(!reason&&hasCopy&&/(?:対象|相手|敵)の(?:スキルの)?ダイス|マッチしたスキルのダイス/.test(compact)){
+      reason="copySource";reasonLabel="コピー元が相手側のスキル／ダイスで固定できないため計算対象外";
+     }
+     if(!reason&&/(?:再使用|再利用)(?:できない|不可|禁止|されない)/.test(compact)){
+      reason="prohibited";reasonLabel="原文で再使用が禁止されているため追加ヒット対象外";
      }
      if(!reason&&hasCopy&&/(?:船長|他の味方|味方全体|他人格).{0,60}(?:ダイス|スキル).{0,24}追加/.test(compact)){
       reason="otherRecipient";reasonLabel="追加先が別人格の戦術枠のため本人EV対象外";
@@ -715,8 +747,11 @@ const domain=(()=>{
      const maxMatch=tail.match(/最大([0-9０-９]+)/);
      const fixedCopyCount=compact.match(/([0-9０-９]+)回コピー/);
      const explicitOneCopy=compact.match(/([0-9０-９]+)つ複製/);
+     // 「1度だけ再使用」「2回まで再使用」「2回だけ再使用」のように
+     // 回数が動作語の直前に置かれる原文も追加ヒット数として扱う。
+     const countBeforeAction=at>=0?compact.slice(0,at).match(/([0-9０-９]+)(?:度だけ|回(?:まで|だけ)?|回)$/):null;
      const implicitOneCopy=hasCopy&&/(?:コピーして追加|複製して追加|同じダイス.{0,16}追加)/.test(compact)?1:null;
-     const explicitCount=fixedCopyCount?reuseNumber(fixedCopyCount[1]):explicitOneCopy?reuseNumber(explicitOneCopy[1]):maxMatch?reuseNumber(maxMatch[1]):implicitOneCopy;
+     const explicitCount=fixedCopyCount?reuseNumber(fixedCopyCount[1]):explicitOneCopy?reuseNumber(explicitOneCopy[1]):countBeforeAction?reuseNumber(countBeforeAction[1]):maxMatch?reuseNumber(maxMatch[1]):implicitOneCopy;
      if(!reason&&(!Number.isInteger(explicitCount)||explicitCount<=0)){
       reason="unbounded";reasonLabel="追加回数の上限を原文から確定できないため計算対象外";
      }
@@ -765,7 +800,7 @@ const domain=(()=>{
    }
 
    const conditionalFlatByDie=Array(r.dieRows.length).fill(0),conditionalCritByDie=Array(r.dieRows.length).fill(0),exclusiveValues=new Map();
-   const skillConditionMatches=x=>{const text=String(x.source||x.context||""),m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(r.skill?.type||"").includes(m[1]))return false;const names=(r.persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));if(text.includes("広域乱射")&&r.persona?.name==="南部親指カポII ガブナー")names.push("双銃乱射");return !names.length||names.includes(String(r.skill?.name||""));};
+   const skillConditionMatches=x=>{const text=String(x.source||x.context||"");if(/基本スキル/.test(text)&&/(?:防御|回避|反撃)/.test(String(r.skill?.type||"")))return false;const m=text.match(/(斬撃|貫通|打撃|銃撃|防御|回避|反撃)ダイス/);if(m&&!String(r.skill?.type||"").includes(m[1]))return false;const names=(r.persona?.skills||[]).map(s=>String(s.name||"")).filter(n=>n.length>=2&&text.includes(n));if(text.includes("広域乱射")&&r.persona?.name==="南部親指カポII ガブナー")names.push("双銃乱射");return !names.length||names.includes(String(r.skill?.name||""));};
    for(const x of conditionalDamageCandidates)if(domain.conditionModifierEnabled(x)&&skillConditionMatches(x))for(const i of x.targets){
     if(i<0||i>=r.dieRows.length)continue;
     if(x.exclusiveGroup){if(x.value){const k=i+":"+x.exclusiveGroup+":flat";exclusiveValues.set(k,Math.max(exclusiveValues.get(k)??-Infinity,x.value));}if(x.critValue){const k=i+":"+x.exclusiveGroup+":crit";exclusiveValues.set(k,Math.max(exclusiveValues.get(k)??-Infinity,x.critValue));}}
