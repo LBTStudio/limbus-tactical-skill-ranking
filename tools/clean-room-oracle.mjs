@@ -93,6 +93,21 @@ function flatClause(c){
  if(/攻撃後/.test(c)&&/「[^」]*ダメージ[^」]*」/.test(c)&&/付与/.test(c))return 0;
  if(/次のRに[^。]{0,40}ダメージ量[^。]{0,20}を得る/.test(c))return 0;
  let v=0;
+ // Combined wording: the source explicitly increases both the skill's damage and power.
+ for(const m of c.matchAll(/(?:この)?スキルのダメージ(?:量)?と威力\s*(?:\+|＋)\s*(\d+)(?:\s*[（(]\s*最大\s*(\d+)\s*[）)])?/g))v+=Number(m[2]||m[1]);
+ // "damage amount increases by N to M" is a flat damage range, not a power modifier.
+ for(const m of c.matchAll(/(?:与える)?ダメージ量\s*(?:が)?\s*(\d+)\s*[~～〜]\s*(\d+)\s*増加/g)){
+  if(/^\s*[（(]\s*最大\s*\d+/.test(c.slice(m.index+m[0].length,m.index+m[0].length+16)))continue;
+  v+=(Number(m[2])-Number(m[1]))/2;
+ }
+ for(const m of c.matchAll(/(\d+)\s*の追加HPダメージ/g)){
+  const near=c.slice(Math.max(0,m.index-24),m.index+m[0].length+24);
+  if(!/受ける|被ダメージ|SAN/.test(near))v+=Number(m[1]);
+ }
+ for(const m of c.matchAll(/固定(?:HP)?ダメ[ー―]?ジ\s*(?:を与える|与える)[^。]{0,18}?[（(]\s*最大\s*(\d+)\s*[）)]/g)){
+  const clause=c.slice(Math.max(0,c.lastIndexOf("。",m.index)+1),c.indexOf("。",m.index)<0?c.length:c.indexOf("。",m.index));
+  if(!/固定(?:HP)?ダメ[ー―]?ジ\s*\d+/.test(clause)&&!/(?:を受け|軽減|無効|防ぐ|耐える|SAN)/.test(clause))v+=Number(m[1]);
+ }
  for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;
  for(const m of c.matchAll(/(?:与)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g)){
   const before=c.slice(Math.max(0,m.index-25),m.index);
