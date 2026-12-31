@@ -46,19 +46,30 @@ export function loadApp(options = {}) {
   const dataEls = new Map(["persona-data", "appendix-data"].map(id => [id, { textContent: dataText(id) }]));
 
   const els = new Map();
+  let ctx = null;
+  let runtimeReady = false;
+  const markSettingsDirty = () => {
+    if (!runtimeReady || !ctx) return;
+    try { vm.runInContext("ui.settingsDirty=true", ctx); } catch {}
+  };
   const el = id => {
     if (!els.has(id)) {
       const d = defs[id] || {};
-      els.set(id, {
+      let value = d.value ?? "";
+      let checked = d.checked ?? (defaultChecked || checkedIds.includes(id));
+      const mock = {
         id,
         type: d.type ?? defaultType,
-        value: d.value ?? "",
-        checked: d.checked ?? (defaultChecked || checkedIds.includes(id)),
+        get value() { return value; },
+        set value(next) { value = next; markSettingsDirty(); },
+        get checked() { return checked; },
+        set checked(next) { checked = next; markSettingsDirty(); },
         textContent: "", innerHTML: "", hidden: false,
         nextElementSibling: { textContent: "" },
         classList: { toggle() {}, add() {}, remove() {} },
         addEventListener() {}, setAttribute() {}, dataset: {},
-      });
+      };
+      els.set(id, mock);
     }
     return els.get(id);
   };
@@ -70,10 +81,11 @@ export function loadApp(options = {}) {
     createElement: () => ({ click() {} }),
   };
 
-  const ctx = { document };
+  ctx = { document };
   vm.createContext(ctx);
   const run = apiExpr => {
     vm.runInContext(script + "\nglobalThis.api={" + apiExpr + "};", ctx);
+    runtimeReady = true;
     return ctx.api;
   };
 
